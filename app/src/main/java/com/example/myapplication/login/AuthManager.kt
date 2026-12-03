@@ -120,7 +120,81 @@ object AuthManager {
             .addOnFailureListener { e -> result(false, e.message) }
     }
 
-    fun logIn(role: Role, email: String, password: String, result: (Boolean, String?) -> Unit) {
+    private var accessToken: AccessToken? = null
+
+    /** check for saved session */
+    fun hasSavedSession(): Boolean {
+        return auth.currentUser != null && SecureSessionStore.load() != null
+    }
+
+    /**
+     * Asks the server whether the saved session is still valid
+     */
+    fun validateSavedSession(onResult: (Boolean) -> Unit) {
+        val sessionId = SecureSessionStore.load()
+        if (auth.currentUser == null || sessionId == null) {
+            logOut()
+            onResult(false)
+            return
+        }
+        SessionApi.validate(sessionId) { validated ->
+            if (validated.check == SessionCheck.INVALID) {
+                logOut()
+                onResult(false)
+            } else {
+                val rotatedSessionId = validated.newSessionId
+                if (rotatedSessionId != null) {
+                    SecureSessionStore.save(rotatedSessionId)
+                }
+                onResult(true)
+            }
+        }
+    }
+
+    /**
+     * Gives a shorter access token.
+     * Currently not in used
+     */
+    fun getAccessToken(onResult: (String?) -> Unit) {
+        val cached = accessToken
+        if (cached != null && cached.expiresAtMillis - System.currentTimeMillis() > 60_000) {
+            onResult(cached.token)
+            return
+        }
+        val sessionId = SecureSessionStore.load()
+        if (sessionId == null) {
+            onResult(null)
+            return
+        }
+        SessionApi.getAccessToken(sessionId) { token ->
+            accessToken = token
+            if (token == null) {
+                onResult(null)
+            } else {
+                onResult(token.token)
+            }
+        }
+    }
+
+    fun logIn(role: Role, email: String, password: String, onResult: (Boolean, String?) -> Unit) {
+
+        // Once Firebase accepts the login, ask the server for a session and keep only its id.
+        // If the server refuses, the login fails.
+        val result: (Boolean, String?) -> Unit = { success, info ->
+            if (!success) {
+                onResult(false, info)
+            } else {
+                SessionApi.create(role) { sessionId, error ->
+                    if (sessionId == null) {
+                        auth.signOut()
+                        onResult(false, error)
+                    } else {
+                        SecureSessionStore.save(sessionId)
+                        onResult(true, info)
+                    }
+                }
+            }
+        }
 
         auth.signInWithEmailAndPassword(email.trim(), password)
             .addOnSuccessListener { authResult ->
@@ -175,7 +249,20 @@ object AuthManager {
     }
 
     fun logOut() {
-        auth.signOut()
+        val sessionId = SecureSessionStore.load()
+        val uid = auth.currentUser?.uid
+        SecureSessionStore.clear()
+        accessToken = null
+        if (sessionId == null) {
+            auth.signOut()
+            return
+        }
+        // User sign out, end this session. In case it comes late, only remove access to the user who signed out
+        SessionApi.revoke(sessionId) {
+            if (auth.currentUser?.uid == uid) {
+                auth.signOut()
+            }
+        }
     }
 
     fun resetPassword(email: String, result: (Boolean, String?) -> Unit) {
