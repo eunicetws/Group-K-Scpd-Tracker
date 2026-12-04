@@ -35,9 +35,8 @@ object SessionApi {
         callable("createSession")
             .call(mapOf("role" to role.name))
             .addOnSuccessListener { response ->
-                val data = response.getData() as? Map<*, *>
-                val id = data?.get("sessionId") as? String
-                if (id.isNullOrBlank()) {
+                val id = readSessionId(response.getData())
+                if (id == null) {
                     result(null, "Could not start session")
                 } else {
                     result(id, null)
@@ -61,25 +60,14 @@ object SessionApi {
         callable("validateSession")
             .call(mapOf("sessionId" to sessionId))
             .addOnSuccessListener { response ->
-                val data = response.getData() as? Map<*, *>
-                val rotated = data?.get("newSessionId") as? String
-
-                if (rotated.isNullOrBlank()) {
-                    result(ValidateResult(SessionCheck.VALID, null))
-                } else {
-                    result(ValidateResult(SessionCheck.VALID, rotated))
-                }
+                result(ValidateResult(SessionCheck.VALID, readRotatedId(response.getData())))
             }
             .addOnFailureListener { e ->
-                val code = (e as? FirebaseFunctionsException)?.code
-
-                val check = when (code) {
-                    FirebaseFunctionsException.Code.PERMISSION_DENIED,
-                    FirebaseFunctionsException.Code.UNAUTHENTICATED,
-                    FirebaseFunctionsException.Code.INVALID_ARGUMENT -> SessionCheck.INVALID
-                    else -> SessionCheck.UNREACHABLE // network, timeout, server error
+                var codeName: String? = null
+                if (e is FirebaseFunctionsException) {
+                    codeName = e.code.name
                 }
-                result(ValidateResult(check))
+                result(ValidateResult(sessionCheckFor(codeName)))
             }
     }
 
@@ -88,15 +76,7 @@ object SessionApi {
         callable("getAccessToken")
             .call(mapOf("sessionId" to sessionId))
             .addOnSuccessListener { response ->
-                val data = response.getData() as? Map<*, *>
-                val token = data?.get("accessToken") as? String
-                val expires = (data?.get("accessExpiresAt") as? Number)?.toLong()
-
-                if (token != null && expires != null) {
-                    result(AccessToken(token, expires))
-                } else {
-                    result(null)
-                }
+                result(readAccessToken(response.getData()))
             }
             .addOnFailureListener { result(null) }
     }
@@ -106,5 +86,55 @@ object SessionApi {
         callable("revokeSession")
             .call(mapOf("sessionId" to sessionId))
             .addOnCompleteListener { done() }
+    }
+
+    fun sessionCheckFor(codeName: String?): SessionCheck {
+        if (codeName == "PERMISSION_DENIED") {
+            return SessionCheck.INVALID
+        }
+        if (codeName == "UNAUTHENTICATED") {
+            return SessionCheck.INVALID
+        }
+        if (codeName == "INVALID_ARGUMENT") {
+            return SessionCheck.INVALID
+        }
+        return SessionCheck.UNREACHABLE
+    }
+
+    fun readSessionId(data: Any?): String? {
+        return readText(data, "sessionId")
+    }
+
+    fun readRotatedId(data: Any?): String? {
+        return readText(data, "newSessionId")
+    }
+
+    fun readAccessToken(data: Any?): AccessToken? {
+        val token = readText(data, "accessToken")
+        if (token == null) {
+            return null
+        }
+        if (data !is Map<*, *>) {
+            return null
+        }
+        val expires = data["accessExpiresAt"]
+        if (expires !is Number) {
+            return null
+        }
+        return AccessToken(token, expires.toLong())
+    }
+
+    private fun readText(data: Any?, key: String): String? {
+        if (data !is Map<*, *>) {
+            return null
+        }
+        val value = data[key]
+        if (value !is String) {
+            return null
+        }
+        if (value.isBlank()) {
+            return null
+        }
+        return value
     }
 }

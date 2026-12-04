@@ -259,10 +259,17 @@ object AuthManager {
         }
         // User sign out, end this session. In case it comes late, only remove access to the user who signed out
         SessionApi.revoke(sessionId) {
-            if (auth.currentUser?.uid == uid) {
+            if (shouldSignOut(auth.currentUser?.uid, uid)) {
                 auth.signOut()
             }
         }
+    }
+
+    fun shouldSignOut(currentUid: String?, uidAtLogOut: String?): Boolean {
+        if (currentUid == null) {
+            return false
+        }
+        return currentUid == uidAtLogOut
     }
 
     fun resetPassword(email: String, result: (Boolean, String?) -> Unit) {
