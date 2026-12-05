@@ -15,6 +15,7 @@ import com.example.myapplication.events.EventRules
 import com.example.myapplication.events.EventStatus
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.ErrorStyle
+import com.example.myapplication.ui.theme.SectionTitleStyle
 
 // Takes its data as a parameter, so a preview can feed it fake events.
 @Composable
@@ -45,7 +46,7 @@ fun EventsPage(events: List<Event>, modifier: Modifier = Modifier) {
 private fun EventCard(event: Event) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(event.title, style = MaterialTheme.typography.headlineLarge)
+            Text(event.title, style = SectionTitleStyle)
             Text(event.venue)
             Text("${event.pointsRequested} points · ${event.bookedCount}/${event.capacity} booked")
             Text(if (EventRules.isFull(event)) "Full" else event.status.name)

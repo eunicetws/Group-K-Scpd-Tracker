@@ -36,9 +36,13 @@ import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.Pink80
-import com.example.myapplication.ui.theme.ValueStyle
-import com.example.myapplication.ui.theme.ValueWhiteStyle
+import com.example.myapplication.ui.theme.BodyStyle
+import com.example.myapplication.ui.theme.BodyWhiteStyle
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.myapplication.ui.theme.PageTitleStyle
+import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.SmallTitleStyle
+import com.example.myapplication.ui.theme.TagStyle
 
 data class ProfileEvent(
     val eventName: String,
@@ -217,7 +221,7 @@ fun ProfileContent(
                 if (profile == null) {
                     InfoText(message, MaterialTheme.colorScheme.error)
                 } else {
-                    Text(profile.name, style = MaterialTheme.typography.titleLarge, color = Color.Black)
+                    Text(profile.name, style = PageTitleStyle, color = Color.Black)
                     Spacer(modifier = Modifier.height(8.dp))
                     InfoText("Student ID: " + profile.studentID)
                     InfoText("Library Number: " + profile.libraryNumber)
@@ -285,12 +289,12 @@ fun ProfileContent(
 
 @Composable
 private fun TitleText(text: String) {
-    Text(text, style = MaterialTheme.typography.headlineLarge, color = Color.Black)
+    Text(text, style = SectionTitleStyle, color = Color.Black)
 }
 
 @Composable
 private fun InfoText(text: String, color: Color = Color.Black) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = color, textAlign = TextAlign.Center)
+    Text(text, style = BodyStyle, color = color, textAlign = TextAlign.Center)
 }
 
 @Composable
@@ -317,11 +321,11 @@ private fun RoleSwitch(role: Role, onRoleChange: (Role) -> Unit) {
 @Composable
 private fun RoleOption(role: Role, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     var background = Navy
-    var textStyle = ValueWhiteStyle
+    var textStyle = BodyWhiteStyle
     var elevation = 0.dp
     if (isSelected) {
         background = LightBlue
-        textStyle = ValueStyle
+        textStyle = BodyStyle
         elevation = 4.dp
     }
     Box(
@@ -369,7 +373,7 @@ private fun EventSection(
             Text(
                 text = title,
                 modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.headlineLarge,
+                style = SectionTitleStyle,
                 color = Color.Black
             )
             Icon(
@@ -412,7 +416,7 @@ private fun EventCard(event: ProfileEvent) {
             Text(
                 text = event.eventName,
                 modifier = Modifier.padding(8.dp),
-                style = MaterialTheme.typography.bodySmall,
+                style = SmallTitleStyle,
                 color = Color.Black,
                 textAlign = TextAlign.Center
             )
@@ -437,7 +441,7 @@ private fun EventCard(event: ProfileEvent) {
                         .background(LightBlue)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(event.clubName, style = MaterialTheme.typography.labelSmall, color = Color.Black, maxLines = 2)
+                Text(event.clubName, style = TagStyle, color = Color.Black, maxLines = 2)
             }
         }
     }

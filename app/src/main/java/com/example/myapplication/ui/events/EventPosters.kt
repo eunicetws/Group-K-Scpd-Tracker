@@ -40,8 +40,8 @@ import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.LightGrey
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.PlaceholderStyle
-import com.example.myapplication.ui.theme.ValueWhiteStyle
+import com.example.myapplication.ui.theme.HintStyle
+import com.example.myapplication.ui.theme.BodyWhiteStyle
 import com.example.myapplication.ui.theme.White
 import androidx.core.graphics.createBitmap
 
@@ -88,7 +88,7 @@ fun PosterUnavailable(alternativeText: String, modifier: Modifier = Modifier) {
             .semantics { contentDescription = alternativeText },
         contentAlignment = Alignment.Center
     ) {
-        Text("Poster unavailable", style = PlaceholderStyle, textAlign = TextAlign.Center)
+        Text("Poster unavailable", style = HintStyle, textAlign = TextAlign.Center)
     }
 }
 
@@ -120,7 +120,7 @@ fun PosterCarousel(
             contentAlignment = Alignment.Center
         ) {
             if (posters.isEmpty()) {
-                Text("No poster yet", style = PlaceholderStyle)
+                Text("No poster yet", style = HintStyle)
             } else {
                 PosterImage(
                     poster = posters[index],
@@ -218,7 +218,7 @@ fun PosterFullScreen(poster: PosterUpload, onClose: () -> Unit) {
                     .clip(RoundedCornerShape(50))
                     .background(Black.copy(alpha = 0.5f))
             ) {
-                Text("Close", style = ValueWhiteStyle)
+                Text("Close", style = BodyWhiteStyle)
             }
         }
     }

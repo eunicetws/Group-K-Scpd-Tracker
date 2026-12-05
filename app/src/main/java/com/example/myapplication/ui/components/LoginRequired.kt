@@ -33,8 +33,10 @@ import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.Typography
 import com.example.myapplication.ui.theme.White
+import com.example.myapplication.ui.theme.PageTitleStyle
+import com.example.myapplication.ui.theme.SmallStyle
+import com.example.myapplication.ui.theme.PillButtonStyle
 
 @Composable
 fun LoginRequired(
@@ -62,11 +64,11 @@ fun LoginRequired(
                 modifier = Modifier.size(110.dp)
             )
             Spacer(Modifier.height(16.dp))
-            Text("Please Login to Continue", style = Typography.titleLarge, textAlign = TextAlign.Center)
+            Text("Please Login to Continue", style = PageTitleStyle, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Text(
                 "You will not be able to browse, but you can still scan your attendance",
-                style = Typography.labelMedium,
+                style = SmallStyle,
                 textAlign = TextAlign.Center
             )
             Spacer(Modifier.height(28.dp))
@@ -98,7 +100,7 @@ private fun ArrowButton(text: String, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(text, style = Typography.headlineLarge)
+            Text(text, style = PillButtonStyle)
             Icon(
                 painter = painterResource(R.drawable.icon_arrowdown),
                 contentDescription = null,

@@ -25,7 +25,7 @@ import com.example.myapplication.ui.AppTab
 import com.example.myapplication.ui.NavigationBar
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.theme.Black
-import com.example.myapplication.ui.theme.HeadingStyle
+import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.LabelStyle
 import com.example.myapplication.ui.theme.LabelWhiteStyle
 import com.example.myapplication.ui.theme.LightBlue
@@ -34,7 +34,7 @@ import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.Pink80
 import com.example.myapplication.ui.theme.PillButtonStyle
 import com.example.myapplication.ui.theme.SmallWhiteStyle
-import com.example.myapplication.ui.theme.ValueStyle
+import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -94,7 +94,7 @@ fun ClubDetailPage(
         ) {
             ClubLogo(club, size = 170)
             Spacer(Modifier.height(12.dp))
-            Text(club.name, style = HeadingStyle, textAlign = TextAlign.Center)
+            Text(club.name, style = SectionTitleStyle, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
 
             //Join button (shown if user hasn't joined yet)
@@ -108,7 +108,7 @@ fun ClubDetailPage(
             //Club description text
             Text(
                 club.description,
-                style = ValueStyle,
+                style = BodyStyle,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 12.dp)

@@ -22,13 +22,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.theme.Black
-import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.HeadingStyle
-import com.example.myapplication.ui.theme.PlaceholderStyle
-import com.example.myapplication.ui.theme.ValueStyle
+import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.HintStyle
+import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
 
 //View all clubs page (Stateless: clubs are passed from clubs viewmodel)
@@ -77,7 +77,7 @@ fun ViewAllClubsPage(
         //Page section title
         Text(
             "Clubs & Society",
-            style = HeadingStyle,
+            style = SectionTitleStyle,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
@@ -101,7 +101,7 @@ fun ViewAllClubsPage(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Text("No clubs found", style = PlaceholderStyle)
+                Text("No clubs found", style = HintStyle)
             }
         } else {
             LazyVerticalGrid(
@@ -140,13 +140,13 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit, modifier: 
             value = query,
             onValueChange = onQueryChange,
             singleLine = true,
-            textStyle = ValueStyle,
+            textStyle = BodyStyle,
             cursorBrush = SolidColor(Navy),
             modifier = Modifier.weight(1f),
             decorationBox = { innerField ->
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
-                        Text("Search clubs", style = PlaceholderStyle)
+                        Text("Search clubs", style = HintStyle)
                     }
                     innerField()
                 }
@@ -168,7 +168,7 @@ private fun ClubGridItem(club: Club, onClick: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(
             club.name,
-            style = SectionTitleStyle,
+            style = SmallTitleStyle,
             textAlign = TextAlign.Center
         )
     }
