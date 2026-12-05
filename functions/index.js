@@ -40,24 +40,33 @@ function requireAuth(request) {
   return request.auth.uid;
 }
 
-// Committee members must still belong to an active club. Returns the club id.
-async function checkCommittee(uid) {
-  const user = await db.collection("users").doc(uid).get();
+// Committee must have a COMMITTEE membership for the club, and the club must be active.
+// With no clubId, uses the user's first committee club. Returns the club id.
+async function checkCommittee(uid, clubId) {
+  let chosenClubId = clubId;
 
-  let clubId = null;
-  if (user.exists) {
-    clubId = user.get("club");
+  if (typeof chosenClubId !== "string" || chosenClubId.length === 0) {
+    const committee = await db.collection("memberships")
+      .where("uid", "==", uid)
+      .where("role", "==", "COMMITTEE")
+      .limit(1)
+      .get();
+    if (committee.empty) {
+      throw new HttpsError("permission-denied", "You are not a committee of any club");
+    }
+    chosenClubId = committee.docs[0].get("clubId");
   }
 
-  if (!clubId || typeof clubId !== "string") {
-    throw new HttpsError("permission-denied", "You are not a committee of any club");
+  const membership = await db.collection("memberships").doc(chosenClubId + "_" + uid + "_COMMITTEE").get();
+  if (!membership.exists) {
+    throw new HttpsError("permission-denied", "You are not a committee of this club");
   }
 
-  const club = await db.collection("clubs").doc(clubId).get();
+  const club = await db.collection("clubs").doc(chosenClubId).get();
   if (!club.exists || club.get("isActive") !== true) {
     throw new HttpsError("permission-denied", "This club is not active");
   }
-  return clubId;
+  return chosenClubId;
 }
 
 // Writes a new session document and returns its (unhashed) id.
@@ -142,7 +151,7 @@ exports.createSession = onCall({ region: REGION }, async (request) => {
 
   let clubId = null;
   if (role === "COMMITTEE") {
-    clubId = await checkCommittee(uid);
+    clubId = await checkCommittee(uid, request.data.clubId);
   }
 
   const sessionId = await writeSession(uid, role, clubId);
@@ -159,7 +168,7 @@ exports.validateSession = onCall({ region: REGION }, async (request) => {
   let clubId = null;
   if (s.role === "COMMITTEE") {
     try {
-      clubId = await checkCommittee(uid);
+      clubId = await checkCommittee(uid, s.clubId);
     } catch (e) {
       throw invalid; // removed from the club or club deactivated
     }

@@ -26,12 +26,14 @@ class MainActivity : ComponentActivity() {
             MyApplicationTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var role by remember { mutableStateOf<Role?>(null) }
+                    var clubId by remember { mutableStateOf<String?>(null) }
                     var showLogin by remember { mutableStateOf(false) }
                     var checking by remember { mutableStateOf(AuthManager.hasSavedSession()) }
 
                     LaunchedEffect(Unit) {
                         if (checking) {
                             AuthManager.validateSavedSession { sessionRole ->
+                                clubId = AuthManager.currentClubId()
                                 role = sessionRole
                                 checking = false
                             }
@@ -44,15 +46,23 @@ class MainActivity : ComponentActivity() {
                     } else if (loggedInRole != null) {
                         MainApp(
                             role = loggedInRole,
+                            clubId = clubId,
                             onSignOut = {
                                 showLogin = false
+                                clubId = null
                                 role = null
                             },
-                            onRoleChange = { newRole -> role = newRole }
+                            onRoleChange = { newRole, newClubId ->
+                                clubId = newClubId
+                                role = newRole
+                            }
                         )
                     } else if (showLogin) {
                         BackHandler { showLogin = false }
-                        LoginPage(onLoginSuccess = { pickedRole -> role = pickedRole })
+                        LoginPage(onLoginSuccess = { pickedRole ->
+                            clubId = AuthManager.currentClubId()
+                            role = pickedRole
+                        })
                     } else {
                         LoggedOutApp(onGoToLogin = { showLogin = true })
                     }

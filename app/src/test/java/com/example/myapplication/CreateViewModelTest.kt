@@ -6,8 +6,8 @@ import com.example.myapplication.events.EventSession
 import com.example.myapplication.events.FileKind
 import com.example.myapplication.events.FileUpload
 import com.example.myapplication.events.PosterUpload
-import com.example.myapplication.ui.events.CreateEventCall
-import com.example.myapplication.ui.events.CreateEventViewModel
+import com.example.myapplication.ui.events.component.CreateEventCall
+import com.example.myapplication.ui.events.component.CreateEventViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

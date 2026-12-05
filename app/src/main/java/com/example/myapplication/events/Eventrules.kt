@@ -1,5 +1,7 @@
 package com.example.myapplication.events
 
+import com.example.myapplication.participations.Participation
+
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -107,6 +109,42 @@ object EventRules {
 
     fun isFull(event: Event): Boolean = event.bookedCount >= event.capacity
 
+    fun isFromClubs(event: Event, clubIds: Set<String>): Boolean {
+        return clubIds.isEmpty() || clubIds.contains(event.clubId)
+    }
+
+    fun isInCategories(event: Event, clubCategories: Map<String, String>, categories: Set<String>): Boolean {
+        if (categories.isEmpty()) {
+            return true
+        }
+        val category = clubCategories[event.clubId] ?: return false
+        return categories.contains(category)
+    }
+
+    fun sortByPopularity(events: List<Event>, mostFirst: Boolean): List<Event> {
+        if (mostFirst) {
+            return events.sortedByDescending { event -> event.bookedCount }
+        }
+        return events.sortedBy { event -> event.bookedCount }
+    }
+
+    fun sortByRecent(events: List<Event>, newestFirst: Boolean): List<Event> {
+        val dated = mutableListOf<Event>()
+        val undated = mutableListOf<Event>()
+        for (event in events) {
+            if (event.createdAt == null) {
+                undated.add(event)
+            } else {
+                dated.add(event)
+            }
+        }
+        var sorted = dated.sortedBy { event -> event.createdAt }
+        if (newestFirst) {
+            sorted = dated.sortedByDescending { event -> event.createdAt }
+        }
+        return sorted + undated
+    }
+
     fun isApproved(event: Event): Boolean {
         return event.status == EventStatus.APPROVED
     }
@@ -119,6 +157,22 @@ object EventRules {
 
     fun isUpcoming(event: Event, now: Long): Boolean {
         return (now < event.startTime - EARLY_START_MILLIS) && isApproved(event)
+    }
+
+    fun isNotEnded(event: Event, now: Long): Boolean {
+        return now < event.endTime && isApproved(event)
+    }
+
+    fun isStillRegistered(participation: Participation, event: Event, now: Long): Boolean {
+        return participation.eventId == event.id && now < event.endTime
+    }
+
+    fun isPreviouslyJoined(participation: Participation, event: Event, now: Long): Boolean {
+        return participation.eventId == event.id && participation.attended && event.endTime <= now
+    }
+
+    fun didNotAttend(participation: Participation, event: Event, now: Long): Boolean {
+        return participation.eventId == event.id && !participation.attended && event.endTime <= now
     }
 
     fun isPrevious(event: Event, now: Long): Boolean {

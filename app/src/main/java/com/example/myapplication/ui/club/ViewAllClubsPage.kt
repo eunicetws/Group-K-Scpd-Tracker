@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.components.Header
+import com.example.myapplication.ui.components.SearchBar
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.LightBlue
@@ -31,7 +32,7 @@ import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
 
-//View all clubs page (Stateless: clubs are passed from clubs viewmodel)
+//View all clubs page
 @Composable
 fun ViewAllClubsPage(
     clubs: List<Club>,
@@ -66,6 +67,7 @@ fun ViewAllClubsPage(
             SearchBar(
                 query = query,
                 onQueryChange = { newQuery -> query = newQuery },
+                hint = "Search clubs",
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
@@ -116,42 +118,6 @@ fun ViewAllClubsPage(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun SearchBar(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .height(40.dp)
-            .clip(RoundedCornerShape(50))
-            .background(LightBlue)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Default.Search,
-            contentDescription = "Search",
-            tint = Black,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = BodyStyle,
-            cursorBrush = SolidColor(Navy),
-            modifier = Modifier.weight(1f),
-            decorationBox = { innerField ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text("Search clubs", style = HintStyle)
-                    }
-                    innerField()
-                }
-            }
-        )
     }
 }
 

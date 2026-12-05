@@ -1,4 +1,4 @@
-package com.example.myapplication.ui.events
+package com.example.myapplication.ui.events.component
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,7 +66,7 @@ class CreateEventViewModel(
         ui = ui.copy(message = message, submitted = false)
     }
 
-    fun addSessions(newSessions: List<EventSession>) {
+    fun addSessions(newSessions: List<EventSession>) { //date
         val sessions = ui.form.sessions.toMutableList()
         for (newSession in newSessions) {
             if (sessions.contains(newSession)) {
@@ -82,7 +82,7 @@ class CreateEventViewModel(
         ui = ui.copy(form = ui.form.copy(sessions = sessions), errors = errors, message = null, submitted = false)
     }
 
-    fun removeSession(index: Int) {
+    fun removeSession(index: Int) { //date
         if (index < 0 || index >= ui.form.sessions.size) {
             return
         }

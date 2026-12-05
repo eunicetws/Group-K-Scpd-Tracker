@@ -16,6 +16,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -37,6 +38,9 @@ import com.example.myapplication.ui.theme.SmallWhiteStyle
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
 import java.text.SimpleDateFormat
+import com.example.myapplication.login.AuthManager
+import com.example.myapplication.memberships.MembershipManager
+import com.example.myapplication.memberships.MembershipRole
 import java.util.Date
 import java.util.Locale
 
@@ -47,8 +51,53 @@ fun ClubDetailPage(
     events: List<Event>,
     onBack: () -> Unit
 ) {
-    //Local membership state (TODO: link this to Firestore later)
-    var joined by remember { mutableStateOf(false) }
+    val inPreviewPane = LocalInspectionMode.current
+    var roles by remember { mutableStateOf<Set<MembershipRole>>(emptySet()) }
+
+    var clubId: String? = null
+    if (club != null) {
+        clubId = club.id
+    }
+
+    //Load the user's roles in this club from the memberships table
+    LaunchedEffect(clubId) {
+        roles = emptySet()
+        val user = AuthManager.currentUser
+        if (!inPreviewPane && clubId != null && user != null) {
+            MembershipManager.getRoles(user.uid, clubId) { loadedRoles -> roles = loadedRoles }
+        }
+    }
+
+    //Join adds the user's MEMBER row
+    val onJoin: () -> Unit = {
+        val user = AuthManager.currentUser
+        if (clubId != null && user != null) {
+            MembershipManager.joinClub(user.uid, clubId) { success, _ ->
+                if (success) {
+                    val updated = roles.toMutableSet()
+                    updated.add(MembershipRole.MEMBER)
+                    roles = updated
+                }
+            }
+        }
+    }
+
+    //Leave deletes the user's MEMBER row
+    val onLeave: () -> Unit = {
+        val user = AuthManager.currentUser
+        if (clubId != null && user != null) {
+            MembershipManager.leaveClub(user.uid, clubId) { success, _ ->
+                if (success) {
+                    val updated = roles.toMutableSet()
+                    updated.remove(MembershipRole.MEMBER)
+                    roles = updated
+                }
+            }
+        }
+    }
+
+    //Joined as a member
+    val joined = roles.contains(MembershipRole.MEMBER)
 
     //Split events by time: not started yet = upcoming, already started = previous
     val now = remember { System.currentTimeMillis() }
@@ -99,7 +148,7 @@ fun ClubDetailPage(
 
             //Join button (shown if user hasn't joined yet)
             if (!joined) {
-                ClubButton(text = "Join", fillColor = LightBlue, onClick = { joined = true })
+                ClubButton(text = "Join", fillColor = LightBlue, onClick = onJoin)
                 Spacer(Modifier.height(12.dp))
             }
 
@@ -124,12 +173,12 @@ fun ClubDetailPage(
                 EventSection("Previous Events", previous)
             }
 
-            //Leave button (shown if user is already a member)
+            //Leave button (shown to members)
             if (joined) {
                 Spacer(Modifier.height(16.dp))
                 SectionDivider()
                 Spacer(Modifier.height(12.dp))
-                ClubButton(text = "Leave", fillColor = Pink80, onClick = { joined = false })
+                ClubButton(text = "Leave", fillColor = Pink80, onClick = onLeave)
             }
             Spacer(Modifier.height(24.dp))
         }

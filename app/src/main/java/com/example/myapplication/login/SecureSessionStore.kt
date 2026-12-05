@@ -14,6 +14,7 @@ object SecureSessionStore { // one shared store for the whole app
     private const val PREFS_NAME = "secure_session" // file name
     private const val KEY_SESSION_ID = "session_id" // entry that holds the encrypted session id
     private const val KEY_ROLE = "role"
+    private const val KEY_CLUB_ID = "club_id"
 
     private var prefs: SharedPreferences? = null
 
@@ -53,6 +54,7 @@ object SecureSessionStore { // one shared store for the whole app
         preferences.edit {
             remove(KEY_SESSION_ID) // delete the saved id
             remove(KEY_ROLE)
+            remove(KEY_CLUB_ID)
         }
     }
 
@@ -61,6 +63,22 @@ object SecureSessionStore { // one shared store for the whole app
         preferences.edit {
             putString(KEY_ROLE, role.name)
         }
+    }
+
+    fun saveClubId(clubId: String?) {
+        val preferences = prefs ?: return
+        preferences.edit {
+            if (clubId == null) {
+                remove(KEY_CLUB_ID)
+            } else {
+                putString(KEY_CLUB_ID, clubId)
+            }
+        }
+    }
+
+    fun loadClubId(): String? {
+        val preferences = prefs ?: return null
+        return preferences.getString(KEY_CLUB_ID, null)
     }
 
     fun loadRole(): Role? {

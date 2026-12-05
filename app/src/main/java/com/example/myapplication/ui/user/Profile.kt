@@ -30,7 +30,15 @@ import com.example.myapplication.Role
 import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.ui.components.Header
+import com.example.myapplication.events.EventManager
+import com.example.myapplication.events.EventMedia
+import com.example.myapplication.events.EventRules
+import com.example.myapplication.memberships.Membership
+import com.example.myapplication.participations.ParticipationManager
+import com.example.myapplication.memberships.MembershipManager
+import com.example.myapplication.memberships.MembershipRole
 import com.example.myapplication.ui.components.DelayedLoading
+import com.example.myapplication.ui.components.Dropdown
 import com.example.myapplication.ui.components.Loading
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
@@ -47,7 +55,8 @@ import com.example.myapplication.ui.theme.TagStyle
 data class ProfileEvent(
     val eventName: String,
     val clubName: String,
-    val posterUrl: String = ""
+    val posterUrl: String = "",
+    val eventId: String = ""
 )
 
 data class ProfileInfo(
@@ -59,8 +68,7 @@ data class ProfileInfo(
     val scpdPoints: Long,
     val totalEvents: Long,
     val eventsRegistered: List<ProfileEvent>,
-    val eventsJoined: List<ProfileEvent>,
-    val hasClub: Boolean = false
+    val eventsJoined: List<ProfileEvent>
 )
 
 //TODO: add event here
@@ -69,18 +77,47 @@ data class ProfileInfo(
 fun Profile(
     modifier: Modifier = Modifier,
     role: Role = Role.STUDENT,
-    onRoleChange: (Role) -> Unit = {},
+    clubId: String? = null,
+    onRoleChange: (Role, String?) -> Unit = { _, _ -> },
     onSignOut: () -> Unit = {}
 ) {
     var profile by remember { mutableStateOf<ProfileInfo?>(null) }
     var message by remember { mutableStateOf("") }
     var switching by remember { mutableStateOf(false) }
+    var committeeClubs by remember { mutableStateOf<List<Membership>>(emptyList()) }
+    var clubNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var registeredEvents by remember { mutableStateOf<List<ProfileEvent>>(emptyList()) }
+    var joinedEvents by remember { mutableStateOf<List<ProfileEvent>>(emptyList()) }
 
     LaunchedEffect(Unit) {
         val user = AuthManager.currentUser
         if (user == null) {
             message = "You are not logged in"
         } else {
+            // Clubs the user is committee of, for View As
+            MembershipManager.getCommitteeClubs(user.uid) { clubs, _ ->
+                committeeClubs = clubs
+                val clubIds = mutableListOf<String>()
+                for ((_, clubId1) in clubs) {
+                    clubIds.add(clubId1)
+                }
+                MembershipManager.getClubNames(clubIds) { names -> clubNames = names }
+            }
+
+            // Events the user signed up for and attended
+            loadProfileEvents(
+                uid = user.uid,
+                now = System.currentTimeMillis(),
+                onLoaded = { registered, joined ->
+                    registeredEvents = registered
+                    joinedEvents = joined
+                },
+                onPoster = { eventId, link ->
+                    registeredEvents = withPoster(registeredEvents, eventId, link)
+                    joinedEvents = withPoster(joinedEvents, eventId, link)
+                }
+            )
+
             FirebaseFirestore.getInstance()
                 .collection("users")
                 .document(user.uid)
@@ -108,11 +145,6 @@ fun Profile(
                     if (pointsValue != null) {
                         scpdPoints = pointsValue
                     }
-                    var hasClub = false
-                    val club = doc.getString("club")
-                    if (!club.isNullOrEmpty()) {
-                        hasClub = true
-                    }
                     var totalEvents: Long = 0
                     val eventsValue = doc.getLong("total_events")
                     if (eventsValue != null) {
@@ -128,8 +160,7 @@ fun Profile(
                         scpdPoints = scpdPoints,
                         totalEvents = totalEvents,
                         eventsRegistered = emptyList(),
-                        eventsJoined = emptyList(),
-                        hasClub = hasClub
+                        eventsJoined = emptyList()
                     )
 
                     val courseID = doc.getString("course")
@@ -156,26 +187,50 @@ fun Profile(
         }
     }
 
+    // Ask the server for a new session with the role and club
+    val switchTo: (Role, String?) -> Unit = { newRole, newClubId ->
+        switching = true
+        message = ""
+        AuthManager.switchRole(newRole, newClubId) { success, error ->
+            switching = false
+            if (success) {
+                onRoleChange(newRole, AuthManager.currentClubId())
+            } else if (error != null) {
+                message = error
+            } else {
+                message = "Could not switch role"
+            }
+        }
+    }
+
+    // Put the loaded events into the profile
+    var shownProfile: ProfileInfo? = null
+    val loadedProfile = profile
+    if (loadedProfile != null) {
+        shownProfile = loadedProfile.copy(eventsRegistered = registeredEvents, eventsJoined = joinedEvents)
+    }
+
     Box(modifier) {
         ProfileContent(
-            profile = profile,
+            profile = shownProfile,
             message = message,
             modifier = Modifier.fillMaxSize(),
             role = role,
+            clubId = clubId,
+            committeeClubs = committeeClubs,
+            clubNames = clubNames,
             onRoleChange = { picked ->
                 if (picked != role && !switching) {
-                    switching = true
-                    message = ""
-                    AuthManager.switchRole(picked) { success, error ->
-                        switching = false
-                        if (success) {
-                            onRoleChange(picked)
-                        } else if (error != null) {
-                            message = error
-                        } else {
-                            message = "Could not switch role"
-                        }
+                    var pickedClubId: String? = null
+                    if (picked == Role.COMMITTEE) {
+                        pickedClubId = MembershipManager.pickClub(clubId, committeeClubs)
                     }
+                    switchTo(picked, pickedClubId)
+                }
+            },
+            onClubChange = { pickedClubId ->
+                if (pickedClubId != clubId && !switching) {
+                    switchTo(Role.COMMITTEE, pickedClubId)
                 }
             },
             onSignOut = {
@@ -188,13 +243,99 @@ fun Profile(
 }
 
 
+/**
+ * Params: uid, now, onLoaded (registered events, previously joined events), onPoster (event id, poster link)
+ *
+ * Loads the user's sign-ups, then their events and clubs, and splits them into Registered and Previously Joined.
+ * Registered only has events that have not ended. Posters arrive afterwards through onPoster.
+ */
+private fun loadProfileEvents(
+    uid: String,
+    now: Long,
+    onLoaded: (List<ProfileEvent>, List<ProfileEvent>) -> Unit,
+    onPoster: (String, String) -> Unit
+) {
+    ParticipationManager.getParticipations(uid) { participations, _ ->
+        // Look up the events
+        val eventIds = mutableListOf<String>()
+        for (participation in participations) {
+            eventIds.add(participation.eventId)
+        }
+        EventManager.getEventsByIds(eventIds) { events, _ ->
+            // Look up the club names
+            FirebaseFirestore.getInstance().collection("clubs").get()
+                .addOnSuccessListener { snapshot ->
+                    val clubNames = mutableMapOf<String, String>()
+                    for (doc in snapshot.documents) {
+                        val name = doc.getString("name")
+                        if (name != null) {
+                            clubNames[doc.id] = name
+                        }
+                    }
+
+                    // Split into Registered and Previously Joined
+                    val registered = mutableListOf<ProfileEvent>()
+                    val joined = mutableListOf<ProfileEvent>()
+                    for (event in events.sortedBy { event -> event.startTime }) {
+                        var clubName = clubNames[event.clubId]
+                        if (clubName == null) {
+                            clubName = ""
+                        }
+                        val card = ProfileEvent(eventName = event.title, clubName = clubName, eventId = event.id)
+                        for (participation in participations) {
+                            if (EventRules.isStillRegistered(participation, event, now)) {
+                                registered.add(card)
+                            } else if (EventRules.isPreviouslyJoined(participation, event, now)) {
+                                joined.add(0, card)
+                            }
+                        }
+                    }
+                    onLoaded(registered, joined)
+
+                    // Posters saved as Storage links
+                    for (event in events) {
+                        EventManager.getFirstPoster(event.id) { poster ->
+                            if (poster != null && EventMedia.isLink(poster.image)) {
+                                onPoster(event.id, poster.image)
+                            }
+                        }
+                    }
+                }
+                .addOnFailureListener { e ->
+                    print("Error: $e")
+                }
+        }
+    }
+}
+
+/**
+ * Params: events, eventId, link
+ *
+ * Returns the list with the poster link set on the matching event.
+ */
+private fun withPoster(events: List<ProfileEvent>, eventId: String, link: String): List<ProfileEvent> {
+    val updated = mutableListOf<ProfileEvent>()
+    for (event in events) {
+        if (event.eventId == eventId) {
+            updated.add(event.copy(posterUrl = link))
+        } else {
+            updated.add(event)
+        }
+    }
+    return updated
+}
+
 @Composable
 fun ProfileContent(
     profile: ProfileInfo?,
     message: String,
     modifier: Modifier = Modifier,
     role: Role = Role.STUDENT,
+    clubId: String? = null,
+    committeeClubs: List<Membership> = emptyList(),
+    clubNames: Map<String, String> = emptyMap(),
     onRoleChange: (Role) -> Unit = {},
+    onClubChange: (String) -> Unit = {},
     onRegisteredClick: () -> Unit = {},
     onJoinedClick: () -> Unit = {},
     onSignOut: () -> Unit = {}
@@ -241,10 +382,34 @@ fun ProfileContent(
 
                     SectionDivider()
 
-                    if (profile.hasClub) {
+                    // View As, only for committee members
+                    if (committeeClubs.isNotEmpty()) {
                         TitleText("View As")
                         Spacer(modifier = Modifier.height(10.dp))
                         RoleSwitch(role = role, onRoleChange = onRoleChange)
+
+                        // Pick the club, only when committee of more than one
+                        if (role == Role.COMMITTEE && committeeClubs.size > 1) {
+                            val names = mutableListOf<String>()
+                            var selectedName = ""
+                            for (membership in committeeClubs) {
+                                var name = clubNames[membership.clubId]
+                                if (name == null) {
+                                    name = membership.clubId
+                                }
+                                names.add(name)
+                                if (membership.clubId == clubId) {
+                                    selectedName = name
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Dropdown(
+                                selected = selectedName,
+                                options = names,
+                                onSelect = { index -> onClubChange(committeeClubs[index].clubId) },
+                                modifier = Modifier.fillMaxWidth(0.85f)
+                            )
+                        }
 
                         SectionDivider()
                     }
@@ -470,10 +635,16 @@ fun ProfilePreview() {
                 scpdPoints = 20,
                 totalEvents = 10,
                 eventsRegistered = registered,
-                eventsJoined = joined,
-                hasClub = true
+                eventsJoined = joined
             ),
-            message = ""
+            message = "",
+            role = Role.COMMITTEE,
+            clubId = "cs",
+            committeeClubs = listOf(
+                Membership(uid = "user1", clubId = "cs", role = MembershipRole.COMMITTEE),
+                Membership(uid = "user1", clubId = "music", role = MembershipRole.COMMITTEE)
+            ),
+            clubNames = mapOf("cs" to "Computer Science Society", "music" to "Music Society")
         )
     }
 }

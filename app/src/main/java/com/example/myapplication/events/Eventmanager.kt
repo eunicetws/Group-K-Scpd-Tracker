@@ -1,8 +1,11 @@
 package com.example.myapplication.events
 
 import android.util.Base64
+import com.example.myapplication.memberships.MembershipManager
+import com.example.myapplication.memberships.MembershipRole
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.storage.FirebaseStorage
@@ -47,10 +50,10 @@ object EventManager {
         }
 
         // Only a committee member of this club may create events for it.
-        db.collection("users").document(uid)
+        db.collection("memberships").document(MembershipManager.membershipId(clubId, uid, MembershipRole.COMMITTEE))
             .get()
-            .addOnSuccessListener { user ->
-                if (user.getString("club") != clubId) {
+            .addOnSuccessListener { membership ->
+                if (!membership.exists()) {
                     result(false, "You are not a committee member of this club")
                     return@addOnSuccessListener
                 }
@@ -323,6 +326,50 @@ object EventManager {
                 print("Error: $e")
                 result(false, e.message)
             }
+    }
+
+    /**
+     * Params: eventIds, result
+     *
+     * Loads the events with these ids, up to 30 per Firestore query. Missing events are skipped.
+     */
+    fun getEventsByIds(eventIds: List<String>, result: (List<Event>, String?) -> Unit) {
+        if (eventIds.isEmpty()) {
+            result(emptyList(), null)
+            return
+        }
+
+        // Split into groups of 30, the most one query can ask for
+        val groups = eventIds.chunked(30)
+        val events = mutableListOf<Event>()
+        var finished = 0
+        var error: String? = null
+
+        for (group in groups) {
+            db.collection(EVENTS)
+                .whereIn(FieldPath.documentId(), group)
+                .get()
+                .addOnSuccessListener { snapshot ->
+                    for (doc in snapshot.documents) {
+                        val event = toEvent(doc)
+                        if (event != null) {
+                            events.add(event)
+                        }
+                    }
+                    finished += 1
+                    if (finished == groups.size) {
+                        result(events, error)
+                    }
+                }
+                .addOnFailureListener { e ->
+                    print("Error: $e")
+                    error = e.message
+                    finished += 1
+                    if (finished == groups.size) {
+                        result(events, error)
+                    }
+                }
+        }
     }
 
     /**

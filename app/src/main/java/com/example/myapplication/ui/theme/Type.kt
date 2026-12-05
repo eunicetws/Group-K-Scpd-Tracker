@@ -122,6 +122,8 @@ val ErrorStyle = Typography.titleSmall.copy(color = Red)
 val SmallStyle = Typography.labelMedium.copy(color = Black)
 val SmallWhiteStyle = Typography.labelMedium.copy(color = White)
 val TagStyle = Typography.labelSmall.copy(color = Black)
+val BigTagStyle = Typography.labelSmall.copy(color = Black, fontSize = 19.sp, lineHeight = 24.sp)
+val MediumTagStyle = Typography.labelSmall.copy(color = Black, fontSize = 15.sp, lineHeight = 19.sp)
 
 val ButtonTextStyle = Typography.bodyLarge
 val PillButtonStyle = Typography.headlineMedium

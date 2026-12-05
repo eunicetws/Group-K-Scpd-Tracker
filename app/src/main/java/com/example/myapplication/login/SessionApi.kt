@@ -13,7 +13,7 @@ enum class SessionCheck {
 }
 
 /** Answer from validateSession. [newSessionId] is set when the server rotated the session (every 7 days). */
-data class ValidateResult(val check: SessionCheck, val newSessionId: String? = null, val role: Role? = null)
+data class ValidateResult(val check: SessionCheck, val newSessionId: String? = null, val role: Role? = null, val clubId: String? = null)
 
 /** Short-lived (30 min) access token. Kept in memory only, never saved to disk. */
 data class AccessToken(val token: String, val expiresAtMillis: Long)
@@ -31,15 +31,19 @@ object SessionApi {
         functions.getHttpsCallable(name).withTimeout(TIMEOUT_SECONDS, TimeUnit.SECONDS)
 
     /** Asks the server for a new session. Returns the session id, or an error message. */
-    fun create(role: Role, result: (sessionId: String?, error: String?) -> Unit) {
+    fun create(role: Role, clubId: String?, result: (sessionId: String?, clubId: String?, error: String?) -> Unit) {
+        val data = hashMapOf<String, Any>("role" to role.name)
+        if (clubId != null) {
+            data["clubId"] = clubId
+        }
         callable("createSession")
-            .call(mapOf("role" to role.name))
+            .call(data)
             .addOnSuccessListener { response ->
                 val id = readSessionId(response.getData())
                 if (id == null) {
-                    result(null, "Could not start session")
+                    result(null, null, "Could not start session")
                 } else {
-                    result(id, null)
+                    result(id, readClubId(response.getData()), null)
                 }
             }
             .addOnFailureListener { e ->
@@ -51,7 +55,7 @@ object SessionApi {
                 ) {
                     message = e.message!!
                 }
-                result(null, message)
+                result(null, null, message)
             }
     }
 
@@ -61,7 +65,7 @@ object SessionApi {
             .call(mapOf("sessionId" to sessionId))
             .addOnSuccessListener { response ->
                 val data = response.getData()
-                result(ValidateResult(SessionCheck.VALID, readRotatedId(data), readRole(data)))
+                result(ValidateResult(SessionCheck.VALID, readRotatedId(data), readRole(data), readClubId(data)))
             }
             .addOnFailureListener { e ->
                 var codeName: String? = null
@@ -108,6 +112,10 @@ object SessionApi {
 
     fun readRotatedId(data: Any?): String? {
         return readText(data, "newSessionId")
+    }
+
+    fun readClubId(data: Any?): String? {
+        return readText(data, "clubId")
     }
 
     fun readRole(data: Any?): Role? {

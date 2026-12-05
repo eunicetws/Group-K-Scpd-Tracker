@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.events
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -44,10 +45,13 @@ import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.EventRules
 import com.example.myapplication.events.EventStatus
 import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.memberships.MembershipManager
 import com.example.myapplication.ui.clubs.Club
 import com.example.myapplication.ui.clubs.ClubLogo
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderDiscover
+import com.example.myapplication.ui.events.component.PosterImage
+import com.example.myapplication.ui.events.component.samplePoster
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.ErrorStyle
 import com.example.myapplication.ui.theme.HintStyle
@@ -58,6 +62,7 @@ import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.TagStyle
 import com.example.myapplication.ui.theme.White
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
 @Composable
@@ -66,14 +71,27 @@ fun DiscoverPage(
     clubs: Map<String, Club>,
     posters: Map<String, PosterUpload>,
     modifier: Modifier = Modifier,
+    joinedClubIds: Set<String> = emptySet(),
     now: Long = System.currentTimeMillis(),
     message: String? = null,
     onBellClick: () -> Unit = {},
-    onSeeAll: (String) -> Unit = {},
+    onSeeAll: (SeeAllSection) -> Unit = {},
     onEventClick: (Event) -> Unit = {}
 ) {
+    // Each row's order
     val soonestFirst = events.sortedBy { event -> event.startTime }
-    val newestFirst = events.sortedByDescending { event -> event.endTime }
+    val mostPopular = EventRules.sortByPopularity(soonestFirst, true)
+    val newestPosted = EventRules.sortByRecent(soonestFirst, true)
+
+    // Each row's filter, shared with its See all page
+    val ongoing: (Event) -> Boolean = { event -> EventRules.isOngoing(event, now) }
+    val notEnded: (Event) -> Boolean = { event -> EventRules.isNotEnded(event, now) }
+    val yourClubs: (Event) -> Boolean = { event -> EventRules.isNotEnded(event, now) && joinedClubIds.contains(event.clubId) }
+
+    var yourClubsEmptyText = "No events yet"
+    if (joinedClubIds.isEmpty()) {
+        yourClubsEmptyText = "Join a club to see its events here"
+    }
 
     Column(
         modifier = modifier
@@ -96,30 +114,41 @@ fun DiscoverPage(
             EventRow(
                 title = "Ongoing Events",
                 events = soonestFirst,
-                filter = { event -> EventRules.isApproved(event) && EventRules.isOngoing(event, now) },
+                filter = ongoing,
                 clubs = clubs,
                 posters = posters,
-                onSeeAll = { onSeeAll("Ongoing Events") },
+                onSeeAll = { onSeeAll(SeeAllSection("Ongoing Events", soonestFirst, ongoing)) },
                 onEventClick = onEventClick
             )
             Spacer(Modifier.height(28.dp))
             EventRow(
-                title = "Upcoming Events",
+                title = "Popular Events",
+                events = mostPopular,
+                filter = notEnded,
+                clubs = clubs,
+                posters = posters,
+                onSeeAll = { onSeeAll(SeeAllSection("Popular Events", mostPopular, notEnded, startSort = EventSort.POPULARITY)) },
+                onEventClick = onEventClick
+            )
+            Spacer(Modifier.height(28.dp))
+            EventRow(
+                title = "Your Club's Events",
                 events = soonestFirst,
-                filter = { event -> EventRules.isApproved(event) && EventRules.isUpcoming(event, now) },
+                filter = yourClubs,
                 clubs = clubs,
                 posters = posters,
-                onSeeAll = { onSeeAll("Upcoming Events") },
+                emptyText = yourClubsEmptyText,
+                onSeeAll = { onSeeAll(SeeAllSection("Your Club's Events", soonestFirst, notEnded, startJoinedOnly = true)) },
                 onEventClick = onEventClick
             )
             Spacer(Modifier.height(28.dp))
             EventRow(
-                title = "Previous Events",
-                events = newestFirst,
-                filter = { event -> EventRules.isApproved(event) && EventRules.isPrevious(event, now) },
+                title = "New Events",
+                events = newestPosted,
+                filter = notEnded,
                 clubs = clubs,
                 posters = posters,
-                onSeeAll = { onSeeAll("Previous Events") },
+                onSeeAll = { onSeeAll(SeeAllSection("New Events", newestPosted, notEnded, startSort = EventSort.RECENT)) },
                 onEventClick = onEventClick
             )
         }
@@ -134,6 +163,7 @@ fun EventRow(
     clubs: Map<String, Club>,
     posters: Map<String, PosterUpload>,
     modifier: Modifier = Modifier,
+    emptyText: String = "No events yet",
     onSeeAll: () -> Unit = {},
     onEventClick: (Event) -> Unit = {}
 ) {
@@ -166,7 +196,7 @@ fun EventRow(
         Spacer(Modifier.height(12.dp))
 
         if (shown.isEmpty()) {
-            Text("No events yet", style = HintStyle)
+            Text(emptyText, style = HintStyle)
         } else {
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -232,11 +262,21 @@ fun DiscoverPageFirebase(modifier: Modifier = Modifier) {
     var posters by remember { mutableStateOf<Map<String, PosterUpload>>(emptyMap()) }
     var message by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
+    var joinedClubIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var seeAll by remember { mutableStateOf<SeeAllSection?>(null) }
 
     LaunchedEffect(Unit) {
         if (inPreviewPane) {
             loading = false
             return@LaunchedEffect
+        }
+
+        // Clubs the user has joined, for Joined Clubs only
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user != null) {
+            MembershipManager.getJoinedClubIds(user.uid) { joined ->
+                joinedClubIds = joined
+            }
         }
 
         FirebaseFirestore.getInstance().collection("clubs").get()
@@ -270,13 +310,31 @@ fun DiscoverPageFirebase(modifier: Modifier = Modifier) {
         }
     }
 
+    // Show a section's See all page, or Discover
+    val section = seeAll
     Box(modifier.fillMaxSize()) {
-        DiscoverPage(
-            events = events,
-            clubs = clubs,
-            posters = posters,
-            message = message
-        )
+        if (section != null) {
+            BackHandler { seeAll = null }
+            SeeAllEventsPage(
+                title = section.title,
+                events = section.events,
+                filter = section.filter,
+                startJoinedOnly = section.startJoinedOnly,
+                startSort = section.startSort,
+                clubs = clubs,
+                posters = posters,
+                joinedClubIds = joinedClubIds
+            )
+        } else {
+            DiscoverPage(
+                events = events,
+                clubs = clubs,
+                posters = posters,
+                message = message,
+                joinedClubIds = joinedClubIds,
+                onSeeAll = { picked -> seeAll = picked }
+            )
+        }
         DelayedLoading(isLoading = loading)
     }
 }

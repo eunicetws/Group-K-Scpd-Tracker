@@ -21,7 +21,12 @@ import com.example.myapplication.ui.user.Profile
 
 //The logged-in app, bottom nav bar shared by every tab, and the page for the selected tab
 @Composable
-fun MainApp(role: Role, onSignOut: () -> Unit = {}, onRoleChange: (Role) -> Unit = {}) {
+fun MainApp(
+    role: Role,
+    clubId: String? = null,
+    onSignOut: () -> Unit = {},
+    onRoleChange: (Role, String?) -> Unit = { _, _ -> }
+) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Discover) }
     val online = rememberIsOnline()
 
@@ -29,7 +34,7 @@ fun MainApp(role: Role, onSignOut: () -> Unit = {}, onRoleChange: (Role) -> Unit
     val calendarPage: @Composable () -> Unit = { ComingSoon("Calendar") }
     var scanPage: @Composable () -> Unit = { ComingSoon("Scan QR") }
     var clubsPage: @Composable () -> Unit = { ClubsTab() }
-    val profilePage: @Composable () -> Unit = { Profile(role = role, onRoleChange = onRoleChange, onSignOut = onSignOut) }
+    val profilePage: @Composable () -> Unit = { Profile(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut) }
 
     if (role == Role.STUDENT) {
         discoverPage = { DiscoverPageFirebase() }
@@ -37,7 +42,7 @@ fun MainApp(role: Role, onSignOut: () -> Unit = {}, onRoleChange: (Role) -> Unit
     } else if (role == Role.COMMITTEE) {
         discoverPage = { ComingSoon("My Club Events") }
         scanPage = { ComingSoon("Attendance") }
-        clubsPage = { CreateEventPageFirebase() }
+        clubsPage = { key(clubId) { CreateEventPageFirebase(clubId = clubId) } }
     }
 
     Scaffold(

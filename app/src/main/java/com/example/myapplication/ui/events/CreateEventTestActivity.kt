@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.myapplication.login.AuthManager
+import com.example.myapplication.ui.events.component.CreateEventViewModel
 import com.example.myapplication.ui.login.LoginPage
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
@@ -40,7 +41,7 @@ class CreateEventTestActivity : ComponentActivity() {
 
     companion object {
         // Replace club-id when possible.
-        // For now paste the "club" value from the committee user's document in Firestore.
+        // For now paste the clubId from the committee user's COMMITTEE document in memberships.
         private const val TEST_CLUB_ID = "PASTE-CLUB-ID-HERE"
     }
 }

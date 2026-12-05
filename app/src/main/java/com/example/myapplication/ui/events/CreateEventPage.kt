@@ -47,8 +47,12 @@ import com.example.myapplication.events.EventOptions
 import com.example.myapplication.events.EventSession
 import com.example.myapplication.events.FileKind
 import com.example.myapplication.events.FileUpload
-import com.example.myapplication.login.AuthManager
 import com.example.myapplication.ui.components.HeaderBack
+import com.example.myapplication.ui.events.component.CreateEventUiState
+import com.example.myapplication.ui.events.component.CreateEventViewModel
+import com.example.myapplication.ui.events.component.PosterCarousel
+import com.example.myapplication.ui.events.component.PosterFullScreen
+import com.example.myapplication.ui.events.component.samplePoster
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.Grey
 import com.example.myapplication.ui.theme.LightBlue
@@ -1027,30 +1031,21 @@ private fun showFileError(viewModel: CreateEventViewModel, error: String?) {
 }
 
 @Composable
-fun CreateEventPageFirebase(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
+fun CreateEventPageFirebase(modifier: Modifier = Modifier, clubId: String? = null, onBack: () -> Unit = {}) {
     val inPreviewPane = LocalInspectionMode.current
     val viewModel = remember { CreateEventViewModel() }
-    var clubId by remember { mutableStateOf("") }
     var clubName by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        if (inPreviewPane) {
+    // Load the name of the club the committee member is acting for
+    LaunchedEffect(clubId) {
+        if (inPreviewPane || clubId == null) {
             return@LaunchedEffect
         }
-        val user = AuthManager.currentUser ?: return@LaunchedEffect
-        val firestore = FirebaseFirestore.getInstance()
-        firestore.collection("users").document(user.uid).get()
-            .addOnSuccessListener { userDocument ->
-                val club = userDocument.getString("club")
-                if (!club.isNullOrEmpty()) {
-                    clubId = club
-                    firestore.collection("clubs").document(club).get()
-                        .addOnSuccessListener { clubDocument ->
-                            val name = clubDocument.getString("name")
-                            if (name != null) {
-                                clubName = name
-                            }
-                        }
+        FirebaseFirestore.getInstance().collection("clubs").document(clubId).get()
+            .addOnSuccessListener { clubDocument ->
+                val name = clubDocument.getString("name")
+                if (name != null) {
+                    clubName = name
                 }
             }
     }
@@ -1117,7 +1112,13 @@ fun CreateEventPageFirebase(modifier: Modifier = Modifier, onBack: () -> Unit = 
     CreateEventPage(
         state = viewModel.ui,
         onChange = viewModel::onFieldChange,
-        onSubmit = { viewModel.submit(clubId) },
+        onSubmit = {
+            if (clubId == null) {
+                viewModel.showMessage("Only Committee can submit")
+            } else {
+                viewModel.submit(clubId)
+            }
+        },
         modifier = modifier,
         clubName = clubName,
         onBack = onBack,
