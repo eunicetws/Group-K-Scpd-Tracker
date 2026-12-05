@@ -3,6 +3,7 @@ package com.example.myapplication.login
 import android.content.Context // needed to open SharedPreferences
 import android.content.SharedPreferences // small key/value storage on the device
 import androidx.core.content.edit
+import com.example.myapplication.Role
 
 /**
  * Keeps the session id on the phone in [KeystoreManager]; Uid checked on server.
@@ -12,6 +13,7 @@ object SecureSessionStore { // one shared store for the whole app
 
     private const val PREFS_NAME = "secure_session" // file name
     private const val KEY_SESSION_ID = "session_id" // entry that holds the encrypted session id
+    private const val KEY_ROLE = "role"
 
     private var prefs: SharedPreferences? = null
 
@@ -50,6 +52,25 @@ object SecureSessionStore { // one shared store for the whole app
 
         preferences.edit {
             remove(KEY_SESSION_ID) // delete the saved id
+            remove(KEY_ROLE)
         }
+    }
+
+    fun saveRole(role: Role) {
+        val preferences = prefs ?: return
+        preferences.edit {
+            putString(KEY_ROLE, role.name)
+        }
+    }
+
+    fun loadRole(): Role? {
+        val preferences = prefs ?: return null
+        val saved = preferences.getString(KEY_ROLE, null)
+        for (role in Role.entries) {
+            if (role.name == saved) {
+                return role
+            }
+        }
+        return null
     }
 }

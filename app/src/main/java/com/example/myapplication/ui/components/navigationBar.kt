@@ -16,9 +16,9 @@ import com.example.myapplication.R
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.White
 
-//The 5 tabs homepage, calendar, scan, clubs and profile
+//The 5 tabs discover, calendar, scan, clubs and profile
 enum class AppTab(val label: String, val icon: Int) {
-    Home("Home", R.drawable.icon_home),
+    Discover("Discover", R.drawable.icon_home),
     Calendar("Calendar", R.drawable.icon_calander),
     Scan("Scan QR", R.drawable.icon_scan),
     Clubs("Clubs & Society", R.drawable.icon_clubs),

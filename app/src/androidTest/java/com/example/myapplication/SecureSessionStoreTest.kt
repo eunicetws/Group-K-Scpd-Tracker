@@ -1,4 +1,4 @@
-package com.example.myapplication.test
+package com.example.myapplication
 
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4

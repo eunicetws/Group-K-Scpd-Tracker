@@ -1,4 +1,4 @@
-package com.example.myapplication.ui.events
+package com.example.myapplication
 
 import com.example.myapplication.events.EventField
 import com.example.myapplication.events.EventForm
@@ -6,6 +6,8 @@ import com.example.myapplication.events.EventSession
 import com.example.myapplication.events.FileKind
 import com.example.myapplication.events.FileUpload
 import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.ui.events.CreateEventCall
+import com.example.myapplication.ui.events.CreateEventViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull

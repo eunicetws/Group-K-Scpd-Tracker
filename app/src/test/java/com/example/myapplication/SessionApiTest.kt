@@ -1,4 +1,4 @@
-package com.example.myapplication.test
+package com.example.myapplication
 
 import com.example.myapplication.login.SessionApi
 import com.example.myapplication.login.SessionCheck
@@ -68,6 +68,26 @@ class SessionApiTest {
     fun replyNotAMap_isNull() {
         assertNull(SessionApi.readSessionId("abc123"))
         assertNull(SessionApi.readSessionId(null))
+    }
+
+    @Test
+    fun studentRole_isRead() {
+        assertEquals(Role.STUDENT, SessionApi.readRole(mapOf("role" to "STUDENT")))
+    }
+
+    @Test
+    fun committeeRole_isRead() {
+        assertEquals(Role.COMMITTEE, SessionApi.readRole(mapOf("role" to "COMMITTEE")))
+    }
+
+    @Test
+    fun missingRole_isNull() {
+        assertNull(SessionApi.readRole(mapOf("clubId" to "club1")))
+    }
+
+    @Test
+    fun unknownRole_isNull() {
+        assertNull(SessionApi.readRole(mapOf("role" to "ADMIN")))
     }
 
     @Test

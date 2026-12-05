@@ -3,39 +3,82 @@ package com.example.myapplication.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.myapplication.ui.clubs.ClubDetailPage
 import com.example.myapplication.ui.clubs.ClubsViewModel
 import com.example.myapplication.ui.clubs.ViewAllClubsPage
-import com.example.myapplication.ui.components.Header
+import com.example.myapplication.Role
+import com.example.myapplication.ui.components.ComingSoon
+import com.example.myapplication.ui.components.LoginRequired
+import com.example.myapplication.ui.events.CreateEventPageFirebase
+import com.example.myapplication.ui.events.EventsPageFirebase
 import com.example.myapplication.ui.user.Profile
 
 //The logged-in app, bottom nav bar shared by every tab, and the page for the selected tab
 @Composable
-fun MainApp(onSignOut: () -> Unit = {}) {
-    var tab by rememberSaveable { mutableStateOf(AppTab.Home) }
+fun MainApp(role: Role, onSignOut: () -> Unit = {}, onRoleChange: (Role) -> Unit = {}) {
+    var tab by rememberSaveable { mutableStateOf(AppTab.Discover) }
+
+    var discoverPage: @Composable () -> Unit = { ComingSoon("Discover") }
+    val calendarPage: @Composable () -> Unit = { ComingSoon("Calendar") }
+    var scanPage: @Composable () -> Unit = { ComingSoon("Scan QR") }
+    var clubsPage: @Composable () -> Unit = { ClubsTab() }
+    val profilePage: @Composable () -> Unit = { Profile(role = role, onRoleChange = onRoleChange, onSignOut = onSignOut) }
+
+    if (role == Role.STUDENT) {
+        discoverPage = { EventsPageFirebase() }
+        scanPage = { ComingSoon("Check In") }
+    } else if (role == Role.COMMITTEE) {
+        discoverPage = { ComingSoon("My Club Events") }
+        scanPage = { ComingSoon("Attendance") }
+        clubsPage = { CreateEventPageFirebase() }
+    }
 
     Scaffold(
-        bottomBar = { NavigationBar(selected = tab, onSelect = { tab = it }) },
+        bottomBar = { NavigationBar(selected = tab, onSelect = { picked -> tab = picked }) },
         //Header already handles the status bar, so don't add top padding here
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            when (tab) {
-                AppTab.Home -> PlaceholderTab("Home")         // TODO: home page
-                AppTab.Calendar -> PlaceholderTab("Calendar") // TODO: calendar page
-                AppTab.Scan -> PlaceholderTab("Scan QR")      // TODO: QR scan page
-                AppTab.Clubs -> ClubsTab()
-                AppTab.Profile -> Profile(onSignOut = onSignOut)
+            if (tab == AppTab.Discover) {
+                discoverPage()
+            } else if (tab == AppTab.Calendar) {
+                calendarPage()
+            } else if (tab == AppTab.Scan) {
+                scanPage()
+            } else if (tab == AppTab.Clubs) {
+                clubsPage()
+            } else if (tab == AppTab.Profile) {
+                profilePage()
             }
         }
     }
 }
+
+@Composable
+fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
+    var tab by rememberSaveable { mutableStateOf(AppTab.Discover) }
+
+    Scaffold(
+        bottomBar = { NavigationBar(selected = tab, onSelect = { picked -> tab = picked }) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            if (tab == AppTab.Scan) {
+                ComingSoon("Scan Attendance")
+            } else {
+                LoginRequired(
+                    onGoToLogin = onGoToLogin,
+                    onScanAttendance = { tab = AppTab.Scan }
+                )
+            }
+        }
+    }
+}
+
 //clubs tab shows the list, or one club's details, after tapping it
 @Composable
 private fun ClubsTab() {
@@ -62,16 +105,5 @@ private fun ClubsTab() {
             events = events,
             onBack = { selectedId = null }
         )
-    }
-}
-
-//Temporary screen for tabs that we haven't built yet
-@Composable
-private fun PlaceholderTab(name: String) {
-    Column(Modifier.fillMaxSize()) {
-        Header()
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text("$name page coming soon")
-        }
     }
 }

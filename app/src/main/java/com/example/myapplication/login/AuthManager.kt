@@ -129,24 +129,51 @@ object AuthManager {
 
     /**
      * Asks the server whether the saved session is still valid
+     * Also save the role the user was on when it
      */
-    fun validateSavedSession(onResult: (Boolean) -> Unit) {
+    fun validateSavedSession(onResult: (Role?) -> Unit) {
         val sessionId = SecureSessionStore.load()
         if (auth.currentUser == null || sessionId == null) {
             logOut()
-            onResult(false)
+            onResult(null)
             return
         }
         SessionApi.validate(sessionId) { validated ->
             if (validated.check == SessionCheck.INVALID) {
                 logOut()
-                onResult(false)
+                onResult(null)
             } else {
                 val rotatedSessionId = validated.newSessionId
                 if (rotatedSessionId != null) {
                     SecureSessionStore.save(rotatedSessionId)
                 }
-                onResult(true)
+                val serverRole = validated.role
+                if (serverRole != null) {
+                    SecureSessionStore.saveRole(serverRole)
+                }
+                var role = SecureSessionStore.loadRole()
+                if (role == null) {
+                    role = Role.STUDENT
+                }
+                onResult(role)
+            }
+        }
+    }
+
+    /**Switch from student to committee or vice versa*/
+    fun switchRole(newRole: Role, onResult: (Boolean, String?) -> Unit) {
+        val oldSessionId = SecureSessionStore.load()
+        SessionApi.create(newRole) { sessionId, error ->
+            if (sessionId == null) {
+                onResult(false, error)
+            } else {
+                SecureSessionStore.save(sessionId)
+                SecureSessionStore.saveRole(newRole)
+                accessToken = null
+                if (oldSessionId != null) {
+                    SessionApi.revoke(oldSessionId) {}
+                }
+                onResult(true, null)
             }
         }
     }
@@ -190,6 +217,7 @@ object AuthManager {
                         onResult(false, error)
                     } else {
                         SecureSessionStore.save(sessionId)
+                        SecureSessionStore.saveRole(role)
                         onResult(true, info)
                     }
                 }

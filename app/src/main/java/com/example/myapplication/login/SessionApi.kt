@@ -13,7 +13,7 @@ enum class SessionCheck {
 }
 
 /** Answer from validateSession. [newSessionId] is set when the server rotated the session (every 7 days). */
-data class ValidateResult(val check: SessionCheck, val newSessionId: String? = null)
+data class ValidateResult(val check: SessionCheck, val newSessionId: String? = null, val role: Role? = null)
 
 /** Short-lived (30 min) access token. Kept in memory only, never saved to disk. */
 data class AccessToken(val token: String, val expiresAtMillis: Long)
@@ -60,7 +60,8 @@ object SessionApi {
         callable("validateSession")
             .call(mapOf("sessionId" to sessionId))
             .addOnSuccessListener { response ->
-                result(ValidateResult(SessionCheck.VALID, readRotatedId(response.getData())))
+                val data = response.getData()
+                result(ValidateResult(SessionCheck.VALID, readRotatedId(data), readRole(data)))
             }
             .addOnFailureListener { e ->
                 var codeName: String? = null
@@ -107,6 +108,16 @@ object SessionApi {
 
     fun readRotatedId(data: Any?): String? {
         return readText(data, "newSessionId")
+    }
+
+    fun readRole(data: Any?): Role? {
+        val text = readText(data, "role")
+        for (role in Role.entries) {
+            if (role.name == text) {
+                return role
+            }
+        }
+        return null
     }
 
     fun readAccessToken(data: Any?): AccessToken? {

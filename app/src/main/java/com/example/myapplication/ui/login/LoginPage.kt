@@ -38,7 +38,6 @@ fun LoginPage(
     modifier: Modifier = Modifier,
     onLoginSuccess: (role: Role) -> Unit = {}
 ) {
-    var role by rememberSaveable { mutableStateOf(Role.STUDENT) }
     val emailState = rememberTextFieldState()
     val passwordState = rememberTextFieldState()
     var message by remember { mutableStateOf("") }
@@ -67,25 +66,6 @@ fun LoginPage(
                     .width(230.dp)
                     .padding(vertical = 40.dp)
             )
-
-            Column( // Choose role
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Label("Login as:")
-                Dropdown(
-                    selected = role.label,
-                    options = Role.entries.map { r -> r.label },
-                    onSelect = { label -> role = Role.entries.first { r -> r.label == label } },
-                    background = Color.LightGray,
-                    modifier = Modifier.width(250.dp)
-                )
-            }
-
-            HorizontalDivider(thickness = 3.dp, color = LightBlue)
 
             Column(
                 modifier = Modifier
@@ -121,10 +101,10 @@ fun LoginPage(
                         }
                         loading = true
                         message = ""
-                        AuthManager.logIn(role, email, password) { success, error ->
+                        AuthManager.logIn(Role.STUDENT, email, password) { success, error ->
                             loading = false
                             if (success) {
-                                onLoginSuccess(role)
+                                onLoginSuccess(Role.STUDENT)
                             } else {
                                 if (error != null) {
                                     message = error

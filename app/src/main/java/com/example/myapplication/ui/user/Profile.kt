@@ -2,6 +2,7 @@ package com.example.myapplication.ui.user
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -24,14 +26,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.example.myapplication.R
+import com.example.myapplication.Role
 import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.ui.components.Header
+import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.Loading
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.Pink80
+import com.example.myapplication.ui.theme.ValueStyle
+import com.example.myapplication.ui.theme.ValueWhiteStyle
 import com.google.firebase.firestore.FirebaseFirestore
 
 data class ProfileEvent(
@@ -49,7 +55,8 @@ data class ProfileInfo(
     val scpdPoints: Long,
     val totalEvents: Long,
     val eventsRegistered: List<ProfileEvent>,
-    val eventsJoined: List<ProfileEvent>
+    val eventsJoined: List<ProfileEvent>,
+    val hasClub: Boolean = false
 )
 
 //TODO: add event here
@@ -57,10 +64,13 @@ data class ProfileInfo(
 @Composable
 fun Profile(
     modifier: Modifier = Modifier,
+    role: Role = Role.STUDENT,
+    onRoleChange: (Role) -> Unit = {},
     onSignOut: () -> Unit = {}
 ) {
     var profile by remember { mutableStateOf<ProfileInfo?>(null) }
     var message by remember { mutableStateOf("") }
+    var switching by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         val user = AuthManager.currentUser
@@ -94,6 +104,11 @@ fun Profile(
                     if (pointsValue != null) {
                         scpdPoints = pointsValue
                     }
+                    var hasClub = false
+                    val club = doc.getString("club")
+                    if (!club.isNullOrEmpty()) {
+                        hasClub = true
+                    }
                     var totalEvents: Long = 0
                     val eventsValue = doc.getLong("total_events")
                     if (eventsValue != null) {
@@ -109,7 +124,8 @@ fun Profile(
                         scpdPoints = scpdPoints,
                         totalEvents = totalEvents,
                         eventsRegistered = emptyList(),
-                        eventsJoined = emptyList()
+                        eventsJoined = emptyList(),
+                        hasClub = hasClub
                     )
 
                     val courseID = doc.getString("course")
@@ -136,15 +152,35 @@ fun Profile(
         }
     }
 
-    ProfileContent(
-        profile = profile,
-        message = message,
-        modifier = modifier,
-        onSignOut = {
-            AuthManager.logOut()
-            onSignOut()
-        }
-    )
+    Box(modifier) {
+        ProfileContent(
+            profile = profile,
+            message = message,
+            modifier = Modifier.fillMaxSize(),
+            role = role,
+            onRoleChange = { picked ->
+                if (picked != role && !switching) {
+                    switching = true
+                    message = ""
+                    AuthManager.switchRole(picked) { success, error ->
+                        switching = false
+                        if (success) {
+                            onRoleChange(picked)
+                        } else if (error != null) {
+                            message = error
+                        } else {
+                            message = "Could not switch role"
+                        }
+                    }
+                }
+            },
+            onSignOut = {
+                AuthManager.logOut()
+                onSignOut()
+            }
+        )
+        DelayedLoading(isLoading = switching)
+    }
 }
 
 
@@ -153,6 +189,8 @@ fun ProfileContent(
     profile: ProfileInfo?,
     message: String,
     modifier: Modifier = Modifier,
+    role: Role = Role.STUDENT,
+    onRoleChange: (Role) -> Unit = {},
     onRegisteredClick: () -> Unit = {},
     onJoinedClick: () -> Unit = {},
     onSignOut: () -> Unit = {}
@@ -198,6 +236,14 @@ fun ProfileContent(
                     InfoText("Total Events Joined: " + profile.totalEvents)
 
                     SectionDivider()
+
+                    if (profile.hasClub) {
+                        TitleText("View As")
+                        Spacer(modifier = Modifier.height(10.dp))
+                        RoleSwitch(role = role, onRoleChange = onRoleChange)
+
+                        SectionDivider()
+                    }
 
                     EventSection(
                         title = "Events you have Registered",
@@ -245,6 +291,50 @@ private fun TitleText(text: String) {
 @Composable
 private fun InfoText(text: String, color: Color = Color.Black) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = color, textAlign = TextAlign.Center)
+}
+
+@Composable
+private fun RoleSwitch(role: Role, onRoleChange: (Role) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth(0.85f)
+            .height(52.dp)
+            .clip(RoundedCornerShape(50))
+            .background(Navy)
+            .border(1.5.dp, Navy, RoundedCornerShape(50))
+    ) {
+        for (option in Role.entries) {
+            RoleOption(
+                role = option,
+                isSelected = option == role,
+                onClick = { onRoleChange(option) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RoleOption(role: Role, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    var background = Navy
+    var textStyle = ValueWhiteStyle
+    var elevation = 0.dp
+    if (isSelected) {
+        background = LightBlue
+        textStyle = ValueStyle
+        elevation = 4.dp
+    }
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .shadow(elevation, RoundedCornerShape(50))
+            .clip(RoundedCornerShape(50))
+            .background(background)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(role.label, style = textStyle)
+    }
 }
 
 @Composable
@@ -376,7 +466,8 @@ fun ProfilePreview() {
                 scpdPoints = 20,
                 totalEvents = 10,
                 eventsRegistered = registered,
-                eventsJoined = joined
+                eventsJoined = joined,
+                hasClub = true
             ),
             message = ""
         )
