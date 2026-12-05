@@ -1,5 +1,8 @@
 package com.example.myapplication.events
 
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
 object EventRules {
 
     // Assumed limits, adjust to whatever the team writes in its report.
@@ -65,7 +68,7 @@ object EventRules {
     // Prices are in RM and sen, so 12.50 is fine but 12.345 is not
     private fun hasAtMostTwoDecimals(price: Double): Boolean {
         val sen = price * 100
-        val difference = Math.abs(sen - Math.round(sen))
+        val difference = abs(sen - sen.roundToInt())
         return difference < 0.000001
     }
 
@@ -103,4 +106,22 @@ object EventRules {
     }
 
     fun isFull(event: Event): Boolean = event.bookedCount >= event.capacity
+
+    fun isApproved(event: Event): Boolean {
+        return event.status == EventStatus.APPROVED
+    }
+
+    const val EARLY_START_MILLIS = 30 * 60 * 1000L
+
+    fun isOngoing(event: Event, now: Long): Boolean {
+        return (event.startTime - EARLY_START_MILLIS <= now && now < event.endTime) && isApproved(event)
+    }
+
+    fun isUpcoming(event: Event, now: Long): Boolean {
+        return (now < event.startTime - EARLY_START_MILLIS) && isApproved(event)
+    }
+
+    fun isPrevious(event: Event, now: Long): Boolean {
+        return (event.endTime <= now) && isApproved(event)
+    }
 }

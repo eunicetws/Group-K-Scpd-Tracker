@@ -79,8 +79,9 @@ fun LoginRequired(
     }
 }
 
+// internal - can be used by any file in this app only
 @Composable
-private fun ArrowButton(text: String, onClick: () -> Unit) {
+internal fun ArrowButton(text: String, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = Modifier

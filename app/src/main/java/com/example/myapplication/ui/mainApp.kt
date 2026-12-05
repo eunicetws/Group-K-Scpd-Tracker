@@ -13,14 +13,17 @@ import com.example.myapplication.ui.clubs.ViewAllClubsPage
 import com.example.myapplication.Role
 import com.example.myapplication.ui.components.ComingSoon
 import com.example.myapplication.ui.components.LoginRequired
+import com.example.myapplication.ui.components.Offline
+import com.example.myapplication.login.rememberIsOnline
 import com.example.myapplication.ui.events.CreateEventPageFirebase
-import com.example.myapplication.ui.events.EventsPageFirebase
+import com.example.myapplication.ui.events.DiscoverPageFirebase
 import com.example.myapplication.ui.user.Profile
 
 //The logged-in app, bottom nav bar shared by every tab, and the page for the selected tab
 @Composable
 fun MainApp(role: Role, onSignOut: () -> Unit = {}, onRoleChange: (Role) -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Discover) }
+    val online = rememberIsOnline()
 
     var discoverPage: @Composable () -> Unit = { ComingSoon("Discover") }
     val calendarPage: @Composable () -> Unit = { ComingSoon("Calendar") }
@@ -29,7 +32,7 @@ fun MainApp(role: Role, onSignOut: () -> Unit = {}, onRoleChange: (Role) -> Unit
     val profilePage: @Composable () -> Unit = { Profile(role = role, onRoleChange = onRoleChange, onSignOut = onSignOut) }
 
     if (role == Role.STUDENT) {
-        discoverPage = { EventsPageFirebase() }
+        discoverPage = { DiscoverPageFirebase() }
         scanPage = { ComingSoon("Check In") }
     } else if (role == Role.COMMITTEE) {
         discoverPage = { ComingSoon("My Club Events") }
@@ -43,7 +46,9 @@ fun MainApp(role: Role, onSignOut: () -> Unit = {}, onRoleChange: (Role) -> Unit
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            if (tab == AppTab.Discover) {
+            if (!online && tab != AppTab.Scan) {
+                Offline(onScanAttendance = { tab = AppTab.Scan })
+            } else if (tab == AppTab.Discover) {
                 discoverPage()
             } else if (tab == AppTab.Calendar) {
                 calendarPage()
@@ -61,6 +66,7 @@ fun MainApp(role: Role, onSignOut: () -> Unit = {}, onRoleChange: (Role) -> Unit
 @Composable
 fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Discover) }
+    val online = rememberIsOnline()
 
     Scaffold(
         bottomBar = { NavigationBar(selected = tab, onSelect = { picked -> tab = picked }) },
@@ -69,6 +75,8 @@ fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
         Box(Modifier.padding(padding).fillMaxSize()) {
             if (tab == AppTab.Scan) {
                 ComingSoon("Scan Attendance")
+            } else if (!online) {
+                Offline(onScanAttendance = { tab = AppTab.Scan })
             } else {
                 LoginRequired(
                     onGoToLogin = onGoToLogin,

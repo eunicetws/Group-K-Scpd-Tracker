@@ -200,7 +200,7 @@ exports.revokeSession = onCall({ region: REGION }, async (request) => {
   const ref = db.collection("sessions").doc(hashId(sessionId));
   const snap = await ref.get();
   if (snap.exists && snap.get("uid") === uid) {
-    await ref.update({ revoked: true });
+    await ref.update({ revoked: true, expiresAt: Timestamp.now() });
   }
   return { ok: true };
 });
