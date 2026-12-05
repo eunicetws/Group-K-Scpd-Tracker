@@ -1,6 +1,11 @@
-package com.example.myapplication.ui.events
+package com.example.myapplication.ui.events.component
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.util.Base64
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
@@ -35,15 +39,15 @@ import com.example.myapplication.R
 import com.example.myapplication.events.EventMedia
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.theme.Black
-import com.example.myapplication.ui.theme.Grey
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.LightGrey
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.PlaceholderStyle
-import com.example.myapplication.ui.theme.ValueWhiteStyle
+import com.example.myapplication.ui.theme.HintStyle
+import com.example.myapplication.ui.theme.BodyWhiteStyle
 import com.example.myapplication.ui.theme.White
 import androidx.core.graphics.createBitmap
+import java.io.ByteArrayOutputStream
 
 @Composable
 fun PosterImage(
@@ -88,7 +92,7 @@ fun PosterUnavailable(alternativeText: String, modifier: Modifier = Modifier) {
             .semantics { contentDescription = alternativeText },
         contentAlignment = Alignment.Center
     ) {
-        Text("Poster unavailable", style = PlaceholderStyle, textAlign = TextAlign.Center)
+        Text("Poster unavailable", style = HintStyle, textAlign = TextAlign.Center)
     }
 }
 
@@ -120,7 +124,7 @@ fun PosterCarousel(
             contentAlignment = Alignment.Center
         ) {
             if (posters.isEmpty()) {
-                Text("No poster yet", style = PlaceholderStyle)
+                Text("No poster yet", style = HintStyle)
             } else {
                 PosterImage(
                     poster = posters[index],
@@ -218,7 +222,7 @@ fun PosterFullScreen(poster: PosterUpload, onClose: () -> Unit) {
                     .clip(RoundedCornerShape(50))
                     .background(Black.copy(alpha = 0.5f))
             ) {
-                Text("Close", style = ValueWhiteStyle)
+                Text("Close", style = BodyWhiteStyle)
             }
         }
     }
@@ -229,15 +233,15 @@ fun samplePoster(
     title: String,
     backgroundColor: Int,
     textColor: Int = White.toArgb(),
-    font: android.graphics.Typeface? = null
+    font: Typeface? = null
 ): PosterUpload {
     val width = 707
     val height = 1000
     val bitmap = createBitmap(width, height)
-    val canvas = android.graphics.Canvas(bitmap)
+    val canvas = Canvas(bitmap)
     canvas.drawColor(backgroundColor)
 
-    val paint = android.graphics.Paint()
+    val paint = Paint()
     paint.color = textColor
     paint.textSize = 90f
     if (font == null) {
@@ -245,12 +249,12 @@ fun samplePoster(
     } else {
         paint.typeface = font
     }
-    paint.textAlign = android.graphics.Paint.Align.CENTER
+    paint.textAlign = Paint.Align.CENTER
     canvas.drawText(title, width / 2f, height / 2f, paint)
 
-    val output = java.io.ByteArrayOutputStream()
-    bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, output)
-    val image = android.util.Base64.encodeToString(output.toByteArray(), android.util.Base64.NO_WRAP)
+    val output = ByteArrayOutputStream()
+    bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)
+    val image = Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
     return PosterUpload(image = image, alternativeText = "$title poster")
 }
 

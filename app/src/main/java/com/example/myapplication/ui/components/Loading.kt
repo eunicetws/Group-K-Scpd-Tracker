@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.*
 import com.example.myapplication.R
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.delay
+import com.example.myapplication.ui.theme.PageTitleStyle
 
 object LoadingAnimation {
     const val ANIMAL_COUNT = 3
@@ -120,7 +121,7 @@ private fun LoadingText(text: String, shown: Boolean) {
     Text(
         text = text,
         modifier = Modifier.alpha(alpha),
-        style = MaterialTheme.typography.titleLarge.copy(fontSize = 36.sp),
+        style = PageTitleStyle.copy(fontSize = 36.sp),
         color = Color.Black
     )
 }

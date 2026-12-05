@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.login.SecureSessionStore
+import com.example.myapplication.notifications.PhoneNotifications
 import com.example.myapplication.ui.LoggedOutApp
 import com.example.myapplication.ui.MainApp
 import com.example.myapplication.ui.components.DelayedLoading
@@ -22,16 +23,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         SecureSessionStore.init(applicationContext)
+        PhoneNotifications.createChannel(applicationContext)
         setContent {
             MyApplicationTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var role by remember { mutableStateOf<Role?>(null) }
+                    var clubId by remember { mutableStateOf<String?>(null) }
                     var showLogin by remember { mutableStateOf(false) }
                     var checking by remember { mutableStateOf(AuthManager.hasSavedSession()) }
 
                     LaunchedEffect(Unit) {
                         if (checking) {
                             AuthManager.validateSavedSession { sessionRole ->
+                                clubId = AuthManager.currentClubId()
                                 role = sessionRole
                                 checking = false
                             }
@@ -44,20 +48,38 @@ class MainActivity : ComponentActivity() {
                     } else if (loggedInRole != null) {
                         MainApp(
                             role = loggedInRole,
+                            clubId = clubId,
                             onSignOut = {
                                 showLogin = false
+                                clubId = null
                                 role = null
                             },
-                            onRoleChange = { newRole -> role = newRole }
+                            onRoleChange = { newRole, newClubId ->
+                                clubId = newClubId
+                                role = newRole
+                            }
                         )
                     } else if (showLogin) {
                         BackHandler { showLogin = false }
-                        LoginPage(onLoginSuccess = { pickedRole -> role = pickedRole })
+                        LoginPage(onLoginSuccess = { pickedRole ->
+                            clubId = AuthManager.currentClubId()
+                            role = pickedRole
+                        })
                     } else {
                         LoggedOutApp(onGoToLogin = { showLogin = true })
                     }
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PhoneNotifications.isAppOpen = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        PhoneNotifications.isAppOpen = false
     }
 }

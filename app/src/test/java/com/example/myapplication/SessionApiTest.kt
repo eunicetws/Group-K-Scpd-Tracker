@@ -71,6 +71,16 @@ class SessionApiTest {
     }
 
     @Test
+    fun clubId_isRead() {
+        assertEquals("music", SessionApi.readClubId(mapOf("clubId" to "music")))
+    }
+
+    @Test
+    fun noClubId_isNull() {
+        assertNull(SessionApi.readClubId(mapOf("clubId" to null)))
+    }
+
+    @Test
     fun studentRole_isRead() {
         assertEquals(Role.STUDENT, SessionApi.readRole(mapOf("role" to "STUDENT")))
     }

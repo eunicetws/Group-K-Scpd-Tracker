@@ -47,8 +47,23 @@ import com.example.myapplication.events.EventOptions
 import com.example.myapplication.events.EventSession
 import com.example.myapplication.events.FileKind
 import com.example.myapplication.events.FileUpload
-import com.example.myapplication.login.AuthManager
 import com.example.myapplication.ui.components.HeaderBack
+import com.example.myapplication.ui.events.component.CreateEventUiState
+import com.example.myapplication.ui.events.component.CreateEventViewModel
+import com.example.myapplication.ui.events.component.LABEL_WIDTH
+import com.example.myapplication.ui.events.component.LOWER_LABEL_WEIGHT
+import com.example.myapplication.ui.events.component.SectionDivider
+import com.example.myapplication.ui.events.component.ErrorText
+import com.example.myapplication.ui.events.component.DetailRow
+import com.example.myapplication.ui.events.component.ClubViewRow
+import com.example.myapplication.ui.events.component.ClubRow
+import com.example.myapplication.ui.events.component.CrossButton
+import com.example.myapplication.ui.events.component.RemoveButton
+import com.example.myapplication.ui.events.component.labelText
+import com.example.myapplication.ui.events.component.PillButton
+import com.example.myapplication.ui.events.component.PosterCarousel
+import com.example.myapplication.ui.events.component.PosterFullScreen
+import com.example.myapplication.ui.events.component.samplePoster
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.Grey
 import com.example.myapplication.ui.theme.LightBlue
@@ -59,24 +74,21 @@ import com.example.myapplication.ui.theme.Red
 import com.example.myapplication.ui.theme.White
 import com.example.myapplication.ui.theme.boxColors
 import com.example.myapplication.ui.theme.DialogTitleStyle
-import com.example.myapplication.ui.theme.DialogHeadlineStyle
-import com.example.myapplication.ui.theme.ButtonStyle
+import com.example.myapplication.ui.theme.DialogDateStyle
+import com.example.myapplication.ui.theme.ButtonTextStyle
 import com.example.myapplication.ui.theme.ErrorStyle
-import com.example.myapplication.ui.theme.HeadingStyle
+import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.LabelStyle
 import com.example.myapplication.ui.theme.LabelWhiteStyle
 import com.example.myapplication.ui.theme.PillButtonStyle
-import com.example.myapplication.ui.theme.PlaceholderStyle
-import com.example.myapplication.ui.theme.SectionTitleStyle
-import com.example.myapplication.ui.theme.ValueStyle
+import com.example.myapplication.ui.theme.HintStyle
+import com.example.myapplication.ui.theme.SmallTitleStyle
+import com.example.myapplication.ui.theme.BodyStyle
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-
-private val LABEL_WIDTH = 120.dp
-private const val LOWER_LABEL_WEIGHT = 1.2f
 @Composable
 fun CreateEventPage(
     state: CreateEventUiState,
@@ -155,7 +167,7 @@ fun CreateEventPage(
                     value = state.posters[shownIndex].alternativeText,
                     onValueChange = { newText -> onPosterAlternativeTextChange(shownIndex, newText) },
                     label = { Text("Poster Description for screen readers") },
-                    textStyle = ValueStyle,
+                    textStyle = BodyStyle,
                     colors = boxColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -169,7 +181,7 @@ fun CreateEventPage(
                     onValueChange = { newValue -> onChange(EventField.TITLE, newValue) },
                     placeholder = "Event title",
                     isError = state.errors.containsKey(EventField.TITLE),
-                    textStyle = ValueStyle
+                    textStyle = BodyStyle
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -216,7 +228,7 @@ fun CreateEventPage(
                             }
                         },
                         isError = state.errors.containsKey(EventField.VENUE),
-                        textStyle = ValueStyle
+                        textStyle = BodyStyle
                     )
                     if (showVenueBox) {
                         Spacer(Modifier.height(8.dp))
@@ -225,7 +237,7 @@ fun CreateEventPage(
                             onValueChange = { newValue -> onChange(EventField.VENUE, newValue) },
                             placeholder = "Type the venue",
                             isError = state.errors.containsKey(EventField.VENUE),
-                            textStyle = ValueStyle
+                            textStyle = BodyStyle
                         )
                         Spacer(Modifier.height(12.dp))
                     }
@@ -239,7 +251,7 @@ fun CreateEventPage(
                     prefix = "RM",
                     keyboardType = KeyboardType.Decimal,
                     isError = state.errors.containsKey(EventField.MEMBER_PRICE),
-                    textStyle = ValueStyle
+                    textStyle = BodyStyle
                 )
             }
             DetailRow("Non-member", state.errors[EventField.NON_MEMBER_PRICE]) {
@@ -250,7 +262,7 @@ fun CreateEventPage(
                     prefix = "RM",
                     keyboardType = KeyboardType.Decimal,
                     isError = state.errors.containsKey(EventField.NON_MEMBER_PRICE),
-                    textStyle = ValueStyle
+                    textStyle = BodyStyle
                 )
             }
             DetailRow("Scpd", state.errors[EventField.POINTS]) {
@@ -260,7 +272,7 @@ fun CreateEventPage(
                     placeholder = "0",
                     keyboardType = KeyboardType.Number,
                     isError = state.errors.containsKey(EventField.POINTS),
-                    textStyle = ValueStyle
+                    textStyle = BodyStyle
                 )
             }
 
@@ -271,7 +283,7 @@ fun CreateEventPage(
                 onValueChange = { newValue -> onChange(EventField.DESCRIPTION, newValue) },
                 label = { Text("Description") },
                 minLines = 5,
-                textStyle = ValueStyle,
+                textStyle = BodyStyle,
                 colors = boxColors(),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -285,7 +297,7 @@ fun CreateEventPage(
                     placeholder = "40",
                     keyboardType = KeyboardType.Number,
                     isError = state.errors.containsKey(EventField.TARGET_PARTICIPANTS),
-                    textStyle = ValueStyle
+                    textStyle = BodyStyle
                 )
             }
             ClubViewRow("Maximum Sign Up", state.errors[EventField.CAPACITY]) {
@@ -295,7 +307,7 @@ fun CreateEventPage(
                     placeholder = "50",
                     keyboardType = KeyboardType.Number,
                     isError = state.errors.containsKey(EventField.CAPACITY),
-                    textStyle = ValueStyle
+                    textStyle = BodyStyle
                 )
             }
 
@@ -308,7 +320,7 @@ fun CreateEventPage(
                     placeholder = "Search",
                     onSelect = { picked -> onChange(EventField.CATEGORY, picked) },
                     isError = state.errors.containsKey(EventField.CATEGORY),
-                    textStyle = ValueStyle
+                    textStyle = BodyStyle
                 )
             }
             ClubViewRow("Activity Type", state.errors[EventField.ACTIVITY_TYPE], required = true) {
@@ -318,7 +330,7 @@ fun CreateEventPage(
                     placeholder = "Search",
                     onSelect = { picked -> onChange(EventField.ACTIVITY_TYPE, picked) },
                     isError = state.errors.containsKey(EventField.ACTIVITY_TYPE),
-                    textStyle = ValueStyle
+                    textStyle = BodyStyle
                 )
             }
 
@@ -350,7 +362,7 @@ fun CreateEventPage(
                 Spacer(Modifier.height(12.dp))
             }
             if (state.submitted) {
-                Text("Submitted for approval. Status: Pending approval.", style = ValueStyle, textAlign = TextAlign.Center)
+                Text("Submitted for approval. Status: Pending approval.", style = BodyStyle, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
             }
 
@@ -375,133 +387,6 @@ fun CreateEventPage(
             },
             onDismiss = { addDate = false }
         )
-    }
-}
-
-
-@Composable
-private fun SectionDivider(color: Color = LightBlue) {
-    HorizontalDivider(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 16.dp),
-        thickness = 3.dp,
-        color = color
-    )
-}
-
-@Composable
-private fun ErrorText(error: String?) {
-    if (error != null) {
-        Text(
-            error,
-            style = ErrorStyle,
-            modifier = Modifier.padding(top = 2.dp)
-        )
-    }
-}
-
-@Composable
-private fun DetailRow(
-    label: String,
-    error: String?,
-    required: Boolean = false,
-    content: @Composable () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-    ) {
-        Row {
-            Text(
-                labelText(label, required),
-                style = LabelStyle,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .width(LABEL_WIDTH)
-                    .alignByBaseline()
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .alignByBaseline()
-            ) {
-                content()
-            }
-        }
-        Row {
-            Spacer(Modifier.width(LABEL_WIDTH))
-            ErrorText(error)
-        }
-    }
-}
-
-@Composable
-private fun ClubViewRow(
-    label: String,
-    error: String?,
-    required: Boolean = false,
-    content: @Composable () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                labelText(label, required),
-                style = ValueStyle,
-                modifier = Modifier.weight(LOWER_LABEL_WEIGHT)
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp)
-            ) {
-                content()
-            }
-        }
-        Row {
-            Spacer(Modifier.weight(LOWER_LABEL_WEIGHT))
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp)
-            ) {
-                ErrorText(error)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ClubRow(clubName: String) {
-    var name = clubName.trim()
-    if (name.isEmpty()) {
-        name = "Your club"
-    }
-    var initials = ""
-    for (word in name.split(" ")) {
-        if (word.isNotEmpty() && initials.length < 2) {
-            initials += word.first().uppercase()
-        }
-    }
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(Navy),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(initials, style = LabelWhiteStyle)
-        }
-        Spacer(Modifier.width(14.dp))
-        Text(name, style = HeadingStyle)
     }
 }
 
@@ -538,7 +423,7 @@ private fun UnderlineField(
                     }
                     Box(Modifier.weight(1f)) {
                         if (value.isEmpty()) {
-                            Text(placeholder, style = PlaceholderStyle)
+                            Text(placeholder, style = HintStyle)
                         }
                         innerField()
                     }
@@ -615,14 +500,14 @@ private fun SearchableDropdown(
         ) {
             if (matches.isEmpty()) {
                 DropdownMenuItem(
-                    text = { Text("No match", style = PlaceholderStyle) },
+                    text = { Text("No match", style = HintStyle) },
                     onClick = {},
                     enabled = false
                 )
             }
             for (option in matches) {
                 DropdownMenuItem(
-                    text = { Text(option, style = ValueStyle) },
+                    text = { Text(option, style = BodyStyle) },
                     onClick = {
                         onSelect(option)
                         search = option
@@ -638,7 +523,7 @@ private fun SearchableDropdown(
 private fun SessionList(sessions: List<EventSession>, onRemove: (Int) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         if (sessions.isEmpty()) {
-            Text("No dates yet", style = PlaceholderStyle)
+            Text("No dates yet", style = HintStyle)
         }
         for (index in sessions.indices) {
             Row(
@@ -647,29 +532,12 @@ private fun SessionList(sessions: List<EventSession>, onRemove: (Int) -> Unit) {
             ) {
                 Text(
                     EventForm.formatSession(sessions[index]),
-                    style = ValueStyle,
+                    style = BodyStyle,
                     modifier = Modifier.weight(1f)
                 )
                 CrossButton(description = "Remove date", onClick = { onRemove(index) })
             }
         }
-    }
-}
-
-@Composable
-private fun CrossButton(description: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(24.dp)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.icon_cross),
-            contentDescription = description,
-            modifier = Modifier.size(14.dp),
-            tint = Black
-        )
     }
 }
 
@@ -698,29 +566,7 @@ private fun AddButton(text: String, icon: Int, onClick: () -> Unit, enabled: Boo
             modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.width(8.dp))
-        Text(text, style = ButtonStyle)
-    }
-}
-
-@Composable
-private fun RemoveButton(text: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(1.5.dp, Red),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = White,
-            contentColor = Red
-        ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.icon_cross),
-            contentDescription = null,
-            modifier = Modifier.size(12.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = ButtonStyle)
+        Text(text, style = ButtonTextStyle)
     }
 }
 
@@ -802,10 +648,10 @@ private fun AddDatePopup(onPicked: (EventSession) -> Unit, onDismiss: () -> Unit
                     }
                 },
                 enabled = errorMessage == null
-            ) { Text("Add", style = ButtonStyle) }
+            ) { Text("Add", style = ButtonTextStyle) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", style = ButtonStyle) }
+            TextButton(onClick = onDismiss) { Text("Cancel", style = ButtonTextStyle) }
         }
     )
 
@@ -849,15 +695,15 @@ private fun DateTimeRow(
         Spacer(Modifier.height(6.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             var dayText = dayPlaceholder
-            var dayStyle = PlaceholderStyle
+            var dayStyle = HintStyle
             if (day != null) {
                 dayText = EventForm.formatDay(day)
-                dayStyle = ValueStyle
+                dayStyle = BodyStyle
             }
             PickerBox(text = dayText, style = dayStyle, width = DATE_BOX_WIDTH, onClick = onDayClick)
             Spacer(Modifier.width(12.dp))
             NumberDropdown(value = hour, count = 24, onPick = onHourPick)
-            Text(" : ", style = ValueStyle)
+            Text(" : ", style = BodyStyle)
             NumberDropdown(value = minute, count = 60, onPick = onMinutePick)
         }
     }
@@ -885,7 +731,7 @@ private fun NumberDropdown(value: Int, count: Int, onPick: (Int) -> Unit) {
     Box {
         PickerBox(
             text = EventForm.twoDigits(value),
-            style = ValueStyle,
+            style = BodyStyle,
             width = 52.dp,
             onClick = { expanded = true }
         )
@@ -897,7 +743,7 @@ private fun NumberDropdown(value: Int, count: Int, onPick: (Int) -> Unit) {
         ) {
             for (number in 0 until count) {
                 DropdownMenuItem(
-                    text = { Text(EventForm.twoDigits(number), style = ValueStyle) },
+                    text = { Text(EventForm.twoDigits(number), style = BodyStyle) },
                     onClick = {
                         onPick(number)
                         expanded = false
@@ -922,10 +768,10 @@ private fun DayPickerDialog(onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
                     }
                 },
                 enabled = dayState.selectedDateMillis != null
-            ) { Text("OK", style = ButtonStyle) }
+            ) { Text("OK", style = ButtonTextStyle) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel", style = ButtonStyle) }
+            TextButton(onClick = onDismiss) { Text("Cancel", style = ButtonTextStyle) }
         }
     ) {
         DatePicker(
@@ -938,7 +784,7 @@ private fun DayPickerDialog(onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
                 }
                 Text(
                     headlineText,
-                    style = DialogHeadlineStyle,
+                    style = DialogDateStyle,
                     modifier = Modifier.padding(start = 24.dp, end = 12.dp, bottom = 12.dp)
                 )
             },
@@ -956,23 +802,12 @@ private fun FileSection(
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row{
-            Text(labelText(title, required), style = SectionTitleStyle)
+            Text(labelText(title, required), style = SmallTitleStyle)
 
         }
         Spacer(Modifier.height(10.dp))
         content()
         ErrorText(error)
-    }
-}
-
-private fun labelText(label: String, required: Boolean): AnnotatedString {
-    return buildAnnotatedString {
-        append("$label:")
-        if (required) {
-            withStyle(SpanStyle(color = Red)) {
-                append(" *")
-            }
-        }
     }
 }
 
@@ -987,34 +822,12 @@ private fun Documents(file: FileUpload, onRemove: () -> Unit) {
     ) {
         Text(
             file.name,
-            style = ValueStyle,
+            style = BodyStyle,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         CrossButton(description = "Remove " + file.name, onClick = onRemove)
-    }
-}
-
-@Composable
-private fun PillButton(text: String, onClick: () -> Unit, icon: Int? = null, enabled: Boolean = true) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = LightBlue,
-            contentColor = Black
-        ),
-        elevation = null,
-        border = BorderStroke(1.5.dp, Navy),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp)
-    ) {
-        if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(text, style = PillButtonStyle)
     }
 }
 
@@ -1027,30 +840,21 @@ private fun showFileError(viewModel: CreateEventViewModel, error: String?) {
 }
 
 @Composable
-fun CreateEventPageFirebase(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
+fun CreateEventPageFirebase(modifier: Modifier = Modifier, clubId: String? = null, onBack: () -> Unit = {}) {
     val inPreviewPane = LocalInspectionMode.current
     val viewModel = remember { CreateEventViewModel() }
-    var clubId by remember { mutableStateOf("") }
     var clubName by remember { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        if (inPreviewPane) {
+    // Load the name of the club the committee member is acting for
+    LaunchedEffect(clubId) {
+        if (inPreviewPane || clubId == null) {
             return@LaunchedEffect
         }
-        val user = AuthManager.currentUser ?: return@LaunchedEffect
-        val firestore = FirebaseFirestore.getInstance()
-        firestore.collection("users").document(user.uid).get()
-            .addOnSuccessListener { userDocument ->
-                val club = userDocument.getString("club")
-                if (!club.isNullOrEmpty()) {
-                    clubId = club
-                    firestore.collection("clubs").document(club).get()
-                        .addOnSuccessListener { clubDocument ->
-                            val name = clubDocument.getString("name")
-                            if (name != null) {
-                                clubName = name
-                            }
-                        }
+        FirebaseFirestore.getInstance().collection("clubs").document(clubId).get()
+            .addOnSuccessListener { clubDocument ->
+                val name = clubDocument.getString("name")
+                if (name != null) {
+                    clubName = name
                 }
             }
     }
@@ -1117,7 +921,13 @@ fun CreateEventPageFirebase(modifier: Modifier = Modifier, onBack: () -> Unit = 
     CreateEventPage(
         state = viewModel.ui,
         onChange = viewModel::onFieldChange,
-        onSubmit = { viewModel.submit(clubId) },
+        onSubmit = {
+            if (clubId == null) {
+                viewModel.showMessage("Only Committee can submit")
+            } else {
+                viewModel.submit(clubId)
+            }
+        },
         modifier = modifier,
         clubName = clubName,
         onBack = onBack,

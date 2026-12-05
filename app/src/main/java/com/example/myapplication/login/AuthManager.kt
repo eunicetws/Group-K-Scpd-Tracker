@@ -6,6 +6,8 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
 import com.example.myapplication.Role
+import com.example.myapplication.memberships.MembershipManager
+import com.example.myapplication.memberships.MembershipRole
 
 object AuthManager {
 
@@ -39,9 +41,7 @@ object AuthManager {
                     name = name,
                     email = email,
                     scpdPoints = 0,
-                    totalEvents = 0,
-                    eventReg = emptyList(),
-                    eventJoined = emptyList()
+                    totalEvents = 0
                 ) { pass, error ->
                     if (pass) {
                         user.sendEmailVerification()
@@ -101,9 +101,7 @@ object AuthManager {
                     year = year,
                     libNum = libNum,
                     scpdPoints = 0,
-                    totalEvents = 0,
-                    eventReg = emptyList(),
-                    eventJoined = emptyList()
+                    totalEvents = 0
                 ) { ok, error ->
                     if (ok) {
                         NFirebase.signOut()   // admin is still logged in
@@ -150,6 +148,7 @@ object AuthManager {
                 val serverRole = validated.role
                 if (serverRole != null) {
                     SecureSessionStore.saveRole(serverRole)
+                    SecureSessionStore.saveClubId(validated.clubId)
                 }
                 var role = SecureSessionStore.loadRole()
                 if (role == null) {
@@ -161,14 +160,15 @@ object AuthManager {
     }
 
     /**Switch from student to committee or vice versa*/
-    fun switchRole(newRole: Role, onResult: (Boolean, String?) -> Unit) {
+    fun switchRole(newRole: Role, clubId: String?, onResult: (Boolean, String?) -> Unit) {
         val oldSessionId = SecureSessionStore.load()
-        SessionApi.create(newRole) { sessionId, error ->
+        SessionApi.create(newRole, clubId) { sessionId, sessionClubId, error ->
             if (sessionId == null) {
                 onResult(false, error)
             } else {
                 SecureSessionStore.save(sessionId)
                 SecureSessionStore.saveRole(newRole)
+                SecureSessionStore.saveClubId(sessionClubId)
                 accessToken = null
                 if (oldSessionId != null) {
                     SessionApi.revoke(oldSessionId) {}
@@ -203,6 +203,10 @@ object AuthManager {
         }
     }
 
+    fun currentClubId(): String? {
+        return SecureSessionStore.loadClubId()
+    }
+
     fun logIn(role: Role, email: String, password: String, onResult: (Boolean, String?) -> Unit) {
 
         // Once Firebase accepts the login, ask the server for a session and keep only its id.
@@ -211,13 +215,14 @@ object AuthManager {
             if (!success) {
                 onResult(false, info)
             } else {
-                SessionApi.create(role) { sessionId, error ->
+                SessionApi.create(role, null) { sessionId, sessionClubId, error ->
                     if (sessionId == null) {
                         auth.signOut()
                         onResult(false, error)
                     } else {
                         SecureSessionStore.save(sessionId)
                         SecureSessionStore.saveRole(role)
+                        SecureSessionStore.saveClubId(sessionClubId)
                         onResult(true, info)
                     }
                 }
@@ -225,53 +230,9 @@ object AuthManager {
         }
 
         auth.signInWithEmailAndPassword(email.trim(), password)
-            .addOnSuccessListener { authResult ->
-
-                // Student log in
-                if (role != Role.COMMITTEE) {
-                    result(true, null)
-                    return@addOnSuccessListener
-                }
-
-                // committee login
-                val authUser = authResult.user
-                if (authUser == null) {
-                    auth.signOut()
-                    result(false, "Login failed")
-                    return@addOnSuccessListener
-                }
-                val uid = authUser.uid
-                val db = FirebaseFirestore.getInstance()
-
-                db.collection("users").document(uid)
-                    .get()
-                    .addOnSuccessListener { user ->
-                        val clubId = user.getString("club")
-                        if (clubId.isNullOrBlank()) {
-                            auth.signOut()
-                            result(false, "You are not a committee of any club")
-                            return@addOnSuccessListener
-                        }
-
-                        db.collection("clubs").document(clubId)
-                            .get()
-                            .addOnSuccessListener { club ->
-                                if (club.getBoolean("isActive") == true) {
-                                    result(true, clubId)
-                                } else {
-                                    auth.signOut()
-                                    result(false, "This club is not active")
-                                }
-                            }
-                            .addOnFailureListener { e ->
-                                auth.signOut()
-                                result(false, e.message)
-                            }
-                    }
-                    .addOnFailureListener { e ->
-                        auth.signOut()
-                        result(false, e.message)
-                    }
+            .addOnSuccessListener {
+                // The server checks committee membership when it makes the session
+                result(true, null)
             }
             .addOnFailureListener { result(false, "Incorrect Email or Password") }
     }
@@ -338,17 +299,11 @@ object AuthManager {
         libNum: Int? = null,
         scpdPoints: Int,
         totalEvents: Int,
-        eventReg: List<String>,
-        eventJoined: List<String>,
         onDone: (Boolean, String?) -> Unit
     ) {
         val data = HashMap<String, Any>()
         data["name"] = name.trim()
         data["email"] = email.trim()
-        if (!clubId.isNullOrBlank()) {
-            data["club"] = clubId
-        }
-        data["clubIdMember"] = clubIdMember
         if (!school.isNullOrBlank()) {
             data["school"] = school       // school code, e.g. MCOMP
         }
@@ -363,12 +318,43 @@ object AuthManager {
         }
         data["scpd_points"] = scpdPoints
         data["total_events"] = totalEvents
-        data["event_reg"] = eventReg
-        data["event_joined"] = eventJoined
 
+        // Save the user, then their club memberships
+        val memberships = mutableListOf<Pair<String, MembershipRole>>()
+        for (memberClubId in clubIdMember) {
+            memberships.add(Pair(memberClubId, MembershipRole.MEMBER))
+        }
+        if (!clubId.isNullOrBlank()) {
+            memberships.add(Pair(clubId, MembershipRole.COMMITTEE))
+        }
         db.collection("users").document(uid)
             .set(data)
-            .addOnSuccessListener { onDone(true, null) }
+            .addOnSuccessListener { addMemberships(uid, memberships, 0, onDone) }
             .addOnFailureListener { e -> onDone(false, e.message) }
+    }
+
+    /**
+     * Params: uid, memberships (club id and role), index (next to save, start at 0), onDone
+     *
+     * Saves the memberships one at a time, then calls onDone.
+     */
+    private fun addMemberships(
+        uid: String,
+        memberships: List<Pair<String, MembershipRole>>,
+        index: Int,
+        onDone: (Boolean, String?) -> Unit
+    ) {
+        if (index >= memberships.size) {
+            onDone(true, null)
+            return
+        }
+        val (clubId, role) = memberships[index]
+        MembershipManager.addMembership(uid, clubId, role) { success, error ->
+            if (success) {
+                addMemberships(uid, memberships, index + 1, onDone)
+            } else {
+                onDone(false, error)
+            }
+        }
     }
 }

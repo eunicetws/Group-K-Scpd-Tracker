@@ -233,69 +233,6 @@ private fun TextBox(
     }
 }
 
-@Composable
-private fun Dropdown(
-    selected: String,
-    options: List<String>,
-    onSelect: (String) -> Unit,
-    background: Color,
-    modifier: Modifier = Modifier,
-    border: BorderStroke = BorderStroke(2.dp, Color.Black)
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(50)
-    var dropdownWidth by remember { mutableStateOf(0.dp) }
-    val density = LocalDensity.current
-
-    Box(modifier = modifier) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(40.dp)
-                .onSizeChanged { size -> dropdownWidth = with(density) { size.width.toDp() } }
-                .clip(shape)
-                .background(background)
-                .border(border, shape)
-                .clickable { expanded = true }
-                .padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = selected,
-                modifier = Modifier.weight(1f),
-                color = Color.Black,
-                fontSize = 16.sp,
-                fontFamily = Roboto
-            )
-            Icon(
-                painter = painterResource(R.drawable.icon_arrowdown),
-                contentDescription = "Open",
-                modifier = Modifier.size(16.dp),
-                tint = Color.Black
-            )
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier
-                .width(dropdownWidth)
-                .heightIn(max = 200.dp),
-            containerColor = Color(0xFFDCE6F2)
-        ) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option, color = Color.Black, fontFamily = Roboto) },
-                    onClick = {
-                        onSelect(option)
-                        expanded = false
-                    }
-                )
-            }
-        }
-    }
-}
-
 @Preview(showSystemUi = true)
 @Composable
 fun LoginPagePreview() {

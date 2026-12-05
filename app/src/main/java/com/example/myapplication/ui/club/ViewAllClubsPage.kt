@@ -21,17 +21,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.components.Header
+import com.example.myapplication.ui.components.SearchBar
 import com.example.myapplication.ui.theme.Black
-import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.HeadingStyle
-import com.example.myapplication.ui.theme.PlaceholderStyle
-import com.example.myapplication.ui.theme.ValueStyle
+import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.HintStyle
+import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
 
-//View all clubs page (Stateless: clubs are passed from clubs viewmodel)
+//View all clubs page
 @Composable
 fun ViewAllClubsPage(
     clubs: List<Club>,
@@ -66,6 +67,7 @@ fun ViewAllClubsPage(
             SearchBar(
                 query = query,
                 onQueryChange = { newQuery -> query = newQuery },
+                hint = "Search clubs",
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
@@ -77,7 +79,7 @@ fun ViewAllClubsPage(
         //Page section title
         Text(
             "Clubs & Society",
-            style = HeadingStyle,
+            style = SectionTitleStyle,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
@@ -101,7 +103,7 @@ fun ViewAllClubsPage(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center
             ) {
-                Text("No clubs found", style = PlaceholderStyle)
+                Text("No clubs found", style = HintStyle)
             }
         } else {
             LazyVerticalGrid(
@@ -119,42 +121,6 @@ fun ViewAllClubsPage(
     }
 }
 
-@Composable
-private fun SearchBar(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .height(40.dp)
-            .clip(RoundedCornerShape(50))
-            .background(LightBlue)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Default.Search,
-            contentDescription = "Search",
-            tint = Black,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = ValueStyle,
-            cursorBrush = SolidColor(Navy),
-            modifier = Modifier.weight(1f),
-            decorationBox = { innerField ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text("Search clubs", style = PlaceholderStyle)
-                    }
-                    innerField()
-                }
-            }
-        )
-    }
-}
-
 //Each club with logo and name, when clicked, it opens clubs details page
 @Composable
 private fun ClubGridItem(club: Club, onClick: () -> Unit) {
@@ -168,7 +134,7 @@ private fun ClubGridItem(club: Club, onClick: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(
             club.name,
-            style = SectionTitleStyle,
+            style = SmallTitleStyle,
             textAlign = TextAlign.Center
         )
     }
