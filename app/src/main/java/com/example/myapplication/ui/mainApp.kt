@@ -18,6 +18,15 @@ import com.example.myapplication.login.rememberIsOnline
 import com.example.myapplication.ui.events.CreateEventPageFirebase
 import com.example.myapplication.events.Event
 import com.example.myapplication.ui.clubs.Club
+import androidx.compose.ui.platform.LocalContext
+import com.example.myapplication.login.AuthManager
+import com.example.myapplication.notifications.AppNotificationManager
+import com.example.myapplication.notifications.EventReminders
+import com.example.myapplication.notifications.PhoneNotifications
+import com.example.myapplication.notifications.ReminderRules
+import com.example.myapplication.ui.components.MessagePopup
+import com.example.myapplication.ui.notifications.NotificationsPageFirebase
+import com.google.firebase.firestore.ListenerRegistration
 import com.example.myapplication.ui.events.DiscoverPageFirebase
 import com.example.myapplication.ui.events.EventDetailsPageFirebase
 import com.example.myapplication.ui.events.SeeAllEventsPage
@@ -36,6 +45,27 @@ fun MainApp(
 ) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Discover) }
     val online = rememberIsOnline()
+    val context = LocalContext.current
+    var popup by remember { mutableStateOf<String?>(null) }
+
+    //Set reminders again for signed-up events, and show new event reminders as a pop-up while the app is open
+    DisposableEffect(Unit) {
+        val user = AuthManager.currentUser
+        var listener: ListenerRegistration? = null
+        if (user != null) {
+            if (!PhoneNotifications.needsPermission(context)) {
+                EventReminders.scheduleAll(context, user.uid)
+            }
+            listener = AppNotificationManager.listenForNew(user.uid) { notification ->
+                if (!ReminderRules.isError(notification)) {
+                    popup = notification
+                }
+            }
+        }
+        onDispose {
+            listener?.remove()
+        }
+    }
 
     var discoverPage: @Composable () -> Unit = { ComingSoon("Discover") }
     val calendarPage: @Composable () -> Unit = { ComingSoon("Calendar") }
@@ -71,6 +101,11 @@ fun MainApp(
             } else if (tab == AppTab.Profile) {
                 profilePage()
             }
+
+            val shownPopup = popup
+            if (shownPopup != null) {
+                MessagePopup(message = shownPopup, isError = false, onClose = { popup = null })
+            }
         }
     }
 }
@@ -104,13 +139,23 @@ fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
 private fun DiscoverTab() {
     var openedEvent by remember { mutableStateOf<Event?>(null) }
     var openedClub by remember { mutableStateOf<Club?>(null) }
+    var showNotifications by remember { mutableStateOf(false) }
 
     //Discover stays underneath, so going back returns to the same row or See all page
     Box(Modifier.fillMaxSize()) {
-        DiscoverPageFirebase(onEventClick = { picked, club ->
-            openedClub = club
-            openedEvent = picked
-        })
+        DiscoverPageFirebase(
+            onEventClick = { picked, club ->
+                openedClub = club
+                openedEvent = picked
+            },
+            onBellClick = { showNotifications = true }
+        )
+
+        //The bell opens the Notification page
+        if (showNotifications) {
+            NotificationsPageFirebase(onBack = { showNotifications = false })
+        }
+
         val opened = openedEvent
         if (opened != null) {
             EventDetailsPageFirebase(

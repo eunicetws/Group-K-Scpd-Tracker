@@ -11,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.login.SecureSessionStore
+import com.example.myapplication.notifications.PhoneNotifications
 import com.example.myapplication.ui.LoggedOutApp
 import com.example.myapplication.ui.MainApp
 import com.example.myapplication.ui.components.DelayedLoading
@@ -22,6 +23,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         SecureSessionStore.init(applicationContext)
+        PhoneNotifications.createChannel(applicationContext)
         setContent {
             MyApplicationTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -69,5 +71,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        PhoneNotifications.isAppOpen = true
+    }
+
+    override fun onPause() {
+        super.onPause()
+        PhoneNotifications.isAppOpen = false
     }
 }

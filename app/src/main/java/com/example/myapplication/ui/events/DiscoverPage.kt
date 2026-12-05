@@ -255,7 +255,11 @@ private fun EventPosterCard(event: Event, club: Club?, poster: PosterUpload?, on
 }
 
 @Composable
-fun DiscoverPageFirebase(modifier: Modifier = Modifier, onEventClick: (Event, Club?) -> Unit = { _, _ -> }) {
+fun DiscoverPageFirebase(
+    modifier: Modifier = Modifier,
+    onEventClick: (Event, Club?) -> Unit = { _, _ -> },
+    onBellClick: () -> Unit = {}
+) {
     val inPreviewPane = LocalInspectionMode.current
     var events by remember { mutableStateOf<List<Event>>(emptyList()) }
     var clubs by remember { mutableStateOf<Map<String, Club>>(emptyMap()) }
@@ -334,6 +338,7 @@ fun DiscoverPageFirebase(modifier: Modifier = Modifier, onEventClick: (Event, Cl
                 posters = posters,
                 message = message,
                 joinedClubIds = joinedClubIds,
+                onBellClick = onBellClick,
                 onSeeAll = { picked -> seeAll = picked },
                 onEventClick = { picked -> onEventClick(picked, clubs[picked.clubId]) }
             )

@@ -77,4 +77,7 @@ dependencies {
     // Coil 3: load images from a URL (event posters)
     implementation("io.coil-kt.coil3:coil-compose:3.3.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.3.0")
+
+    // Event reminders at a set time
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
 }
