@@ -50,6 +50,17 @@ import com.example.myapplication.events.FileUpload
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.events.component.CreateEventUiState
 import com.example.myapplication.ui.events.component.CreateEventViewModel
+import com.example.myapplication.ui.events.component.LABEL_WIDTH
+import com.example.myapplication.ui.events.component.LOWER_LABEL_WEIGHT
+import com.example.myapplication.ui.events.component.SectionDivider
+import com.example.myapplication.ui.events.component.ErrorText
+import com.example.myapplication.ui.events.component.DetailRow
+import com.example.myapplication.ui.events.component.ClubViewRow
+import com.example.myapplication.ui.events.component.ClubRow
+import com.example.myapplication.ui.events.component.CrossButton
+import com.example.myapplication.ui.events.component.RemoveButton
+import com.example.myapplication.ui.events.component.labelText
+import com.example.myapplication.ui.events.component.PillButton
 import com.example.myapplication.ui.events.component.PosterCarousel
 import com.example.myapplication.ui.events.component.PosterFullScreen
 import com.example.myapplication.ui.events.component.samplePoster
@@ -78,9 +89,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-
-private val LABEL_WIDTH = 120.dp
-private const val LOWER_LABEL_WEIGHT = 1.2f
 @Composable
 fun CreateEventPage(
     state: CreateEventUiState,
@@ -382,133 +390,6 @@ fun CreateEventPage(
     }
 }
 
-
-@Composable
-private fun SectionDivider(color: Color = LightBlue) {
-    HorizontalDivider(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 16.dp),
-        thickness = 3.dp,
-        color = color
-    )
-}
-
-@Composable
-private fun ErrorText(error: String?) {
-    if (error != null) {
-        Text(
-            error,
-            style = ErrorStyle,
-            modifier = Modifier.padding(top = 2.dp)
-        )
-    }
-}
-
-@Composable
-private fun DetailRow(
-    label: String,
-    error: String?,
-    required: Boolean = false,
-    content: @Composable () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-    ) {
-        Row {
-            Text(
-                labelText(label, required),
-                style = LabelStyle,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .width(LABEL_WIDTH)
-                    .alignByBaseline()
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .alignByBaseline()
-            ) {
-                content()
-            }
-        }
-        Row {
-            Spacer(Modifier.width(LABEL_WIDTH))
-            ErrorText(error)
-        }
-    }
-}
-
-@Composable
-private fun ClubViewRow(
-    label: String,
-    error: String?,
-    required: Boolean = false,
-    content: @Composable () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                labelText(label, required),
-                style = BodyStyle,
-                modifier = Modifier.weight(LOWER_LABEL_WEIGHT)
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp)
-            ) {
-                content()
-            }
-        }
-        Row {
-            Spacer(Modifier.weight(LOWER_LABEL_WEIGHT))
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 8.dp)
-            ) {
-                ErrorText(error)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ClubRow(clubName: String) {
-    var name = clubName.trim()
-    if (name.isEmpty()) {
-        name = "Your club"
-    }
-    var initials = ""
-    for (word in name.split(" ")) {
-        if (word.isNotEmpty() && initials.length < 2) {
-            initials += word.first().uppercase()
-        }
-    }
-
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(Navy),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(initials, style = LabelWhiteStyle)
-        }
-        Spacer(Modifier.width(14.dp))
-        Text(name, style = SectionTitleStyle)
-    }
-}
-
 @Composable
 private fun UnderlineField(
     value: String,
@@ -661,23 +542,6 @@ private fun SessionList(sessions: List<EventSession>, onRemove: (Int) -> Unit) {
 }
 
 @Composable
-private fun CrossButton(description: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(24.dp)
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.icon_cross),
-            contentDescription = description,
-            modifier = Modifier.size(14.dp),
-            tint = Black
-        )
-    }
-}
-
-@Composable
 private fun AddButton(text: String, icon: Int, onClick: () -> Unit, enabled: Boolean = true) {
     var borderColor = Navy
     if (!enabled) {
@@ -700,28 +564,6 @@ private fun AddButton(text: String, icon: Int, onClick: () -> Unit, enabled: Boo
             painter = painterResource(icon),
             contentDescription = null,
             modifier = Modifier.size(20.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = ButtonTextStyle)
-    }
-}
-
-@Composable
-private fun RemoveButton(text: String, onClick: () -> Unit) {
-    OutlinedButton(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(1.5.dp, Red),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = White,
-            contentColor = Red
-        ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
-    ) {
-        Icon(
-            painter = painterResource(R.drawable.icon_cross),
-            contentDescription = null,
-            modifier = Modifier.size(12.dp)
         )
         Spacer(Modifier.width(8.dp))
         Text(text, style = ButtonTextStyle)
@@ -969,17 +811,6 @@ private fun FileSection(
     }
 }
 
-private fun labelText(label: String, required: Boolean): AnnotatedString {
-    return buildAnnotatedString {
-        append("$label:")
-        if (required) {
-            withStyle(SpanStyle(color = Red)) {
-                append(" *")
-            }
-        }
-    }
-}
-
 @Composable
 private fun Documents(file: FileUpload, onRemove: () -> Unit) {
     Row(
@@ -997,28 +828,6 @@ private fun Documents(file: FileUpload, onRemove: () -> Unit) {
             modifier = Modifier.weight(1f)
         )
         CrossButton(description = "Remove " + file.name, onClick = onRemove)
-    }
-}
-
-@Composable
-private fun PillButton(text: String, onClick: () -> Unit, icon: Int? = null, enabled: Boolean = true) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = LightBlue,
-            contentColor = Black
-        ),
-        elevation = null,
-        border = BorderStroke(1.5.dp, Navy),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 10.dp)
-    ) {
-        if (icon != null) {
-            Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.width(8.dp))
-        }
-        Text(text, style = PillButtonStyle)
     }
 }
 

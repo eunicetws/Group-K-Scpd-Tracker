@@ -16,7 +16,14 @@ import com.example.myapplication.ui.components.LoginRequired
 import com.example.myapplication.ui.components.Offline
 import com.example.myapplication.login.rememberIsOnline
 import com.example.myapplication.ui.events.CreateEventPageFirebase
+import com.example.myapplication.events.Event
+import com.example.myapplication.ui.clubs.Club
 import com.example.myapplication.ui.events.DiscoverPageFirebase
+import com.example.myapplication.ui.events.EventDetailsPageFirebase
+import com.example.myapplication.ui.events.SeeAllEventsPage
+import com.example.myapplication.ui.events.SeeAllSection
+import com.example.myapplication.events.EventManager
+import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.user.Profile
 
 //The logged-in app, bottom nav bar shared by every tab, and the page for the selected tab
@@ -34,10 +41,10 @@ fun MainApp(
     val calendarPage: @Composable () -> Unit = { ComingSoon("Calendar") }
     var scanPage: @Composable () -> Unit = { ComingSoon("Scan QR") }
     var clubsPage: @Composable () -> Unit = { ClubsTab() }
-    val profilePage: @Composable () -> Unit = { Profile(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut) }
+    val profilePage: @Composable () -> Unit = { ProfileTab(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut) }
 
     if (role == Role.STUDENT) {
-        discoverPage = { DiscoverPageFirebase() }
+        discoverPage = { DiscoverTab() }
         scanPage = { ComingSoon("Check In") }
     } else if (role == Role.COMMITTEE) {
         discoverPage = { ComingSoon("My Club Events") }
@@ -92,6 +99,63 @@ fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
     }
 }
 
+//Discover tab shows Discover, or one event's details page after tapping its poster
+@Composable
+private fun DiscoverTab() {
+    var openedEvent by remember { mutableStateOf<Event?>(null) }
+    var openedClub by remember { mutableStateOf<Club?>(null) }
+
+    //Discover stays underneath, so going back returns to the same row or See all page
+    Box(Modifier.fillMaxSize()) {
+        DiscoverPageFirebase(onEventClick = { picked, club ->
+            openedClub = club
+            openedEvent = picked
+        })
+        val opened = openedEvent
+        if (opened != null) {
+            EventDetailsPageFirebase(
+                event = opened,
+                club = openedClub,
+                onBack = { openedEvent = null }
+            )
+        }
+    }
+}
+
+//Profile tab shows Profile, or one event's details page after tapping its poster
+@Composable
+private fun ProfileTab(
+    role: Role,
+    clubId: String?,
+    onRoleChange: (Role, String?) -> Unit,
+    onSignOut: () -> Unit
+) {
+    var openedEvent by remember { mutableStateOf<Event?>(null) }
+    var openedClub by remember { mutableStateOf<Club?>(null) }
+
+    //Profile stays underneath, so going back returns to the same place
+    Box(Modifier.fillMaxSize()) {
+        Profile(
+            role = role,
+            clubId = clubId,
+            onRoleChange = onRoleChange,
+            onSignOut = onSignOut,
+            onEventClick = { picked, club ->
+                openedClub = club
+                openedEvent = picked
+            }
+        )
+        val opened = openedEvent
+        if (opened != null) {
+            EventDetailsPageFirebase(
+                event = opened,
+                club = openedClub,
+                onBack = { openedEvent = null }
+            )
+        }
+    }
+}
+
 //clubs tab shows the list, or one club's details, after tapping it
 @Composable
 private fun ClubsTab() {
@@ -101,6 +165,24 @@ private fun ClubsTab() {
     val selectedClub by vm.selectedClub.collectAsState()
     val events by vm.events.collectAsState()
     var selectedId by remember { mutableStateOf<String?>(null) }
+    var posters by remember { mutableStateOf<Map<String, PosterUpload>>(emptyMap()) }
+    var seeAll by remember { mutableStateOf<SeeAllSection?>(null) }
+    var openedEvent by remember { mutableStateOf<Event?>(null) }
+
+    //Load each event's first poster, the same as Discover
+    LaunchedEffect(events) {
+        for (event in events) {
+            if (!posters.containsKey(event.id)) {
+                EventManager.getFirstPoster(event.id) { poster ->
+                    if (poster != null) {
+                        val updated = posters.toMutableMap()
+                        updated[event.id] = poster
+                        posters = updated
+                    }
+                }
+            }
+        }
+    }
 
     if (selectedId == null) {
         ViewAllClubsPage(
@@ -112,11 +194,47 @@ private fun ClubsTab() {
             }
         )
     } else {
-        BackHandler { selectedId = null }
-        ClubDetailPage(
-            club = selectedClub,
-            events = events,
-            onBack = { selectedId = null }
-        )
+        //The club page stays underneath, so going back returns to the same place
+        Box(Modifier.fillMaxSize()) {
+            BackHandler { selectedId = null }
+            ClubDetailPage(
+                club = selectedClub,
+                events = events,
+                onBack = { selectedId = null },
+                posters = posters,
+                onSeeAll = { picked -> seeAll = picked },
+                onEventClick = { picked -> openedEvent = picked }
+            )
+
+            //See all for one of the club's rows
+            val section = seeAll
+            if (section != null) {
+                BackHandler { seeAll = null }
+                val clubMap = mutableMapOf<String, Club>()
+                for (club in clubs) {
+                    clubMap[club.id] = club
+                }
+                SeeAllEventsPage(
+                    title = section.title,
+                    events = section.events,
+                    filter = section.filter,
+                    clubs = clubMap,
+                    posters = posters,
+                    joinedClubIds = emptySet(),
+                    startPickedClubs = section.startPickedClubs,
+                    onEventClick = { picked -> openedEvent = picked }
+                )
+            }
+
+            //Event details on top
+            val opened = openedEvent
+            if (opened != null) {
+                EventDetailsPageFirebase(
+                    event = opened,
+                    club = selectedClub,
+                    onBack = { openedEvent = null }
+                )
+            }
+        }
     }
 }

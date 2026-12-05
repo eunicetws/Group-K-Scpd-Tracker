@@ -35,6 +35,17 @@ class EventFilterTest {
     }
 
     @Test
+    fun joinedClub_isFromJoinedClubs() {
+        assertTrue(EventRules.isFromJoinedClubs(music, setOf("music")))
+        assertFalse(EventRules.isFromJoinedClubs(sports, setOf("music")))
+    }
+
+    @Test
+    fun noJoinedClubs_keepsNoEvents() {
+        assertFalse(EventRules.isFromJoinedClubs(music, emptySet()))
+    }
+
+    @Test
     fun noCategoriesPicked_keepsEveryEvent() {
         assertTrue(EventRules.isInCategories(music, emptyMap(), emptySet()))
     }

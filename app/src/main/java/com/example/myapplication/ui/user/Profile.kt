@@ -30,9 +30,17 @@ import com.example.myapplication.Role
 import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.ui.components.Header
+import androidx.activity.compose.BackHandler
+import com.example.myapplication.events.Event
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.EventMedia
 import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.participations.Participation
+import com.example.myapplication.ui.clubs.Club
+import com.example.myapplication.ui.events.EventRow
+import com.example.myapplication.ui.events.SeeAllEventsPage
+import com.example.myapplication.ui.events.SeeAllSection
 import com.example.myapplication.memberships.Membership
 import com.example.myapplication.participations.ParticipationManager
 import com.example.myapplication.memberships.MembershipManager
@@ -52,13 +60,6 @@ import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.TagStyle
 
-data class ProfileEvent(
-    val eventName: String,
-    val clubName: String,
-    val posterUrl: String = "",
-    val eventId: String = ""
-)
-
 data class ProfileInfo(
     val name: String,
     val studentID: String,
@@ -66,9 +67,7 @@ data class ProfileInfo(
     val courseName: String,
     val year: String,
     val scpdPoints: Long,
-    val totalEvents: Long,
-    val eventsRegistered: List<ProfileEvent>,
-    val eventsJoined: List<ProfileEvent>
+    val totalEvents: Long
 )
 
 //TODO: add event here
@@ -79,15 +78,19 @@ fun Profile(
     role: Role = Role.STUDENT,
     clubId: String? = null,
     onRoleChange: (Role, String?) -> Unit = { _, _ -> },
-    onSignOut: () -> Unit = {}
+    onSignOut: () -> Unit = {},
+    onEventClick: (Event, Club?) -> Unit = { _, _ -> }
 ) {
     var profile by remember { mutableStateOf<ProfileInfo?>(null) }
     var message by remember { mutableStateOf("") }
     var switching by remember { mutableStateOf(false) }
     var committeeClubs by remember { mutableStateOf<List<Membership>>(emptyList()) }
     var clubNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var registeredEvents by remember { mutableStateOf<List<ProfileEvent>>(emptyList()) }
-    var joinedEvents by remember { mutableStateOf<List<ProfileEvent>>(emptyList()) }
+    var participations by remember { mutableStateOf<List<Participation>>(emptyList()) }
+    var events by remember { mutableStateOf<List<Event>>(emptyList()) }
+    var clubs by remember { mutableStateOf<Map<String, Club>>(emptyMap()) }
+    var posters by remember { mutableStateOf<Map<String, PosterUpload>>(emptyMap()) }
+    var seeAll by remember { mutableStateOf<SeeAllSection?>(null) }
 
     LaunchedEffect(Unit) {
         val user = AuthManager.currentUser
@@ -107,14 +110,15 @@ fun Profile(
             // Events the user signed up for and attended
             loadProfileEvents(
                 uid = user.uid,
-                now = System.currentTimeMillis(),
-                onLoaded = { registered, joined ->
-                    registeredEvents = registered
-                    joinedEvents = joined
+                onLoaded = { loadedParticipations, loadedEvents, loadedClubs ->
+                    participations = loadedParticipations
+                    events = loadedEvents
+                    clubs = loadedClubs
                 },
-                onPoster = { eventId, link ->
-                    registeredEvents = withPoster(registeredEvents, eventId, link)
-                    joinedEvents = withPoster(joinedEvents, eventId, link)
+                onPoster = { eventId, poster ->
+                    val updated = posters.toMutableMap()
+                    updated[eventId] = poster
+                    posters = updated
                 }
             )
 
@@ -158,9 +162,7 @@ fun Profile(
                         courseName = "-",
                         year = year,
                         scpdPoints = scpdPoints,
-                        totalEvents = totalEvents,
-                        eventsRegistered = emptyList(),
-                        eventsJoined = emptyList()
+                        totalEvents = totalEvents
                     )
 
                     val courseID = doc.getString("course")
@@ -203,16 +205,9 @@ fun Profile(
         }
     }
 
-    // Put the loaded events into the profile
-    var shownProfile: ProfileInfo? = null
-    val loadedProfile = profile
-    if (loadedProfile != null) {
-        shownProfile = loadedProfile.copy(eventsRegistered = registeredEvents, eventsJoined = joinedEvents)
-    }
-
     Box(modifier) {
         ProfileContent(
-            profile = shownProfile,
+            profile = profile,
             message = message,
             modifier = Modifier.fillMaxSize(),
             role = role,
@@ -236,24 +231,43 @@ fun Profile(
             onSignOut = {
                 AuthManager.logOut()
                 onSignOut()
-            }
+            },
+            events = events,
+            participations = participations,
+            clubs = clubs,
+            posters = posters,
+            onSeeAll = { picked -> seeAll = picked },
+            onEventClick = { picked -> onEventClick(picked, clubs[picked.clubId]) }
         )
+
+        // See all for Registered or Previously Joined
+        val section = seeAll
+        if (section != null) {
+            BackHandler { seeAll = null }
+            SeeAllEventsPage(
+                title = section.title,
+                events = section.events,
+                filter = section.filter,
+                clubs = clubs,
+                posters = posters,
+                joinedClubIds = emptySet(),
+                onEventClick = { picked -> onEventClick(picked, clubs[picked.clubId]) }
+            )
+        }
         DelayedLoading(isLoading = switching)
     }
 }
 
 
 /**
- * Params: uid, now, onLoaded (registered events, previously joined events), onPoster (event id, poster link)
+ * Params: uid, onLoaded (sign-ups, their events, clubs), onPoster (event id, first poster)
  *
- * Loads the user's sign-ups, then their events and clubs, and splits them into Registered and Previously Joined.
- * Registered only has events that have not ended. Posters arrive afterwards through onPoster.
+ * Loads the user's sign-ups, then their events and every club. Posters arrive afterwards through onPoster.
  */
 private fun loadProfileEvents(
     uid: String,
-    now: Long,
-    onLoaded: (List<ProfileEvent>, List<ProfileEvent>) -> Unit,
-    onPoster: (String, String) -> Unit
+    onLoaded: (List<Participation>, List<Event>, Map<String, Club>) -> Unit,
+    onPoster: (String, PosterUpload) -> Unit
 ) {
     ParticipationManager.getParticipations(uid) { participations, _ ->
         // Look up the events
@@ -262,41 +276,23 @@ private fun loadProfileEvents(
             eventIds.add(participation.eventId)
         }
         EventManager.getEventsByIds(eventIds) { events, _ ->
-            // Look up the club names
+            // Look up the clubs, for logos and names
             FirebaseFirestore.getInstance().collection("clubs").get()
                 .addOnSuccessListener { snapshot ->
-                    val clubNames = mutableMapOf<String, String>()
+                    val clubs = mutableMapOf<String, Club>()
                     for (doc in snapshot.documents) {
-                        val name = doc.getString("name")
-                        if (name != null) {
-                            clubNames[doc.id] = name
+                        val club = doc.toObject(Club::class.java)
+                        if (club != null) {
+                            clubs[doc.id] = club
                         }
                     }
+                    onLoaded(participations, events, clubs)
 
-                    // Split into Registered and Previously Joined
-                    val registered = mutableListOf<ProfileEvent>()
-                    val joined = mutableListOf<ProfileEvent>()
-                    for (event in events.sortedBy { event -> event.startTime }) {
-                        var clubName = clubNames[event.clubId]
-                        if (clubName == null) {
-                            clubName = ""
-                        }
-                        val card = ProfileEvent(eventName = event.title, clubName = clubName, eventId = event.id)
-                        for (participation in participations) {
-                            if (EventRules.isStillRegistered(participation, event, now)) {
-                                registered.add(card)
-                            } else if (EventRules.isPreviouslyJoined(participation, event, now)) {
-                                joined.add(0, card)
-                            }
-                        }
-                    }
-                    onLoaded(registered, joined)
-
-                    // Posters saved as Storage links
+                    // First posters, the same as Discover
                     for (event in events) {
                         EventManager.getFirstPoster(event.id) { poster ->
-                            if (poster != null && EventMedia.isLink(poster.image)) {
-                                onPoster(event.id, poster.image)
+                            if (poster != null) {
+                                onPoster(event.id, poster)
                             }
                         }
                     }
@@ -309,20 +305,17 @@ private fun loadProfileEvents(
 }
 
 /**
- * Params: events, eventId, link
+ * Params: participations, event
  *
- * Returns the list with the poster link set on the matching event.
+ * The user's sign-up for this event, or null if they did not sign up.
  */
-private fun withPoster(events: List<ProfileEvent>, eventId: String, link: String): List<ProfileEvent> {
-    val updated = mutableListOf<ProfileEvent>()
-    for (event in events) {
-        if (event.eventId == eventId) {
-            updated.add(event.copy(posterUrl = link))
-        } else {
-            updated.add(event)
+private fun participationFor(participations: List<Participation>, event: Event): Participation? {
+    for (participation in participations) {
+        if (participation.eventId == event.id) {
+            return participation
         }
     }
-    return updated
+    return null
 }
 
 @Composable
@@ -336,10 +329,27 @@ fun ProfileContent(
     clubNames: Map<String, String> = emptyMap(),
     onRoleChange: (Role) -> Unit = {},
     onClubChange: (String) -> Unit = {},
-    onRegisteredClick: () -> Unit = {},
-    onJoinedClick: () -> Unit = {},
-    onSignOut: () -> Unit = {}
+    onSignOut: () -> Unit = {},
+    events: List<Event> = emptyList(),
+    participations: List<Participation> = emptyList(),
+    clubs: Map<String, Club> = emptyMap(),
+    posters: Map<String, PosterUpload> = emptyMap(),
+    now: Long = System.currentTimeMillis(),
+    onSeeAll: (SeeAllSection) -> Unit = {},
+    onEventClick: (Event) -> Unit = {}
 ) {
+    // Event rows, the same as Discover: Registered soonest first, Previously Joined newest first
+    val soonestFirst = events.sortedBy { event -> event.startTime }
+    val newestFirst = events.sortedByDescending { event -> event.endTime }
+    val registered: (Event) -> Boolean = { event ->
+        val participation = participationFor(participations, event)
+        participation != null && EventRules.isStillRegistered(participation, event, now)
+    }
+    val previouslyJoined: (Event) -> Boolean = { event ->
+        val participation = participationFor(participations, event)
+        participation != null && EventRules.isPreviouslyJoined(participation, event, now)
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -414,16 +424,24 @@ fun ProfileContent(
                         SectionDivider()
                     }
 
-                    EventSection(
+                    EventRow(
                         title = "Events you have Registered",
-                        events = profile.eventsRegistered,
-                        onArrowClick = onRegisteredClick
+                        events = soonestFirst,
+                        filter = registered,
+                        clubs = clubs,
+                        posters = posters,
+                        onSeeAll = { onSeeAll(SeeAllSection("Events you have Registered", soonestFirst, registered)) },
+                        onEventClick = onEventClick
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    EventSection(
+                    EventRow(
                         title = "Events You Have Previously Joined",
-                        events = profile.eventsJoined,
-                        onArrowClick = onJoinedClick
+                        events = newestFirst,
+                        filter = previouslyJoined,
+                        clubs = clubs,
+                        posters = posters,
+                        onSeeAll = { onSeeAll(SeeAllSection("Events You Have Previously Joined", newestFirst, previouslyJoined)) },
+                        onEventClick = onEventClick
                     )
 
                     SectionDivider()
@@ -517,112 +535,29 @@ private fun SectionDivider() {
     )
 }
 
-@Composable
-private fun EventSection(
-    title: String,
-    events: List<ProfileEvent>,
-    onArrowClick: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) {
-                    onArrowClick()
-                },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = title,
-                modifier = Modifier.weight(1f),
-                style = SectionTitleStyle,
-                color = Color.Black
-            )
-            Icon(
-                painter = painterResource(R.drawable.icon_arrowdown),
-                contentDescription = "See all",
-                modifier = Modifier
-                    .size(16.dp)
-                    .rotate(-90f),
-                tint = Color.Black
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        if (events.isEmpty()) {
-            InfoText("No events yet", Color.Gray)
-        } else {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                for (event in events) {
-                    EventCard(event)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun EventCard(event: ProfileEvent) {
-    Column(modifier = Modifier.width(130.dp)) {
-        Box(
-            modifier = Modifier
-                .size(width = 130.dp, height = 170.dp)
-                .clip(RoundedCornerShape(4.dp))
-                .background(LightBlue),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = event.eventName,
-                modifier = Modifier.padding(8.dp),
-                style = SmallTitleStyle,
-                color = Color.Black,
-                textAlign = TextAlign.Center
-            )
-            if (event.posterUrl.isNotEmpty()) {
-                AsyncImage(
-                    model = event.posterUrl,
-                    contentDescription = event.eventName + " poster",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        if (event.clubName.isNotEmpty()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(LightBlue)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(event.clubName, style = TagStyle, color = Color.Black, maxLines = 2)
-            }
-        }
-    }
-}
-
-
 @Preview(showSystemUi = true)
 @Composable
 fun ProfilePreview() {
-    val registered = mutableListOf<ProfileEvent>()
-    registered.add(ProfileEvent("Career Conspiracies Forum", "Conspiracy Society"))
-    registered.add(ProfileEvent("Pick & Pray", "Student Association"))
-
-    val joined = mutableListOf<ProfileEvent>()
-    joined.add(ProfileEvent("A Future with EY", "Youth Entrepreneur Society"))
-    joined.add(ProfileEvent("Saranam", "Music Society"))
+    val now = System.currentTimeMillis()
+    val hour = 60 * 60 * 1000L
+    val events = listOf(
+        Event(id = "1", clubId = "conspiracy", title = "Career Conspiracies Forum", startTime = now + 24 * hour, endTime = now + 26 * hour, status = EventStatus.APPROVED),
+        Event(id = "2", clubId = "students", title = "Pick & Pray", startTime = now + 48 * hour, endTime = now + 50 * hour, status = EventStatus.APPROVED),
+        Event(id = "3", clubId = "youth", title = "A Future with EY", startTime = now - 72 * hour, endTime = now - 70 * hour, status = EventStatus.APPROVED),
+        Event(id = "4", clubId = "music", title = "Saranam", startTime = now - 48 * hour, endTime = now - 45 * hour, status = EventStatus.APPROVED)
+    )
+    val participations = listOf(
+        Participation(uid = "user1", eventId = "1"),
+        Participation(uid = "user1", eventId = "2"),
+        Participation(uid = "user1", eventId = "3", attended = true),
+        Participation(uid = "user1", eventId = "4", attended = true)
+    )
+    val clubs = mapOf(
+        "conspiracy" to Club(id = "conspiracy", name = "Conspiracy Society"),
+        "students" to Club(id = "students", name = "Student Association"),
+        "youth" to Club(id = "youth", name = "Youth Entrepreneur Society"),
+        "music" to Club(id = "music", name = "Music Society")
+    )
 
     MyApplicationTheme {
         ProfileContent(
@@ -633,9 +568,7 @@ fun ProfilePreview() {
                 courseName = "Computer Science",
                 year = "3",
                 scpdPoints = 20,
-                totalEvents = 10,
-                eventsRegistered = registered,
-                eventsJoined = joined
+                totalEvents = 10
             ),
             message = "",
             role = Role.COMMITTEE,
@@ -644,7 +577,11 @@ fun ProfilePreview() {
                 Membership(uid = "user1", clubId = "cs", role = MembershipRole.COMMITTEE),
                 Membership(uid = "user1", clubId = "music", role = MembershipRole.COMMITTEE)
             ),
-            clubNames = mapOf("cs" to "Computer Science Society", "music" to "Music Society")
+            clubNames = mapOf("cs" to "Computer Science Society", "music" to "Music Society"),
+            events = events,
+            participations = participations,
+            clubs = clubs,
+            now = now
         )
     }
 }

@@ -86,7 +86,7 @@ fun DiscoverPage(
     // Each row's filter, shared with its See all page
     val ongoing: (Event) -> Boolean = { event -> EventRules.isOngoing(event, now) }
     val notEnded: (Event) -> Boolean = { event -> EventRules.isNotEnded(event, now) }
-    val yourClubs: (Event) -> Boolean = { event -> EventRules.isNotEnded(event, now) && joinedClubIds.contains(event.clubId) }
+    val yourClubs: (Event) -> Boolean = { event -> EventRules.isNotEnded(event, now) && EventRules.isFromJoinedClubs(event, joinedClubIds) }
 
     var yourClubsEmptyText = "No events yet"
     if (joinedClubIds.isEmpty()) {
@@ -255,7 +255,7 @@ private fun EventPosterCard(event: Event, club: Club?, poster: PosterUpload?, on
 }
 
 @Composable
-fun DiscoverPageFirebase(modifier: Modifier = Modifier) {
+fun DiscoverPageFirebase(modifier: Modifier = Modifier, onEventClick: (Event, Club?) -> Unit = { _, _ -> }) {
     val inPreviewPane = LocalInspectionMode.current
     var events by remember { mutableStateOf<List<Event>>(emptyList()) }
     var clubs by remember { mutableStateOf<Map<String, Club>>(emptyMap()) }
@@ -320,10 +320,12 @@ fun DiscoverPageFirebase(modifier: Modifier = Modifier) {
                 events = section.events,
                 filter = section.filter,
                 startJoinedOnly = section.startJoinedOnly,
+                startPickedClubs = section.startPickedClubs,
                 startSort = section.startSort,
                 clubs = clubs,
                 posters = posters,
-                joinedClubIds = joinedClubIds
+                joinedClubIds = joinedClubIds,
+                onEventClick = { picked -> onEventClick(picked, clubs[picked.clubId]) }
             )
         } else {
             DiscoverPage(
@@ -332,9 +334,11 @@ fun DiscoverPageFirebase(modifier: Modifier = Modifier) {
                 posters = posters,
                 message = message,
                 joinedClubIds = joinedClubIds,
-                onSeeAll = { picked -> seeAll = picked }
+                onSeeAll = { picked -> seeAll = picked },
+                onEventClick = { picked -> onEventClick(picked, clubs[picked.clubId]) }
             )
         }
+
         DelayedLoading(isLoading = loading)
     }
 }

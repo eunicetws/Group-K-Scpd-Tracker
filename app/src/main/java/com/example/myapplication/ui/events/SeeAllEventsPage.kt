@@ -76,7 +76,7 @@ val CLUB_CATEGORIES = listOf("Academic", "Sports", "Art and Wellness", "Religion
 enum class EventSort { NONE, POPULARITY, RECENT }
 
 /**
- * Params: title, events (in the row's order), filter (the row's filter), startJoinedOnly, startSort
+ * Params: title, events (in the row's order), filter (the row's filter), startJoinedOnly, startSort, startPickedClubs
  *
  * What a Discover row hands to its See all page.
  */
@@ -85,13 +85,14 @@ data class SeeAllSection(
     val events: List<Event>,
     val filter: (Event) -> Boolean,
     val startJoinedOnly: Boolean = false,
-    val startSort: EventSort = EventSort.NONE
+    val startSort: EventSort = EventSort.NONE,
+    val startPickedClubs: Set<String> = emptySet()
 )
 
 /**
  * Params: title (section name), events, filter (the section's filter from Discover), clubs, posters,
  * joinedClubIds (clubs the user is a member of), modifier, startJoinedOnly (Joined Clubs only ticked at first),
- * startSort (sort chosen at first), onEventClick
+ * startSort (sort chosen at first), startPickedClubs (clubs ticked at first), onEventClick
  *
  * Shows every event of one Discover section going down, with search, a filter panel and sorting.
  */
@@ -106,6 +107,7 @@ fun SeeAllEventsPage(
     modifier: Modifier = Modifier,
     startJoinedOnly: Boolean = false,
     startSort: EventSort = EventSort.NONE,
+    startPickedClubs: Set<String> = emptySet(),
     onEventClick: (Event) -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
@@ -115,7 +117,7 @@ fun SeeAllEventsPage(
     var highestFirst by remember { mutableStateOf(true) }
     var clubQuery by remember { mutableStateOf("") }
     var pickedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var pickedClubs by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var pickedClubs by remember { mutableStateOf(startPickedClubs) }
 
     // Club id to category, for the category checkboxes
     val clubCategories = mutableMapOf<String, String>()
@@ -129,7 +131,7 @@ fun SeeAllEventsPage(
         if (!filter(event)) {
             continue
         }
-        if (joinedOnly && !joinedClubIds.contains(event.clubId)) {
+        if (joinedOnly && !EventRules.isFromJoinedClubs(event, joinedClubIds)) {
             continue
         }
         if (!EventRules.isInCategories(event, clubCategories, pickedCategories)) {

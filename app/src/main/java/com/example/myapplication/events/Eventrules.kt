@@ -113,6 +113,10 @@ object EventRules {
         return clubIds.isEmpty() || clubIds.contains(event.clubId)
     }
 
+    fun isFromJoinedClubs(event: Event, joinedClubIds: Set<String>): Boolean {
+        return joinedClubIds.contains(event.clubId)
+    }
+
     fun isInCategories(event: Event, clubCategories: Map<String, String>, categories: Set<String>): Boolean {
         if (categories.isEmpty()) {
             return true

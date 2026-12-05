@@ -375,6 +375,35 @@ object EventManager {
     /**
      * Params: eventId, result
      *
+     * Loads all of an event's posters, in the order they were added.
+     */
+    fun getPosters(eventId: String, result: (List<PosterUpload>, String?) -> Unit) {
+        db.collection(EVENTS).document(eventId).collection("posters")
+            .orderBy("order")
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val posters = mutableListOf<PosterUpload>()
+                for (doc in snapshot.documents) {
+                    val image = doc.getString("image")
+                    var alternativeText = doc.getString("alternativeText")
+                    if (alternativeText == null) {
+                        alternativeText = ""
+                    }
+                    if (image != null) {
+                        posters.add(PosterUpload(image, alternativeText))
+                    }
+                }
+                result(posters, null)
+            }
+            .addOnFailureListener { e ->
+                print("Error: $e")
+                result(emptyList(), e.message)
+            }
+    }
+
+    /**
+     * Params: eventId, result
+     *
      * Loads an event's first poster, as a Storage link or older base64 text.
      */
     fun getFirstPoster(eventId: String, result: (PosterUpload?) -> Unit) {

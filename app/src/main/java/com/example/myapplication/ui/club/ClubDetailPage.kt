@@ -21,7 +21,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.events.Event
+import com.example.myapplication.events.EventRules
 import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.ui.events.EventRow
+import com.example.myapplication.ui.events.SeeAllSection
 import com.example.myapplication.ui.AppTab
 import com.example.myapplication.ui.NavigationBar
 import com.example.myapplication.ui.components.HeaderBack
@@ -49,7 +53,10 @@ import java.util.Locale
 fun ClubDetailPage(
     club: Club?,
     events: List<Event>,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    posters: Map<String, PosterUpload> = emptyMap(),
+    onSeeAll: (SeeAllSection) -> Unit = {},
+    onEventClick: (Event) -> Unit = {}
 ) {
     val inPreviewPane = LocalInspectionMode.current
     var roles by remember { mutableStateOf<Set<MembershipRole>>(emptySet()) }
@@ -99,19 +106,20 @@ fun ClubDetailPage(
     //Joined as a member
     val joined = roles.contains(MembershipRole.MEMBER)
 
-    //Split events by time: not started yet = upcoming, already started = previous
+    //Event rows
     val now = remember { System.currentTimeMillis() }
-    val upcoming = mutableListOf<Event>()
-    val previous = mutableListOf<Event>()
-    for (event in events) {
-        if (event.startTime >= now) {
-            upcoming.add(event)
-        } else {
-            previous.add(event)
-        }
+    val soonestFirst = events.sortedBy { event -> event.startTime }
+    val newestFirst = events.sortedByDescending { event -> event.endTime }
+    val thisClub = mutableSetOf<String>()
+    if (clubId != null) {
+        thisClub.add(clubId)
     }
-    upcoming.sortBy { event -> event.startTime }
-    previous.sortByDescending { event -> event.startTime }
+    val upcoming: (Event) -> Boolean = { event -> EventRules.isNotEnded(event, now) && EventRules.isFromClubs(event, thisClub) }
+    val previous: (Event) -> Boolean = { event -> EventRules.isPrevious(event, now) && EventRules.isFromClubs(event, thisClub) }
+    val clubs = mutableMapOf<String, Club>()
+    if (club != null) {
+        clubs[club.id] = club
+    }
 
     Column(
         modifier = Modifier
@@ -166,12 +174,26 @@ fun ClubDetailPage(
             SectionDivider()
 
             //Display event sections if any exist
-            if (upcoming.isNotEmpty()) {
-                EventSection("Upcoming Events", upcoming)
-            }
-            if (previous.isNotEmpty()) {
-                EventSection("Previous Events", previous)
-            }
+            Spacer(Modifier.height(16.dp))
+            EventRow(
+                title = "Upcoming Events",
+                events = soonestFirst,
+                filter = upcoming,
+                clubs = clubs,
+                posters = posters,
+                onSeeAll = { onSeeAll(SeeAllSection("Upcoming Events", soonestFirst, upcoming, startPickedClubs = thisClub)) },
+                onEventClick = onEventClick
+            )
+            Spacer(Modifier.height(24.dp))
+            EventRow(
+                title = "Previous Events",
+                events = newestFirst,
+                filter = previous,
+                clubs = clubs,
+                posters = posters,
+                onSeeAll = { onSeeAll(SeeAllSection("Previous Events", newestFirst, previous, startPickedClubs = thisClub)) },
+                onEventClick = onEventClick
+            )
 
             //Leave button (shown to members)
             if (joined) {
@@ -206,59 +228,7 @@ private fun SectionDivider() {
 }
 
 //Section layout containing a title and a horizontal scrolling row of event cards
-@Composable
-private fun EventSection(title: String, events: List<Event>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 16.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { /* TODO: open full events list */ },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(title, style = LabelStyle)
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "See all $title",
-                tint = Black
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(events, key = { event -> event.id }) { event ->
-                EventCard(event)
-            }
-        }
-    }
-}
-
 //Card representing a single event (shows title, date, and venue)
-@Composable
-private fun EventCard(event: Event) {
-    //Format the event start time into a readable date string
-    val dateText = remember(event.startTime) {
-        SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(event.startTime))
-    }
-    Column(
-        modifier = Modifier
-            .size(width = 130.dp, height = 150.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(Navy)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(event.title, style = LabelWhiteStyle, maxLines = 3)
-        Column {
-            Text(dateText, style = SmallWhiteStyle)
-            Text(event.venue, style = SmallWhiteStyle, maxLines = 1)
-        }
-    }
-}
-
 //Preview for testing the detail page UI easily with mock data
 @Preview(showBackground = true, heightDp = 800)
 @Composable
