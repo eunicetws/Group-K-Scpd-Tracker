@@ -36,6 +36,8 @@ import com.example.myapplication.ui.events.SeeAllSection
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.user.Profile
+import com.example.myapplication.ui.calendar.CalendarPage
+import com.example.myapplication.ui.calendar.CalendarViewModel
 
 //The logged-in app, bottom nav bar shared by every tab, and the page for the selected tab
 @Composable
@@ -70,7 +72,7 @@ fun MainApp(
     }
 
     var discoverPage: @Composable () -> Unit = { ComingSoon("Discover") }
-    val calendarPage: @Composable () -> Unit = { ComingSoon("Calendar") }
+    val calendarPage: @Composable () -> Unit = { CalendarTab() }
     var scanPage: @Composable () -> Unit = { ComingSoon("Scan QR") }
     var clubsPage: @Composable () -> Unit = { ClubsTab() }
     val profilePage: @Composable () -> Unit = { ProfileTab(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut) }
@@ -270,4 +272,20 @@ private fun ClubsTab() {
         )
         OpenPages(pages, onOpen = { page -> pages = withPage(pages, page) }, onClose = { pages = withoutTop(pages) })
     }
+}
+
+//calendar tab
+@Composable
+private fun CalendarTab() {
+    val vm: CalendarViewModel = viewModel()
+    val events by vm.events.collectAsState()
+    val posters by vm.posters.collectAsState()
+
+    LaunchedEffect(Unit) { vm.load() }
+
+    CalendarPage(
+        events = events,
+        posters = posters,
+        onEventSelected = { event -> vm.loadPoster(event.id) }
+    )
 }
