@@ -126,6 +126,35 @@ object MembershipManager {
     }
 
     /**
+     * Params: result
+     *
+     * Counts the members of every club, as club id to number of MEMBER rows, for sorting clubs by popularity.
+     */
+    fun getMemberCounts(result: (Map<String, Int>) -> Unit) {
+        db.collection(MEMBERSHIPS)
+            .whereEqualTo("role", MembershipRole.MEMBER.name)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val counts = mutableMapOf<String, Int>()
+                for (doc in snapshot.documents) {
+                    val clubId = doc.getString("clubId")
+                    if (clubId != null) {
+                        var count = counts[clubId]
+                        if (count == null) {
+                            count = 0
+                        }
+                        counts[clubId] = count + 1
+                    }
+                }
+                result(counts)
+            }
+            .addOnFailureListener { e ->
+                print("Error: $e")
+                result(emptyMap())
+            }
+    }
+
+    /**
      * Params: uid, clubId, result (true if committee, and an error message if it could not be checked)
      *
      * The one check for being committee of a club. It loads the clubs the user is committee of, the
