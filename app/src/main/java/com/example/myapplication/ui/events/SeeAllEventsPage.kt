@@ -54,7 +54,7 @@ import com.example.myapplication.events.EventStatus
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.clubs.Club
 import com.example.myapplication.ui.clubs.ClubLogo
-import com.example.myapplication.ui.components.Header
+import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.components.SearchBar
 import com.example.myapplication.ui.events.component.PosterImage
 import com.example.myapplication.ui.events.component.samplePoster
@@ -92,7 +92,7 @@ data class SeeAllSection(
 /**
  * Params: title (section name), events, filter (the section's filter from Discover), clubs, posters,
  * joinedClubIds (clubs the user is a member of), modifier, startJoinedOnly (Joined Clubs only ticked at first),
- * startSort (sort chosen at first), startPickedClubs (clubs ticked at first), onEventClick
+ * startSort (sort chosen at first), startPickedClubs (clubs ticked at first), onBack, onEventClick
  *
  * Shows every event of one Discover section going down, with search, a filter panel and sorting.
  */
@@ -108,6 +108,7 @@ fun SeeAllEventsPage(
     startJoinedOnly: Boolean = false,
     startSort: EventSort = EventSort.NONE,
     startPickedClubs: Set<String> = emptySet(),
+    onBack: () -> Unit = {},
     onEventClick: (Event) -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
@@ -155,7 +156,7 @@ fun SeeAllEventsPage(
             .fillMaxSize()
             .background(White)
     ) {
-        Header(title = "Events")
+        HeaderBack(onBackClick = onBack)
 
         // Search bar and filter button
         Row(
@@ -458,7 +459,7 @@ private fun FilterPanel(
  * A small navy checkbox with its label. Tapping either one toggles it.
  */
 @Composable
-private fun CheckRow(text: String, checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CheckRow(text: String, checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier.clickable { onToggle() },
         verticalAlignment = Alignment.CenterVertically
@@ -486,7 +487,7 @@ private fun CheckRow(text: String, checked: Boolean, onToggle: () -> Unit, modif
  * One sort choice. The chosen one is bold.
  */
 @Composable
-private fun SortOption(text: String, selected: Boolean, onClick: () -> Unit) {
+internal fun SortOption(text: String, selected: Boolean, onClick: () -> Unit) {
     var style = SmallStyle
     if (selected) {
         style = SmallTitleStyle

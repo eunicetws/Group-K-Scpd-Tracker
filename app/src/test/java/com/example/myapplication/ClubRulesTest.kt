@@ -1,0 +1,57 @@
+package com.example.myapplication
+
+import com.example.myapplication.ui.clubs.Club
+import com.example.myapplication.ui.clubs.ClubRules
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ClubRulesTest {
+
+    private val music = Club(id = "music", name = "Music Society", category = "Art and Wellness")
+    private val badminton = Club(id = "badminton", name = "badminton Club", category = "Sports")
+    private val chess = Club(id = "chess", name = "Chess Club", category = "Academic")
+
+    private fun ids(clubs: List<Club>): List<String> {
+        val result = mutableListOf<String>()
+        for (club in clubs) {
+            result.add(club.id)
+        }
+        return result
+    }
+
+    @Test
+    fun name_matchesIgnoringCase() {
+        assertTrue(ClubRules.matchesName(music, "music"))
+        assertTrue(ClubRules.matchesName(music, "  "))
+        assertFalse(ClubRules.matchesName(music, "chess"))
+    }
+
+    @Test
+    fun joinedClub_isJoined() {
+        assertTrue(ClubRules.isJoined(music, setOf("music")))
+        assertFalse(ClubRules.isJoined(chess, setOf("music")))
+        assertFalse(ClubRules.isJoined(music, emptySet()))
+    }
+
+    @Test
+    fun categories_keepOnlyTicked() {
+        assertTrue(ClubRules.isInCategories(music, emptySet()))
+        assertTrue(ClubRules.isInCategories(badminton, setOf("Sports")))
+        assertFalse(ClubRules.isInCategories(music, setOf("Sports")))
+    }
+
+    @Test
+    fun popularity_mostMembersFirst() {
+        val counts = mapOf("music" to 40, "badminton" to 90)
+        assertEquals(listOf("badminton", "music", "chess"), ids(ClubRules.sortByPopularity(listOf(music, badminton, chess), counts, true)))
+        assertEquals(listOf("chess", "music", "badminton"), ids(ClubRules.sortByPopularity(listOf(music, badminton, chess), counts, false)))
+    }
+
+    @Test
+    fun alphabetical_ignoresCapitals() {
+        assertEquals(listOf("badminton", "chess", "music"), ids(ClubRules.sortAlphabetically(listOf(music, badminton, chess), true)))
+        assertEquals(listOf("music", "chess", "badminton"), ids(ClubRules.sortAlphabetically(listOf(music, badminton, chess), false)))
+    }
+}
