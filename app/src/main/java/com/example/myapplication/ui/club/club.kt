@@ -7,5 +7,6 @@ data class Club(
     @DocumentId val id: String = "",
     val name: String = "",
     val description: String = "",
-    val logoUrl: String = ""
+    val logoUrl: String = "",
+    val category: String = ""
 )

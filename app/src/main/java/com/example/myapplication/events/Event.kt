@@ -1,5 +1,7 @@
 package com.example.myapplication.events
 
+import java.util.Date
+
 enum class EventStatus { PENDING, APPROVED, REJECTED, CANCELLED }
 
 data class EventSession(
@@ -37,5 +39,8 @@ data class Event(
 
     // Approval
     val status: EventStatus = EventStatus.PENDING,
-    val rejectionReason: String? = null
+    val rejectionReason: String? = null,
+
+    // Posted
+    val createdAt: Date? = null
 )

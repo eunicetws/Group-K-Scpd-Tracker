@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.example.myapplication.ui.components.LOADING_TEST_TAG
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.user.ProfileContent
-import com.example.myapplication.ui.user.ProfileEvent
+import com.example.myapplication.ui.events.SeeAllSection
 import com.example.myapplication.ui.user.ProfileInfo
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -23,26 +23,20 @@ class ProfileContentTest {
     @get:Rule
     val composeTestRule = createComposeRule()
 
-    private fun sampleProfile(
-        eventsRegistered: List<ProfileEvent> = emptyList(),
-        eventsJoined: List<ProfileEvent> = emptyList()
-    ) = ProfileInfo(
+    private fun sampleProfile() = ProfileInfo(
         name = "Jane Tan",
         studentID = "20512345",
         libraryNumber = "116372189",
         courseName = "Computer Science",
         year = "2",
         scpdPoints = 15,
-        totalEvents = 4,
-        eventsRegistered = eventsRegistered,
-        eventsJoined = eventsJoined
+        totalEvents = 4
     )
 
     private fun showProfile(
         profile: ProfileInfo?,
         message: String = "",
-        onRegisteredClick: () -> Unit = {},
-        onJoinedClick: () -> Unit = {},
+        onSeeAll: (SeeAllSection) -> Unit = {},
         onSignOut: () -> Unit = {}
     ) {
         composeTestRule.setContent {
@@ -50,8 +44,7 @@ class ProfileContentTest {
                 ProfileContent(
                     profile = profile,
                     message = message,
-                    onRegisteredClick = onRegisteredClick,
-                    onJoinedClick = onJoinedClick,
+                    onSeeAll = onSeeAll,
                     onSignOut = onSignOut
                 )
             }
@@ -94,21 +87,17 @@ class ProfileContentTest {
     }
 
     @Test
-    fun sectionTitles_callTheirOwnAction() {
-        var registeredClickCount = 0
-        var joinedClickCount = 0
+    fun sectionTitles_openTheirOwnSeeAll() {
+        val opened = mutableListOf<String>()
         showProfile(
             profile = sampleProfile(),
-            onRegisteredClick = { registeredClickCount++ },
-            onJoinedClick = { joinedClickCount++ }
+            onSeeAll = { section -> opened.add(section.title) }
         )
 
         composeTestRule.onNodeWithText("Events you have Registered").performScrollTo().performClick()
-        assertEquals(1, registeredClickCount)
-        assertEquals(0, joinedClickCount)
+        assertEquals(listOf("Events you have Registered"), opened)
 
         composeTestRule.onNodeWithText("Events You Have Previously Joined").performScrollTo().performClick()
-        assertEquals(1, registeredClickCount)
-        assertEquals(1, joinedClickCount)
+        assertEquals(listOf("Events you have Registered", "Events You Have Previously Joined"), opened)
     }
 }

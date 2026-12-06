@@ -1,5 +1,10 @@
 package com.example.myapplication.events
 
+import com.example.myapplication.participations.Participation
+
+import kotlin.math.abs
+import kotlin.math.roundToInt
+
 object EventRules {
 
     // Assumed limits, adjust to whatever the team writes in its report.
@@ -65,7 +70,7 @@ object EventRules {
     // Prices are in RM and sen, so 12.50 is fine but 12.345 is not
     private fun hasAtMostTwoDecimals(price: Double): Boolean {
         val sen = price * 100
-        val difference = Math.abs(sen - Math.round(sen))
+        val difference = abs(sen - sen.roundToInt())
         return difference < 0.000001
     }
 
@@ -103,4 +108,78 @@ object EventRules {
     }
 
     fun isFull(event: Event): Boolean = event.bookedCount >= event.capacity
+
+    fun isFromClubs(event: Event, clubIds: Set<String>): Boolean {
+        return clubIds.isEmpty() || clubIds.contains(event.clubId)
+    }
+
+    fun isFromJoinedClubs(event: Event, joinedClubIds: Set<String>): Boolean {
+        return joinedClubIds.contains(event.clubId)
+    }
+
+    fun isInCategories(event: Event, clubCategories: Map<String, String>, categories: Set<String>): Boolean {
+        if (categories.isEmpty()) {
+            return true
+        }
+        val category = clubCategories[event.clubId] ?: return false
+        return categories.contains(category)
+    }
+
+    fun sortByPopularity(events: List<Event>, mostFirst: Boolean): List<Event> {
+        if (mostFirst) {
+            return events.sortedByDescending { event -> event.bookedCount }
+        }
+        return events.sortedBy { event -> event.bookedCount }
+    }
+
+    fun sortByRecent(events: List<Event>, newestFirst: Boolean): List<Event> {
+        val dated = mutableListOf<Event>()
+        val undated = mutableListOf<Event>()
+        for (event in events) {
+            if (event.createdAt == null) {
+                undated.add(event)
+            } else {
+                dated.add(event)
+            }
+        }
+        var sorted = dated.sortedBy { event -> event.createdAt }
+        if (newestFirst) {
+            sorted = dated.sortedByDescending { event -> event.createdAt }
+        }
+        return sorted + undated
+    }
+
+    fun isApproved(event: Event): Boolean {
+        return event.status == EventStatus.APPROVED
+    }
+
+    const val EARLY_START_MILLIS = 30 * 60 * 1000L
+
+    fun isOngoing(event: Event, now: Long): Boolean {
+        return (event.startTime - EARLY_START_MILLIS <= now && now < event.endTime) && isApproved(event)
+    }
+
+    fun isUpcoming(event: Event, now: Long): Boolean {
+        return (now < event.startTime - EARLY_START_MILLIS) && isApproved(event)
+    }
+
+    fun isNotEnded(event: Event, now: Long): Boolean {
+        return now < event.endTime && isApproved(event)
+    }
+
+    fun isStillRegistered(participation: Participation, event: Event, now: Long): Boolean {
+        return participation.eventId == event.id && now < event.endTime
+    }
+
+    fun isPreviouslyJoined(participation: Participation, event: Event, now: Long): Boolean {
+        return participation.eventId == event.id && participation.attended && event.endTime <= now
+    }
+
+    fun didNotAttend(participation: Participation, event: Event, now: Long): Boolean {
+        return participation.eventId == event.id && !participation.attended && event.endTime <= now
+    }
+
+    fun isPrevious(event: Event, now: Long): Boolean {
+        return (event.endTime <= now) && isApproved(event)
+    }
 }

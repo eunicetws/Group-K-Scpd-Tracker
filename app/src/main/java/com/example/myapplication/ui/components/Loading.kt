@@ -14,6 +14,8 @@ import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.unit.*
 import com.example.myapplication.R
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.delay
+import com.example.myapplication.ui.theme.PageTitleStyle
 
 object LoadingAnimation {
     const val ANIMAL_COUNT = 3
@@ -33,6 +35,28 @@ object LoadingAnimation {
 }
 
 const val LOADING_TEST_TAG = "loading"
+
+const val LOADING_DELAY_MILLIS = 300L
+
+@Composable
+fun DelayedLoading(isLoading: Boolean, modifier: Modifier = Modifier) {
+    var showLoading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isLoading) {
+        showLoading = false
+        if (isLoading) {
+            delay(LOADING_DELAY_MILLIS)
+            showLoading = true
+        }
+    }
+
+    if (isLoading && showLoading) {
+        Column(modifier.fillMaxSize()) {
+            Header()
+            Loading(modifier = Modifier.weight(1f))
+        }
+    }
+}
 
 @Composable
 fun Loading(modifier: Modifier = Modifier) {
@@ -97,7 +121,7 @@ private fun LoadingText(text: String, shown: Boolean) {
     Text(
         text = text,
         modifier = Modifier.alpha(alpha),
-        style = MaterialTheme.typography.titleLarge.copy(fontSize = 36.sp),
+        style = PageTitleStyle.copy(fontSize = 36.sp),
         color = Color.Black
     )
 }

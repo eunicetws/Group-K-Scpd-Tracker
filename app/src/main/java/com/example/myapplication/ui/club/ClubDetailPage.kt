@@ -16,16 +16,21 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.events.Event
+import com.example.myapplication.events.EventRules
 import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.ui.events.EventRow
+import com.example.myapplication.ui.events.SeeAllSection
 import com.example.myapplication.ui.AppTab
 import com.example.myapplication.ui.NavigationBar
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.theme.Black
-import com.example.myapplication.ui.theme.HeadingStyle
+import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.LabelStyle
 import com.example.myapplication.ui.theme.LabelWhiteStyle
 import com.example.myapplication.ui.theme.LightBlue
@@ -34,9 +39,12 @@ import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.Pink80
 import com.example.myapplication.ui.theme.PillButtonStyle
 import com.example.myapplication.ui.theme.SmallWhiteStyle
-import com.example.myapplication.ui.theme.ValueStyle
+import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
 import java.text.SimpleDateFormat
+import com.example.myapplication.login.AuthManager
+import com.example.myapplication.memberships.MembershipManager
+import com.example.myapplication.memberships.MembershipRole
 import java.util.Date
 import java.util.Locale
 
@@ -45,24 +53,73 @@ import java.util.Locale
 fun ClubDetailPage(
     club: Club?,
     events: List<Event>,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    posters: Map<String, PosterUpload> = emptyMap(),
+    onSeeAll: (SeeAllSection) -> Unit = {},
+    onEventClick: (Event) -> Unit = {}
 ) {
-    //Local membership state (TODO: link this to Firestore later)
-    var joined by remember { mutableStateOf(false) }
+    val inPreviewPane = LocalInspectionMode.current
+    var roles by remember { mutableStateOf<Set<MembershipRole>>(emptySet()) }
 
-    //Split events by time: not started yet = upcoming, already started = previous
-    val now = remember { System.currentTimeMillis() }
-    val upcoming = mutableListOf<Event>()
-    val previous = mutableListOf<Event>()
-    for (event in events) {
-        if (event.startTime >= now) {
-            upcoming.add(event)
-        } else {
-            previous.add(event)
+    var clubId: String? = null
+    if (club != null) {
+        clubId = club.id
+    }
+
+    //Load the user's roles in this club from the memberships table
+    LaunchedEffect(clubId) {
+        roles = emptySet()
+        val user = AuthManager.currentUser
+        if (!inPreviewPane && clubId != null && user != null) {
+            MembershipManager.getRoles(user.uid, clubId) { loadedRoles -> roles = loadedRoles }
         }
     }
-    upcoming.sortBy { event -> event.startTime }
-    previous.sortByDescending { event -> event.startTime }
+
+    //Join adds the user's MEMBER row
+    val onJoin: () -> Unit = {
+        val user = AuthManager.currentUser
+        if (clubId != null && user != null) {
+            MembershipManager.joinClub(user.uid, clubId) { success, _ ->
+                if (success) {
+                    val updated = roles.toMutableSet()
+                    updated.add(MembershipRole.MEMBER)
+                    roles = updated
+                }
+            }
+        }
+    }
+
+    //Leave deletes the user's MEMBER row
+    val onLeave: () -> Unit = {
+        val user = AuthManager.currentUser
+        if (clubId != null && user != null) {
+            MembershipManager.leaveClub(user.uid, clubId) { success, _ ->
+                if (success) {
+                    val updated = roles.toMutableSet()
+                    updated.remove(MembershipRole.MEMBER)
+                    roles = updated
+                }
+            }
+        }
+    }
+
+    //Joined as a member
+    val joined = roles.contains(MembershipRole.MEMBER)
+
+    //Event rows
+    val now = remember { System.currentTimeMillis() }
+    val soonestFirst = events.sortedBy { event -> event.startTime }
+    val newestFirst = events.sortedByDescending { event -> event.endTime }
+    val thisClub = mutableSetOf<String>()
+    if (clubId != null) {
+        thisClub.add(clubId)
+    }
+    val upcoming: (Event) -> Boolean = { event -> EventRules.isNotEnded(event, now) && EventRules.isFromClubs(event, thisClub) }
+    val previous: (Event) -> Boolean = { event -> EventRules.isPrevious(event, now) && EventRules.isFromClubs(event, thisClub) }
+    val clubs = mutableMapOf<String, Club>()
+    if (club != null) {
+        clubs[club.id] = club
+    }
 
     Column(
         modifier = Modifier
@@ -94,12 +151,12 @@ fun ClubDetailPage(
         ) {
             ClubLogo(club, size = 170)
             Spacer(Modifier.height(12.dp))
-            Text(club.name, style = HeadingStyle, textAlign = TextAlign.Center)
+            Text(club.name, style = SectionTitleStyle, textAlign = TextAlign.Center)
             Spacer(Modifier.height(12.dp))
 
             //Join button (shown if user hasn't joined yet)
             if (!joined) {
-                ClubButton(text = "Join", fillColor = LightBlue, onClick = { joined = true })
+                ClubButton(text = "Join", fillColor = LightBlue, onClick = onJoin)
                 Spacer(Modifier.height(12.dp))
             }
 
@@ -108,7 +165,7 @@ fun ClubDetailPage(
             //Club description text
             Text(
                 club.description,
-                style = ValueStyle,
+                style = BodyStyle,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 12.dp)
@@ -117,19 +174,33 @@ fun ClubDetailPage(
             SectionDivider()
 
             //Display event sections if any exist
-            if (upcoming.isNotEmpty()) {
-                EventSection("Upcoming Events", upcoming)
-            }
-            if (previous.isNotEmpty()) {
-                EventSection("Previous Events", previous)
-            }
+            Spacer(Modifier.height(16.dp))
+            EventRow(
+                title = "Upcoming Events",
+                events = soonestFirst,
+                filter = upcoming,
+                clubs = clubs,
+                posters = posters,
+                onSeeAll = { onSeeAll(SeeAllSection("Upcoming Events", soonestFirst, upcoming, startPickedClubs = thisClub)) },
+                onEventClick = onEventClick
+            )
+            Spacer(Modifier.height(24.dp))
+            EventRow(
+                title = "Previous Events",
+                events = newestFirst,
+                filter = previous,
+                clubs = clubs,
+                posters = posters,
+                onSeeAll = { onSeeAll(SeeAllSection("Previous Events", newestFirst, previous, startPickedClubs = thisClub)) },
+                onEventClick = onEventClick
+            )
 
-            //Leave button (shown if user is already a member)
+            //Leave button (shown to members)
             if (joined) {
                 Spacer(Modifier.height(16.dp))
                 SectionDivider()
                 Spacer(Modifier.height(12.dp))
-                ClubButton(text = "Leave", fillColor = Pink80, onClick = { joined = false })
+                ClubButton(text = "Leave", fillColor = Pink80, onClick = onLeave)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -157,59 +228,7 @@ private fun SectionDivider() {
 }
 
 //Section layout containing a title and a horizontal scrolling row of event cards
-@Composable
-private fun EventSection(title: String, events: List<Event>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 16.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { /* TODO: open full events list */ },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(title, style = LabelStyle)
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = "See all $title",
-                tint = Black
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(events, key = { event -> event.id }) { event ->
-                EventCard(event)
-            }
-        }
-    }
-}
-
 //Card representing a single event (shows title, date, and venue)
-@Composable
-private fun EventCard(event: Event) {
-    //Format the event start time into a readable date string
-    val dateText = remember(event.startTime) {
-        SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(event.startTime))
-    }
-    Column(
-        modifier = Modifier
-            .size(width = 130.dp, height = 150.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(Navy)
-            .padding(10.dp),
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(event.title, style = LabelWhiteStyle, maxLines = 3)
-        Column {
-            Text(dateText, style = SmallWhiteStyle)
-            Text(event.venue, style = SmallWhiteStyle, maxLines = 1)
-        }
-    }
-}
-
 //Preview for testing the detail page UI easily with mock data
 @Preview(showBackground = true, heightDp = 800)
 @Composable

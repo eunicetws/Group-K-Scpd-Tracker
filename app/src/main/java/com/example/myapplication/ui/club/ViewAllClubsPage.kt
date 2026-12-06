@@ -20,31 +20,61 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.ui.draw.shadow
 import com.example.myapplication.ui.components.Header
+import com.example.myapplication.ui.events.CLUB_CATEGORIES
+import com.example.myapplication.ui.events.CheckRow
+import com.example.myapplication.ui.events.SortOption
+import com.example.myapplication.ui.components.SearchBar
 import com.example.myapplication.ui.theme.Black
-import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.HeadingStyle
-import com.example.myapplication.ui.theme.PlaceholderStyle
-import com.example.myapplication.ui.theme.ValueStyle
+import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.HintStyle
+import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
 
-//View all clubs page (Stateless: clubs are passed from clubs viewmodel)
+//View all clubs page
 @Composable
 fun ViewAllClubsPage(
     clubs: List<Club>,
     isLoading: Boolean = false,
-    onClubClick: (Club) -> Unit
+    onClubClick: (Club) -> Unit,
+    joinedClubIds: Set<String> = emptySet(),
+    memberCounts: Map<String, Int> = emptyMap()
 ) {
-    //Search query state and filtered list
+    //Search, filter and sort state
     var query by remember { mutableStateOf("") }
-    val filtered = mutableListOf<Club>()
+    var showFilters by remember { mutableStateOf(false) }
+    var joinedOnly by remember { mutableStateOf(false) }
+    var sort by remember { mutableStateOf(ClubSort.NONE) }
+    var highestFirst by remember { mutableStateOf(true) }
+    var pickedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    //Keep clubs matching the search and filters
+    var filtered = mutableListOf<Club>()
     for (club in clubs) {
-        if (club.name.contains(query.trim(), ignoreCase = true)) {
-            filtered.add(club)
+        if (!ClubRules.matchesName(club, query)) {
+            continue
         }
+        if (joinedOnly && !ClubRules.isJoined(club, joinedClubIds)) {
+            continue
+        }
+        if (!ClubRules.isInCategories(club, pickedCategories)) {
+            continue
+        }
+        filtered.add(club)
+    }
+
+    //Sort
+    if (sort == ClubSort.POPULARITY) {
+        filtered = ClubRules.sortByPopularity(filtered, memberCounts, highestFirst).toMutableList()
+    } else if (sort == ClubSort.ALPHABETICAL) {
+        filtered = ClubRules.sortAlphabetically(filtered, highestFirst).toMutableList()
     }
 
     //Screen layout
@@ -66,92 +96,165 @@ fun ViewAllClubsPage(
             SearchBar(
                 query = query,
                 onQueryChange = { newQuery -> query = newQuery },
+                hint = "Search clubs",
                 modifier = Modifier.weight(1f)
             )
             Spacer(Modifier.width(8.dp))
-            IconButton(onClick = { }) {
+            IconButton(onClick = { showFilters = !showFilters }) {
                 Icon(Icons.Default.FilterList, contentDescription = "Filter", tint = Black)
             }
         }
 
-        //Page section title
-        Text(
-            "Clubs & Society",
-            style = HeadingStyle,
-            textAlign = TextAlign.Center,
+        //Title and clubs, with the filter panel on top when open
+        Box(
             modifier = Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 16.dp)
-        )
+        ) {
+            Column(Modifier.fillMaxSize()) {
+                //Page section title
+                Text(
+                    "Clubs & Society",
+                    style = SectionTitleStyle,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 16.dp)
+                )
 
-        //Loading spinner, empty message, or the club grid
-        if (isLoading) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                CircularProgressIndicator(color = Navy)
-            }
-        } else if (filtered.isEmpty()) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("No clubs found", style = PlaceholderStyle)
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                modifier = Modifier.weight(1f)
-            ) {
-                items(filtered, key = { club -> club.id }) { club ->
-                    ClubGridItem(club, onClick = { onClubClick(club) })
+                //Loading spinner, empty message, or the club grid
+                if (isLoading) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = Navy)
+                    }
+                } else if (filtered.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No clubs found", style = HintStyle)
+                    }
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        items(filtered, key = { club -> club.id }) { club ->
+                            ClubGridItem(club, onClick = { onClubClick(club) })
+                        }
+                    }
                 }
+            }
+
+            if (showFilters) {
+                ClubFilterPanel(
+                    joinedOnly = joinedOnly,
+                    onJoinedOnlyChange = { checked -> joinedOnly = checked },
+                    sort = sort,
+                    onSortChange = { picked ->
+                        if (sort == picked) {
+                            sort = ClubSort.NONE
+                        } else {
+                            sort = picked
+                        }
+                    },
+                    highestFirst = highestFirst,
+                    onFlipOrder = { highestFirst = !highestFirst },
+                    pickedCategories = pickedCategories,
+                    onCategoryToggle = { category ->
+                        val updated = pickedCategories.toMutableSet()
+                        if (updated.contains(category)) {
+                            updated.remove(category)
+                        } else {
+                            updated.add(category)
+                        }
+                        pickedCategories = updated
+                    }
+                )
             }
         }
     }
 }
 
+/**
+ * Params: joinedOnly, onJoinedOnlyChange, sort, onSortChange, highestFirst (most members or A to Z first),
+ * onFlipOrder, pickedCategories, onCategoryToggle
+ *
+ * The panel opened by the filter button: Filter by, Sort by and Search by category.
+ */
 @Composable
-private fun SearchBar(query: String, onQueryChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .height(40.dp)
-            .clip(RoundedCornerShape(50))
-            .background(LightBlue)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun ClubFilterPanel(
+    joinedOnly: Boolean,
+    onJoinedOnlyChange: (Boolean) -> Unit,
+    sort: ClubSort,
+    onSortChange: (ClubSort) -> Unit,
+    highestFirst: Boolean,
+    onFlipOrder: () -> Unit,
+    pickedCategories: Set<String>,
+    onCategoryToggle: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .shadow(4.dp, RoundedCornerShape(8.dp))
+            .background(LightBlue, RoundedCornerShape(8.dp))
+            .padding(12.dp)
     ) {
-        Icon(
-            Icons.Default.Search,
-            contentDescription = "Search",
-            tint = Black,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = ValueStyle,
-            cursorBrush = SolidColor(Navy),
-            modifier = Modifier.weight(1f),
-            decorationBox = { innerField ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) {
-                        Text("Search clubs", style = PlaceholderStyle)
+        //Filter by and Sort by
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Filter by", style = SmallTitleStyle)
+                Spacer(Modifier.height(8.dp))
+                CheckRow(text = "Joined Clubs only", checked = joinedOnly, onToggle = { onJoinedOnlyChange(!joinedOnly) })
+            }
+            VerticalDivider(modifier = Modifier.fillMaxHeight().padding(horizontal = 8.dp), color = White)
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Sort by", style = SmallTitleStyle)
+                Spacer(Modifier.height(4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        SortOption(text = "Popularity", selected = sort == ClubSort.POPULARITY, onClick = { onSortChange(ClubSort.POPULARITY) })
+                        SortOption(text = "Alphabetical", selected = sort == ClubSort.ALPHABETICAL, onClick = { onSortChange(ClubSort.ALPHABETICAL) })
                     }
-                    innerField()
+                    IconButton(onClick = onFlipOrder) {
+                        var arrow = Icons.Default.ArrowDownward
+                        var description = "Most members or A to Z first"
+                        if (!highestFirst) {
+                            arrow = Icons.Default.ArrowUpward
+                            description = "Fewest members or Z to A first"
+                        }
+                        Icon(arrow, contentDescription = description, tint = Black, modifier = Modifier.size(20.dp))
+                    }
                 }
             }
-        )
+        }
+
+        HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp), color = White, thickness = 2.dp)
+
+        //Search by category
+        Text("Search by", style = SmallTitleStyle, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (category in CLUB_CATEGORIES) {
+                CheckRow(
+                    text = category,
+                    checked = pickedCategories.contains(category),
+                    onToggle = { onCategoryToggle(category) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
     }
 }
 
@@ -168,7 +271,7 @@ private fun ClubGridItem(club: Club, onClick: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Text(
             club.name,
-            style = SectionTitleStyle,
+            style = SmallTitleStyle,
             textAlign = TextAlign.Center
         )
     }
