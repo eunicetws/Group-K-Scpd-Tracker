@@ -197,7 +197,7 @@ fun EventDetailsPage(
  *
  * The event's dates. Older events have no dates list, so their start and end time are used.
  */
-private fun eventSessions(event: Event): List<EventSession> {
+internal fun eventSessions(event: Event): List<EventSession> {
     if (event.sessions.isNotEmpty()) {
         return event.sessions
     }
@@ -224,7 +224,7 @@ private fun priceText(price: Double): String {
  *
  * One price line if members and non-members pay the same, otherwise one line each.
  */
-private fun priceLines(event: Event): List<String> {
+internal fun priceLines(event: Event): List<String> {
     if (event.memberPrice == event.nonMemberPrice) {
         if (event.memberPrice <= 0.0) {
             return listOf("Free")

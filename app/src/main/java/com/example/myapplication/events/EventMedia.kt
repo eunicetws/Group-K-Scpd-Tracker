@@ -32,14 +32,23 @@ data class FileUpload(
 // File or error msg
 data class FileResult(val file: FileUpload?, val error: String?)
 
+// Poster or the reason it can not be used
+
+data class PosterResult(val poster: PosterUpload?, val error: String?)
+
 object EventMedia {
 
     // reduce the resolution of base64 so we have enough space
     const val MAXIMUM_POSTER_WIDTH = 1080
     const val MAXIMUM_POSTER_HEIGHT = 1920
 
-    // Firestore documents - 1 MB, base64 is bigger, make sure not over storage limit
+    // The biggest file a poster is made from. Anything bigger is refused before it is opened.
+    const val MAXIMUM_POSTER_SOURCE_BYTES = 300L * 1024 * 1024
+
+    // The size of a poster after it is shrunk to a JPEG, the quality is lowered until it fits
     const val MAXIMUM_POSTER_BYTES = 600 * 1024
+
+    // Files (EPF and attachments) are saved in Firestore - 1 MB, base64 is bigger, make sure not over the limit
     const val MAXIMUM_FILE_BYTES = 700 * 1024
 
     const val MAXIMUM_POSTERS = 5
@@ -99,17 +108,43 @@ object EventMedia {
         return Pair(newWidth, newHeight)
     }
 
-    // Reduce image size and change to base64
-    fun posterFromUri(context: Context, uri: Uri, alternativeText: String = ""): PosterUpload? {
+    // True if the picked file is bigger than posters are read from. A size that is not known (-1) is let through.
+    fun isPosterSourceTooLarge(sizeBytes: Long): Boolean {
+        return sizeBytes > MAXIMUM_POSTER_SOURCE_BYTES
+    }
+
+    // The message for a poster that is too large, so the limit is always shown to the user
+    fun posterTooLargeMessage(): String {
+        return "This file is too large (maximum ${MAXIMUM_POSTER_SOURCE_BYTES / (1024 * 1024)} MB). Choose a smaller image or PDF."
+    }
+
+    // The message for a poster that is still too big after it was made smaller
+    fun posterStillTooBigMessage(): String {
+        return "This poster is still over ${MAXIMUM_POSTER_BYTES / 1024} KB after shrinking it. Choose a simpler or smaller image."
+    }
+
+    // Reduce image size and change to base64, or say why the poster can not be used
+    fun posterFromUri(context: Context, uri: Uri, alternativeText: String = ""): PosterResult {
+        // Check the size before reading the file, so a huge file is never opened
+        val sourceSize = readFileSize(context, uri)
+        if (isPosterSourceTooLarge(sourceSize)) {
+            return PosterResult(null, posterTooLargeMessage())
+        }
+
         var bitmap: Bitmap? = null
-        val mimeType = context.contentResolver.getType(uri)
-        if (mimeType == "application/pdf") {
-            bitmap = readPdfFirstPage(context, uri)
-        } else {
-            bitmap = readScaledBitmap(context, uri)
+        try {
+            val mimeType = context.contentResolver.getType(uri)
+            if (mimeType == "application/pdf") {
+                bitmap = readPdfFirstPage(context, uri)
+            } else {
+                bitmap = readScaledBitmap(context, uri)
+            }
+        } catch (e: OutOfMemoryError) {
+            print("Error: $e")
+            return PosterResult(null, posterTooLargeMessage())
         }
         if (bitmap == null) {
-            return null
+            return PosterResult(null, "Could not read this file. Choose another image or PDF.")
         }
 
         var quality = START_QUALITY
@@ -119,11 +154,27 @@ object EventMedia {
             val bytes = output.toByteArray()
             if (bytes.size <= MAXIMUM_POSTER_BYTES) {
                 val image = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                return PosterUpload(image, alternativeText)
+                return PosterResult(PosterUpload(image, alternativeText), null)
             }
             quality -= QUALITY_STEP
         }
-        return null
+        return PosterResult(null, posterStillTooBigMessage())
+    }
+
+    // The size of a picked file in bytes, or -1 if the phone does not say
+    private fun readFileSize(context: Context, uri: Uri): Long {
+        var size = -1L
+        val cursor = context.contentResolver.query(uri, null, null, null, null)
+        if (cursor != null) {
+            if (cursor.moveToFirst()) {
+                val sizeColumn = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (sizeColumn >= 0 && !cursor.isNull(sizeColumn)) {
+                    size = cursor.getLong(sizeColumn)
+                }
+            }
+            cursor.close()
+        }
+        return size
     }
 
     // Reads a file (EPF or attachment) and turns it into base64

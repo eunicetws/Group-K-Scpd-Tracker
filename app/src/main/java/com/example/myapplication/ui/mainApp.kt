@@ -2,7 +2,12 @@ package com.example.myapplication.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.material3.Scaffold
+import com.example.myapplication.events.EventStatus
+import com.example.myapplication.ui.events.ClubEventDetailsPageFirebase
+import com.example.myapplication.ui.events.ClubEventsPageFirebase
+import com.example.myapplication.ui.theme.White
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -43,7 +48,6 @@ fun MainApp(
     onSignOut: () -> Unit = {},
     onRoleChange: (Role, String?) -> Unit = { _, _ -> }
 ) {
-    var tab by rememberSaveable { mutableStateOf(AppTab.Discover) }
     val online = rememberIsOnline()
     val context = LocalContext.current
     var popup by remember { mutableStateOf<String?>(null) }
@@ -67,20 +71,48 @@ fun MainApp(
         }
     }
 
-    var discoverPage: @Composable () -> Unit = { ComingSoon("Discover") }
-    val calendarPage: @Composable () -> Unit = { ComingSoon("Calendar") }
-    var scanPage: @Composable () -> Unit = { ComingSoon("Scan QR") }
-    var clubsPage: @Composable () -> Unit = { ClubsTab() }
-    val profilePage: @Composable () -> Unit = { ProfileTab(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut) }
-
+    //Each role has its own footer and pages
     if (role == Role.STUDENT) {
-        discoverPage = { DiscoverTab() }
-        scanPage = { ComingSoon("Check In") }
+        StudentApp(
+            role = role,
+            clubId = clubId,
+            online = online,
+            popup = popup,
+            onClosePopup = { popup = null },
+            onSignOut = onSignOut,
+            onRoleChange = onRoleChange
+        )
     } else if (role == Role.COMMITTEE) {
-        discoverPage = { ComingSoon("My Club Events") }
-        scanPage = { ComingSoon("Attendance") }
-        clubsPage = { key(clubId) { CreateEventPageFirebase(clubId = clubId) } }
+        CommitteeApp(
+            role = role,
+            clubId = clubId,
+            online = online,
+            popup = popup,
+            onClosePopup = { popup = null },
+            onSignOut = onSignOut,
+            onRoleChange = onRoleChange
+        )
     }
+}
+
+//The student app, its own footer (discover, calendar, scan, clubs, profile) and the page for the selected tab
+@Composable
+private fun StudentApp(
+    role: Role,
+    clubId: String?,
+    online: Boolean,
+    popup: String?,
+    onClosePopup: () -> Unit,
+    onSignOut: () -> Unit,
+    onRoleChange: (Role, String?) -> Unit
+) {
+    var tab by rememberSaveable { mutableStateOf(AppTab.Discover) }
+
+    val discoverPage: @Composable () -> Unit = { DiscoverTab() }
+    val calendarPage: @Composable () -> Unit = { ComingSoon("Calendar") }
+    val scanPage: @Composable () -> Unit = { ComingSoon("Check In") }
+    val clubsPage: @Composable () -> Unit = { ClubsTab() }
+    val profilePage: @Composable () -> Unit = { ProfileTab(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut) }
 
     Scaffold(
         bottomBar = { NavigationBar(selected = tab, onSelect = { picked -> tab = picked }) },
@@ -102,10 +134,154 @@ fun MainApp(
                 profilePage()
             }
 
-            val shownPopup = popup
-            if (shownPopup != null) {
-                MessagePopup(message = shownPopup, isError = false, onClose = { popup = null })
+            if (popup != null) {
+                MessagePopup(message = popup, isError = false, onClose = onClosePopup)
             }
+        }
+    }
+}
+
+//The committee app, its own footer (events, calendar, committee and members, statistics, club) and the page for the selected tab
+@Composable
+private fun CommitteeApp(
+    role: Role,
+    clubId: String?,
+    online: Boolean,
+    popup: String?,
+    onClosePopup: () -> Unit,
+    onSignOut: () -> Unit,
+    onRoleChange: (Role, String?) -> Unit
+) {
+    var tab by rememberSaveable { mutableStateOf(CommitteeTab.Events) }
+
+    Scaffold(
+        bottomBar = { CommitteeNavigationBar(selected = tab, onSelect = { picked -> tab = picked }) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            if (!online) {
+                Offline()
+            } else if (tab == CommitteeTab.Events) {
+                CommitteeEventsTab(clubId = clubId)
+            } else if (tab == CommitteeTab.Calendar) {
+                ComingSoon("Calendar")
+            } else if (tab == CommitteeTab.Members) {
+                ComingSoon("Committee & Members")
+            } else if (tab == CommitteeTab.Statistics) {
+                ComingSoon("Statistics")
+            } else if (tab == CommitteeTab.Club) {
+                //Club Details is not built yet, so Profile (sign out and switch role) is here for now
+                ProfileTab(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut)
+            }
+
+            if (popup != null) {
+                MessagePopup(message = popup, isError = false, onClose = onClosePopup)
+            }
+        }
+    }
+}
+
+//Events tab shows the club's events, the bell's notifications, the create event page or one event's details
+@Composable
+private fun CommitteeEventsTab(clubId: String?) {
+    var openedEvent by remember { mutableStateOf<Event?>(null) }
+    var showNotifications by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
+    var refreshKey by remember { mutableStateOf(0) }
+    var submittedMessage by remember { mutableStateOf<String?>(null) }
+
+    //The events page stays underneath, so going back returns to the same place
+    Box(Modifier.fillMaxSize()) {
+        ClubEventsPageFirebase(
+            clubId = clubId,
+            refreshKey = refreshKey,
+            onBellClick = { showNotifications = true },
+            onEventClick = { picked -> openedEvent = picked },
+            onCreateClick = { creating = true }
+        )
+
+        if (showNotifications) {
+            NotificationsPageFirebase(onBack = { showNotifications = false })
+        }
+
+        //Load the events again after leaving the create page, so a new event shows up
+        if (creating) {
+            BackHandler {
+                creating = false
+                refreshKey += 1
+            }
+            Box(Modifier.fillMaxSize().background(White)) {
+                key(clubId) {
+                    CreateEventPageFirebase(
+                        clubId = clubId,
+                        onBack = {
+                            creating = false
+                            refreshKey = refreshKey + 1
+                        },
+                        //A submitted event is PENDING, so it shows in Pending Approval
+                        onSubmitted = {
+                            creating = false
+                            refreshKey = refreshKey + 1
+                            submittedMessage = "Event submitted for approval. It is now under Pending Approval."
+                        },
+                        //A saved draft shows in Drafts
+                        onDraftSaved = {
+                            creating = false
+                            refreshKey = refreshKey + 1
+                            submittedMessage = "Draft saved. It is now under Drafts."
+                        }
+                    )
+                }
+            }
+        }
+
+        //One of the club's events, to edit while it is a draft or pending, otherwise to read
+        val opened = openedEvent
+        if (opened != null) {
+            BackHandler { openedEvent = null }
+            Box(Modifier.fillMaxSize().background(White)) {
+                key(opened.id) {
+                    ClubEventDetailsPageFirebase(
+                        event = opened,
+                        clubId = clubId,
+                        onBack = { openedEvent = null },
+                        onSubmitted = {
+                            openedEvent = null
+                            refreshKey = refreshKey + 1
+                            if (opened.status == EventStatus.DRAFT) {
+                                submittedMessage = "Event submitted for approval. It is now under Pending Approval."
+                            } else {
+                                submittedMessage = "Event resubmitted for approval. It is now under Pending Approval."
+                            }
+                        },
+                        onResubmitted = {
+                            openedEvent = null
+                            refreshKey = refreshKey + 1
+                            submittedMessage = "Event resubmitted for approval. It is now under Pending Approval."
+                        },
+                        onDraftSaved = {
+                            openedEvent = null
+                            refreshKey = refreshKey + 1
+                            submittedMessage = "Draft saved. It is now under Drafts."
+                        },
+                        onCancelled = {
+                            openedEvent = null
+                            refreshKey = refreshKey + 1
+                            submittedMessage = "Event cancelled."
+                        },
+                        onDeleted = {
+                            openedEvent = null
+                            refreshKey = refreshKey + 1
+                            submittedMessage = "Draft deleted."
+                        }
+                    )
+                }
+            }
+        }
+
+        val shownMessage = submittedMessage
+        if (shownMessage != null) {
+            MessagePopup(message = shownMessage, isError = false, onClose = { submittedMessage = null })
         }
     }
 }

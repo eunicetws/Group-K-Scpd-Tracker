@@ -2,7 +2,8 @@ package com.example.myapplication.events
 
 import java.util.Date
 
-enum class EventStatus { PENDING, APPROVED, REJECTED, CANCELLED }
+// DRAFT is saved by the club but not yet sent for approval, REJECTED is shown as Denied
+enum class EventStatus { DRAFT, PENDING, APPROVED, REJECTED, CANCELLED }
 
 data class EventSession(
     val startTime: Long = 0L,
@@ -40,6 +41,10 @@ data class Event(
     // Approval
     val status: EventStatus = EventStatus.PENDING,
     val rejectionReason: String? = null,
+
+    // The admin who approved or denied the event, saved by the admin when they decide
+    val reviewedByName: String? = null,
+    val reviewedByEmail: String? = null,
 
     // Posted
     val createdAt: Date? = null

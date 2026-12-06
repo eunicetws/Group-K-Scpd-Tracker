@@ -241,6 +241,51 @@ object EventForm {
     }
 
 
+    /**
+     * Params: event (a saved event)
+     *
+     * Turns a saved event back into the text of the form, so it can be edited. Numbers that
+     * were never filled in (0) are left blank, the same as before they were typed.
+     */
+    fun fromEvent(event: Event): EventFormInput {
+        var sessions = event.sessions
+        if (sessions.isEmpty() && event.startTime > 0L) {
+            sessions = listOf(EventSession(event.startTime, event.endTime))
+        }
+        return EventFormInput(
+            title = event.title,
+            description = event.description,
+            venue = event.venue,
+            sessions = sessions,
+            capacity = formatWholeNumber(event.capacity),
+            points = formatWholeNumber(event.pointsRequested),
+            memberPrice = formatPrice(event.memberPrice),
+            nonMemberPrice = formatPrice(event.nonMemberPrice),
+            targetParticipants = formatWholeNumber(event.targetParticipants),
+            category = event.category,
+            activityType = event.activityType
+        )
+    }
+
+    // 0 is blank, so an empty box and a saved 0 look the same
+    fun formatWholeNumber(number: Int): String {
+        if (number == 0) {
+            return ""
+        }
+        return number.toString()
+    }
+
+    // Free is blank, 12.0 is "12" and 12.5 is "12.50", all of which parsePrice reads back
+    fun formatPrice(price: Double): String {
+        if (price <= 0.0) {
+            return ""
+        }
+        if (price == Math.floor(price)) {
+            return price.toLong().toString()
+        }
+        return String.format(Locale.US, "%.2f", price)
+    }
+
     fun parsePrice(text: String): Double? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) {

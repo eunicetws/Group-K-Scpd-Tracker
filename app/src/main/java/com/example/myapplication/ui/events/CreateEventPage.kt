@@ -43,10 +43,15 @@ import com.example.myapplication.events.EventField
 import com.example.myapplication.events.EventForm
 import com.example.myapplication.events.EventFormInput
 import com.example.myapplication.events.EventMedia
+import com.example.myapplication.events.Event
+import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.EventOptions
+import com.example.myapplication.events.EventRules
 import com.example.myapplication.events.EventSession
+import com.example.myapplication.events.EventStatus
 import com.example.myapplication.events.FileKind
 import com.example.myapplication.events.FileUpload
+import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.events.component.CreateEventUiState
 import com.example.myapplication.ui.events.component.CreateEventViewModel
@@ -95,6 +100,11 @@ fun CreateEventPage(
     onChange: (EventField, String) -> Unit,
     onSubmit: () -> Unit,
     modifier: Modifier = Modifier,
+    onSaveDraft: () -> Unit = {},
+    status: EventStatus? = null,
+    adminComment: String? = null,
+    onCancelEvent: () -> Unit = {},
+    onDeleteDraft: () -> Unit = {},
     clubName: String = "",
     onBack: () -> Unit = {},
     onAddPoster: () -> Unit = {},
@@ -111,6 +121,8 @@ fun CreateEventPage(
     var showFull by remember { mutableStateOf(false) }
     var addDate by remember { mutableStateOf(false) }
     var venueIsOther by remember { mutableStateOf(false) }
+    var askToCancel by remember { mutableStateOf(false) }
+    var askToDelete by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val options = remember { EventOptions.load(context) }
@@ -138,6 +150,11 @@ fun CreateEventPage(
                 .padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            // A saved event shows where it is in the approval, a new one has no status yet
+            if (status != null) {
+                StatusBanner(status = status, adminComment = adminComment)
+                Spacer(Modifier.height(16.dp))
+            }
             PosterCarousel(
                 posters = state.posters,
                 index = shownIndex,
@@ -161,6 +178,14 @@ fun CreateEventPage(
                     enabled = state.posters.size < EventMedia.MAXIMUM_POSTERS
                 )
             }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Image or PDF, up to ${EventMedia.MAXIMUM_POSTER_SOURCE_BYTES / (1024 * 1024)} MB, " +
+                    "${EventMedia.MAXIMUM_POSTERS} posters at most",
+                style = HintStyle,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
             if (state.posters.isNotEmpty()) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
@@ -366,13 +391,53 @@ fun CreateEventPage(
                 Spacer(Modifier.height(12.dp))
             }
 
+            // New event: Submit. Draft: Submit for approval. Pending: Save changes.
             var submitText = "Submit"
+            if (status == EventStatus.DRAFT) {
+                submitText = "Submit for approval"
+            } else if (status == EventStatus.PENDING || status == EventStatus.REJECTED) {
+                submitText = "Resubmit"
+            }
             if (state.isSubmitting) {
-                submitText = "Submitting..."
+                submitText = "Saving..."
             }
             PillButton(text = submitText, onClick = onSubmit, enabled = !state.isSubmitting)
+
+            // Only a new event or a draft can be saved as a draft, a pending event was already sent
+            if (status == null || status == EventStatus.DRAFT) {
+                Spacer(Modifier.height(12.dp))
+                PillButton(text = "Save as draft", onClick = onSaveDraft, enabled = !state.isSubmitting)
+            }
+            if (status != null && EventRules.canCancel(status)) {
+                Spacer(Modifier.height(12.dp))
+                RemoveButton(text = "Cancel event", onClick = { askToCancel = true })
+            }
+            if (status != null && EventRules.canDelete(status)) {
+                Spacer(Modifier.height(12.dp))
+                RemoveButton(text = "Delete draft", onClick = { askToDelete = true })
+            }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    if (askToCancel) {
+        CancelEventDialog(
+            onConfirm = {
+                askToCancel = false
+                onCancelEvent()
+            },
+            onDismiss = { askToCancel = false }
+        )
+    }
+
+    if (askToDelete) {
+        DeleteDraftDialog(
+            onConfirm = {
+                askToDelete = false
+                onDeleteDraft()
+            },
+            onDismiss = { askToDelete = false }
+        )
     }
 
     if (showFull && state.posters.isNotEmpty()) {
@@ -840,10 +905,54 @@ private fun showFileError(viewModel: CreateEventViewModel, error: String?) {
 }
 
 @Composable
-fun CreateEventPageFirebase(modifier: Modifier = Modifier, clubId: String? = null, onBack: () -> Unit = {}) {
+fun CreateEventPageFirebase(
+    modifier: Modifier = Modifier,
+    clubId: String? = null,
+    onBack: () -> Unit = {},
+    onSubmitted: () -> Unit = {},
+    onDraftSaved: () -> Unit = {},
+    event: Event? = null,
+    onCancelled: () -> Unit = {},
+    onDeleted: () -> Unit = {}
+) {
     val inPreviewPane = LocalInspectionMode.current
     val viewModel = remember { CreateEventViewModel() }
     var clubName by remember { mutableStateOf("") }
+    var loadingEvent by remember { mutableStateOf(event != null) }
+
+    // Editing a saved event, fill the form with its details, posters and files
+    LaunchedEffect(event) {
+        if (event == null || inPreviewPane) {
+            loadingEvent = false
+            return@LaunchedEffect
+        }
+        loadingEvent = true
+        EventManager.getPosters(event.id) { posters, postersError ->
+            EventManager.getFiles(event.id) { files, filesError ->
+                viewModel.loadEvent(event, posters, files)
+                if (postersError != null) {
+                    viewModel.showMessage(postersError)
+                } else if (filesError != null) {
+                    viewModel.showMessage(filesError)
+                }
+                loadingEvent = false
+            }
+        }
+    }
+
+    // Once the event is saved as PENDING, leave for the Events page where it shows under Pending Approval
+    LaunchedEffect(viewModel.ui.submitted) {
+        if (viewModel.ui.submitted) {
+            onSubmitted()
+        }
+    }
+
+    // Once the draft is saved, leave for the Events page where it shows under Drafts
+    LaunchedEffect(viewModel.ui.draftSaved) {
+        if (viewModel.ui.draftSaved) {
+            onDraftSaved()
+        }
+    }
 
     // Load the name of the club the committee member is acting for
     LaunchedEffect(clubId) {
@@ -870,11 +979,15 @@ fun CreateEventPageFirebase(modifier: Modifier = Modifier, clubId: String? = nul
         val posterLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
                 scope.launch {
-                    val poster = withContext(Dispatchers.Default) { EventMedia.posterFromUri(context, uri) }
-                    if (poster == null) {
-                        viewModel.showMessage("Could not use this file, try another image or PDF")
-                    } else {
+                    val result = withContext(Dispatchers.Default) { EventMedia.posterFromUri(context, uri) }
+                    val poster = result.poster
+                    val error = result.error
+                    if (poster != null) {
                         viewModel.addPoster(poster)
+                    } else if (error != null) {
+                        viewModel.showMessage(error)
+                    } else {
+                        viewModel.showMessage("Could not use this file, try another image or PDF")
                     }
                 }
             }
@@ -918,29 +1031,75 @@ fun CreateEventPageFirebase(modifier: Modifier = Modifier, clubId: String? = nul
         pickAttachment = { attachmentLauncher.launch(arrayOf("*/*")) }
     }
 
-    CreateEventPage(
-        state = viewModel.ui,
-        onChange = viewModel::onFieldChange,
-        onSubmit = {
-            if (clubId == null) {
-                viewModel.showMessage("Only Committee can submit")
-            } else {
-                viewModel.submit(clubId)
-            }
-        },
-        modifier = modifier,
-        clubName = clubName,
-        onBack = onBack,
-        onAddPoster = pickPoster,
-        onRemovePoster = viewModel::removePoster,
-        onPosterAlternativeTextChange = viewModel::setPosterAlternativeText,
-        onPickEpf = pickEpf,
-        onRemoveEpf = { viewModel.setEpf(null) },
-        onAddAttachment = pickAttachment,
-        onRemoveAttachment = viewModel::removeAttachment,
-        onAddSessions = viewModel::addSessions,
-        onRemoveSession = viewModel::removeSession
-    )
+    // A saved event shows its status and comment at the top of the form
+    var eventStatus: EventStatus? = null
+    var eventComment: String? = null
+    if (event != null) {
+        eventStatus = event.status
+        eventComment = event.rejectionReason
+    }
+
+    Box(modifier.fillMaxSize()) {
+        CreateEventPage(
+            state = viewModel.ui,
+            onChange = viewModel::onFieldChange,
+            onSubmit = {
+                if (clubId == null) {
+                    viewModel.showMessage("Only Committee can submit")
+                } else {
+                    viewModel.submit(clubId)
+                }
+            },
+            onSaveDraft = {
+                if (clubId == null) {
+                    viewModel.showMessage("Only Committee can save a draft")
+                } else {
+                    viewModel.saveDraft(clubId)
+                }
+            },
+            status = eventStatus,
+            adminComment = eventComment,
+            onCancelEvent = {
+                if (event != null) {
+                    EventManager.cancelEvent(event.id) { success, error ->
+                        if (success) {
+                            onCancelled()
+                        } else if (error == null) {
+                            viewModel.showMessage("Could not cancel the event")
+                        } else {
+                            viewModel.showMessage(error)
+                        }
+                    }
+                }
+            },
+            onDeleteDraft = {
+                if (event != null) {
+                    EventManager.deleteDraft(event.id) { success, error ->
+                        if (success) {
+                            onDeleted()
+                        } else if (error == null) {
+                            viewModel.showMessage("Could not delete the draft")
+                        } else {
+                            viewModel.showMessage(error)
+                        }
+                    }
+                }
+            },
+            clubName = clubName,
+            onBack = onBack,
+            onAddPoster = pickPoster,
+            onRemovePoster = viewModel::removePoster,
+            onPosterAlternativeTextChange = viewModel::setPosterAlternativeText,
+            onPickEpf = pickEpf,
+            onRemoveEpf = { viewModel.setEpf(null) },
+            onAddAttachment = pickAttachment,
+            onRemoveAttachment = viewModel::removeAttachment,
+            onAddSessions = viewModel::addSessions,
+            onRemoveSession = viewModel::removeSession
+        )
+
+        DelayedLoading(isLoading = loadingEvent)
+    }
 }
 
 @Preview(showSystemUi = true)
