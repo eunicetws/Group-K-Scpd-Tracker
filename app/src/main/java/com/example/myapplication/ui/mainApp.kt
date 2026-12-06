@@ -25,6 +25,7 @@ import com.example.myapplication.events.Event
 import com.example.myapplication.ui.clubs.Club
 import androidx.compose.ui.platform.LocalContext
 import com.example.myapplication.login.AuthManager
+import com.example.myapplication.memberships.MembershipManager
 import com.example.myapplication.notifications.AppNotificationManager
 import com.example.myapplication.notifications.EventReminders
 import com.example.myapplication.notifications.PhoneNotifications
@@ -33,12 +34,15 @@ import com.example.myapplication.ui.components.MessagePopup
 import com.example.myapplication.ui.notifications.NotificationsPageFirebase
 import com.google.firebase.firestore.ListenerRegistration
 import com.example.myapplication.ui.events.DiscoverPageFirebase
+import com.example.myapplication.ui.clubs.ClubPageFirebase
 import com.example.myapplication.ui.events.EventDetailsPageFirebase
 import com.example.myapplication.ui.events.SeeAllEventsPage
 import com.example.myapplication.ui.events.SeeAllSection
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.user.Profile
+import com.example.myapplication.ui.calendar.CalendarPage
+import com.example.myapplication.ui.calendar.CalendarViewModel
 
 //The logged-in app, bottom nav bar shared by every tab, and the page for the selected tab
 @Composable
@@ -310,20 +314,73 @@ fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
     }
 }
 
-//Discover tab shows Discover, or one event's details page after tapping its poster
+//A page opened on top of a tab: an event's details or a club's page
+private sealed class OpenPage {
+    data class EventPage(val event: Event, val club: Club?) : OpenPage()
+    data class ClubPage(val clubId: String) : OpenPage()
+}
+
+/**
+ * Params: pages (opened pages, the last one on top), onOpen, onClose (closes the top page)
+ *
+ * Shows the opened pages on top of each other, so back always returns to the page before.
+ * Event Details can open its club, and a club page can open its events.
+ */
+@Composable
+private fun OpenPages(pages: List<OpenPage>, onOpen: (OpenPage) -> Unit, onClose: () -> Unit) {
+    for (page in pages) {
+        key(page) {
+            if (page is OpenPage.EventPage) {
+                EventDetailsPageFirebase(
+                    event = page.event,
+                    club = page.club,
+                    onBack = onClose,
+                    onClubClick = { club -> onOpen(OpenPage.ClubPage(club.id)) }
+                )
+            } else if (page is OpenPage.ClubPage) {
+                ClubPageFirebase(
+                    clubId = page.clubId,
+                    onBack = onClose,
+                    onEventClick = { event, club -> onOpen(OpenPage.EventPage(event, club)) }
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Params: pages, page
+ *
+ * Returns the pages with a new page on top.
+ */
+private fun withPage(pages: List<OpenPage>, page: OpenPage): List<OpenPage> {
+    val updated = pages.toMutableList()
+    updated.add(page)
+    return updated
+}
+
+/**
+ * Params: pages
+ *
+ * Returns the pages without the top one.
+ */
+private fun withoutTop(pages: List<OpenPage>): List<OpenPage> {
+    if (pages.isEmpty()) {
+        return pages
+    }
+    return pages.subList(0, pages.size - 1).toList()
+}
+
+//Discover tab shows Discover, with events, clubs and notifications opened on top
 @Composable
 private fun DiscoverTab() {
-    var openedEvent by remember { mutableStateOf<Event?>(null) }
-    var openedClub by remember { mutableStateOf<Club?>(null) }
+    var pages by remember { mutableStateOf<List<OpenPage>>(emptyList()) }
     var showNotifications by remember { mutableStateOf(false) }
 
     //Discover stays underneath, so going back returns to the same row or See all page
     Box(Modifier.fillMaxSize()) {
         DiscoverPageFirebase(
-            onEventClick = { picked, club ->
-                openedClub = club
-                openedEvent = picked
-            },
+            onEventClick = { picked, club -> pages = withPage(pages, OpenPage.EventPage(picked, club)) },
             onBellClick = { showNotifications = true }
         )
 
@@ -332,18 +389,11 @@ private fun DiscoverTab() {
             NotificationsPageFirebase(onBack = { showNotifications = false })
         }
 
-        val opened = openedEvent
-        if (opened != null) {
-            EventDetailsPageFirebase(
-                event = opened,
-                club = openedClub,
-                onBack = { openedEvent = null }
-            )
-        }
+        OpenPages(pages, onOpen = { page -> pages = withPage(pages, page) }, onClose = { pages = withoutTop(pages) })
     }
 }
 
-//Profile tab shows Profile, or one event's details page after tapping its poster
+//Profile tab shows Profile, with events and clubs opened on top
 @Composable
 private fun ProfileTab(
     role: Role,
@@ -351,8 +401,7 @@ private fun ProfileTab(
     onRoleChange: (Role, String?) -> Unit,
     onSignOut: () -> Unit
 ) {
-    var openedEvent by remember { mutableStateOf<Event?>(null) }
-    var openedClub by remember { mutableStateOf<Club?>(null) }
+    var pages by remember { mutableStateOf<List<OpenPage>>(emptyList()) }
 
     //Profile stays underneath, so going back returns to the same place
     Box(Modifier.fillMaxSize()) {
@@ -361,101 +410,58 @@ private fun ProfileTab(
             clubId = clubId,
             onRoleChange = onRoleChange,
             onSignOut = onSignOut,
-            onEventClick = { picked, club ->
-                openedClub = club
-                openedEvent = picked
-            }
+            onEventClick = { picked, club -> pages = withPage(pages, OpenPage.EventPage(picked, club)) }
         )
-        val opened = openedEvent
-        if (opened != null) {
-            EventDetailsPageFirebase(
-                event = opened,
-                club = openedClub,
-                onBack = { openedEvent = null }
-            )
-        }
+        OpenPages(pages, onOpen = { page -> pages = withPage(pages, page) }, onClose = { pages = withoutTop(pages) })
     }
 }
 
-//clubs tab shows the list, or one club's details, after tapping it
+//Clubs tab shows the list, with clubs and events opened on top
 @Composable
 private fun ClubsTab() {
     val vm: ClubsViewModel = viewModel()
     val clubs by vm.clubs.collectAsState()
     val isLoading by vm.isLoading.collectAsState()
-    val selectedClub by vm.selectedClub.collectAsState()
-    val events by vm.events.collectAsState()
-    var selectedId by remember { mutableStateOf<String?>(null) }
-    var posters by remember { mutableStateOf<Map<String, PosterUpload>>(emptyMap()) }
-    var seeAll by remember { mutableStateOf<SeeAllSection?>(null) }
-    var openedEvent by remember { mutableStateOf<Event?>(null) }
+    var pages by remember { mutableStateOf<List<OpenPage>>(emptyList()) }
+    var joinedClubIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var memberCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
 
-    //Load each event's first poster, the same as Discover
-    LaunchedEffect(events) {
-        for (event in events) {
-            if (!posters.containsKey(event.id)) {
-                EventManager.getFirstPoster(event.id) { poster ->
-                    if (poster != null) {
-                        val updated = posters.toMutableMap()
-                        updated[event.id] = poster
-                        posters = updated
-                    }
-                }
+    //Joined clubs and member counts, for the clubs filter, loaded again when back on the list
+    LaunchedEffect(pages.isEmpty()) {
+        if (pages.isEmpty()) {
+            val user = AuthManager.currentUser
+            if (user != null) {
+                MembershipManager.getJoinedClubIds(user.uid) { joined -> joinedClubIds = joined }
             }
+            MembershipManager.getMemberCounts { counts -> memberCounts = counts }
         }
     }
 
-    if (selectedId == null) {
+    //The list stays underneath, so going back returns to the same place
+    Box(Modifier.fillMaxSize()) {
         ViewAllClubsPage(
             clubs = clubs,
             isLoading = isLoading,
-            onClubClick = { club ->
-                selectedId = club.id
-                vm.loadClub(club.id)
-            }
+            joinedClubIds = joinedClubIds,
+            memberCounts = memberCounts,
+            onClubClick = { club -> pages = withPage(pages, OpenPage.ClubPage(club.id)) }
         )
-    } else {
-        //The club page stays underneath, so going back returns to the same place
-        Box(Modifier.fillMaxSize()) {
-            BackHandler { selectedId = null }
-            ClubDetailPage(
-                club = selectedClub,
-                events = events,
-                onBack = { selectedId = null },
-                posters = posters,
-                onSeeAll = { picked -> seeAll = picked },
-                onEventClick = { picked -> openedEvent = picked }
-            )
-
-            //See all for one of the club's rows
-            val section = seeAll
-            if (section != null) {
-                BackHandler { seeAll = null }
-                val clubMap = mutableMapOf<String, Club>()
-                for (club in clubs) {
-                    clubMap[club.id] = club
-                }
-                SeeAllEventsPage(
-                    title = section.title,
-                    events = section.events,
-                    filter = section.filter,
-                    clubs = clubMap,
-                    posters = posters,
-                    joinedClubIds = emptySet(),
-                    startPickedClubs = section.startPickedClubs,
-                    onEventClick = { picked -> openedEvent = picked }
-                )
-            }
-
-            //Event details on top
-            val opened = openedEvent
-            if (opened != null) {
-                EventDetailsPageFirebase(
-                    event = opened,
-                    club = selectedClub,
-                    onBack = { openedEvent = null }
-                )
-            }
-        }
+        OpenPages(pages, onOpen = { page -> pages = withPage(pages, page) }, onClose = { pages = withoutTop(pages) })
     }
+}
+
+//calendar tab
+@Composable
+private fun CalendarTab() {
+    val vm: CalendarViewModel = viewModel()
+    val events by vm.events.collectAsState()
+    val posters by vm.posters.collectAsState()
+
+    LaunchedEffect(Unit) { vm.load() }
+
+    CalendarPage(
+        events = events,
+        posters = posters,
+        onEventSelected = { event -> vm.loadPoster(event.id) }
+    )
 }
