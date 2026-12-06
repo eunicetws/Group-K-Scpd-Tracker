@@ -9,6 +9,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.myapplication.ui.calendar.CalendarPage
 import com.example.myapplication.ui.clubs.ClubDetailPage
 import com.example.myapplication.ui.clubs.ClubsViewModel
 import com.example.myapplication.ui.clubs.ViewAllClubsPage
@@ -28,7 +29,7 @@ fun MainApp(onSignOut: () -> Unit = {}) {
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
                 AppTab.Home -> PlaceholderTab("Home")         // TODO: home page
-                AppTab.Calendar -> PlaceholderTab("Calendar") // TODO: calendar page
+                AppTab.Calendar -> CalendarPage(events = emptyList()) // TODO: calendar page
                 AppTab.Scan -> PlaceholderTab("Scan QR")      // TODO: QR scan page
                 AppTab.Clubs -> ClubsTab()
                 AppTab.Profile -> Profile(onSignOut = onSignOut)
