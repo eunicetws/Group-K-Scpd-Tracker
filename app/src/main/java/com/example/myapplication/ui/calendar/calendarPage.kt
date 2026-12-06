@@ -31,7 +31,7 @@ import com.example.myapplication.events.Event
 import com.example.myapplication.events.EventSession
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.components.Header
-import com.example.myapplication.ui.events.PosterImage
+import com.example.myapplication.ui.events.component.PosterImage
 import com.example.myapplication.ui.theme.Navy
 import java.text.DateFormatSymbols
 import java.text.SimpleDateFormat
