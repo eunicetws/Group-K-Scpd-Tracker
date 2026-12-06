@@ -321,6 +321,7 @@ fun DiscoverPageFirebase(
             BackHandler { seeAll = null }
             SeeAllEventsPage(
                 title = section.title,
+                onBack = { seeAll = null },
                 events = section.events,
                 filter = section.filter,
                 startJoinedOnly = section.startJoinedOnly,

@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -70,7 +71,7 @@ import com.example.myapplication.ui.theme.White
 import java.util.Locale
 
 /**
- * Params: event, posters, club, isSignedUp, modifier, message (error to show), onBack, onSignUp, onCancel
+ * Params: event, posters, club, isSignedUp, modifier, message (error to show), onBack, onSignUp, onCancel, onClubClick
  *
  * The page students see for one event: posters, details, description, and Sign Up or Cancel.
  */
@@ -84,7 +85,8 @@ fun EventDetailsPage(
     message: String? = null,
     onBack: () -> Unit = {},
     onSignUp: () -> Unit = {},
-    onCancel: () -> Unit = {}
+    onCancel: () -> Unit = {},
+    onClubClick: (Club) -> Unit = {}
 ) {
     var posterIndex by remember { mutableIntStateOf(0) }
     var showFull by remember { mutableStateOf(false) }
@@ -124,7 +126,10 @@ fun EventDetailsPage(
             Text(event.title, style = PageTitleStyle, textAlign = TextAlign.Center)
             if (club != null) {
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.clickable { onClubClick(club) },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     ClubLogo(club = club, size = 36)
                     Spacer(Modifier.width(10.dp))
                     Text(club.name, style = BodyStyle)
@@ -238,7 +243,7 @@ private fun priceLines(event: Event): List<String> {
 }
 
 /**
- * Params: event, club, modifier, onBack, onBookedChange (new bookedCount after signing up or cancelling)
+ * Params: event, club, modifier, onBack, onBookedChange (new bookedCount after signing up or cancelling), onClubClick
  *
  * Loads the event's posters and the user's sign-up, and saves Sign Up and Cancel to Firestore.
  */
@@ -248,7 +253,8 @@ fun EventDetailsPageFirebase(
     club: Club?,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
-    onBookedChange: (Int) -> Unit = {}
+    onBookedChange: (Int) -> Unit = {},
+    onClubClick: (Club) -> Unit = {}
 ) {
     val inPreviewPane = LocalInspectionMode.current
     var posters by remember { mutableStateOf<List<PosterUpload>>(emptyList()) }
@@ -318,6 +324,7 @@ fun EventDetailsPageFirebase(
             club = club,
             isSignedUp = isSignedUp,
             onBack = onBack,
+            onClubClick = onClubClick,
             onSignUp = {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && PhoneNotifications.needsPermission(context)) {
                     permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
