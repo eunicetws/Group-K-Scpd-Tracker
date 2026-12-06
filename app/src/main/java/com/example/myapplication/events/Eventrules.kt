@@ -67,6 +67,47 @@ object EventRules {
         return errors
     }
 
+    /**
+     * Params: event
+     *
+     * A draft only needs a title, so the rest can be filled in later. Anything that is filled in
+     * still has to be possible: a number in range, a price in RM and sen, an end after its start.
+     */
+    fun validateDraft(event: NewEvent): Map<EventField, String> {
+        val errors = linkedMapOf<EventField, String>()
+
+        if (event.title.isBlank()) addError(errors, EventField.TITLE, "Title is required to save a draft")
+
+        // 0 means not filled in yet
+        if (event.capacity < 0 || event.capacity > MAX_CAPACITY) {
+            addError(errors, EventField.CAPACITY, "Capacity must be between 0 and $MAX_CAPACITY")
+        }
+        if (event.pointsRequested !in 0..MAX_POINTS) {
+            addError(errors, EventField.POINTS, "Points requested must be between 0 and $MAX_POINTS")
+        }
+        if (event.targetParticipants < 0) {
+            addError(errors, EventField.TARGET_PARTICIPANTS, "Target participants cannot be negative")
+        }
+        if (event.memberPrice !in 0.0..MAX_PRICE) {
+            addError(errors, EventField.MEMBER_PRICE, "Member price must be between 0 and $MAX_PRICE")
+        }
+        if (!hasAtMostTwoDecimals(event.memberPrice)) {
+            addError(errors, EventField.MEMBER_PRICE, "Member price can have at most 2 decimal places")
+        }
+        if (event.nonMemberPrice !in 0.0..MAX_PRICE) {
+            addError(errors, EventField.NON_MEMBER_PRICE, "Non-member price must be between 0 and $MAX_PRICE")
+        }
+        if (!hasAtMostTwoDecimals(event.nonMemberPrice)) {
+            addError(errors, EventField.NON_MEMBER_PRICE, "Non-member price can have at most 2 decimal places")
+        }
+        for (session in event.sessions) {
+            if (session.endTime <= session.startTime) {
+                addError(errors, EventField.END, "Each end time must be after its start time")
+            }
+        }
+        return errors
+    }
+
     // Prices are in RM and sen, so 12.50 is fine but 12.345 is not
     private fun hasAtMostTwoDecimals(price: Double): Boolean {
         val sen = price * 100
@@ -90,8 +131,37 @@ object EventRules {
         return false
     }
 
-    // Once an event is approved it can never be edited.
-    fun canEdit(status: EventStatus): Boolean = status == EventStatus.PENDING
+    // A draft, a pending or a denied event can be edited. Once an event is approved it can never be edited.
+    fun canEdit(status: EventStatus): Boolean {
+        return status == EventStatus.DRAFT || status == EventStatus.PENDING || status == EventStatus.REJECTED
+    }
+
+    // A denied event can be sent back for approval, with or without changes
+    fun canResubmit(status: EventStatus): Boolean {
+        return status == EventStatus.REJECTED
+    }
+
+    // Only a draft can be deleted. Once an event is sent for approval it can only be cancelled.
+    fun canDelete(status: EventStatus): Boolean {
+        return status == EventStatus.DRAFT
+    }
+
+    // The status as the club sees it on the event's page, rejected is shown as Denied
+    fun statusLabel(status: EventStatus): String {
+        if (status == EventStatus.DRAFT) {
+            return "Draft"
+        }
+        if (status == EventStatus.PENDING) {
+            return "Pending approval"
+        }
+        if (status == EventStatus.APPROVED) {
+            return "Approved"
+        }
+        if (status == EventStatus.REJECTED) {
+            return "Denied"
+        }
+        return "Cancelled"
+    }
 
     fun canCancel(status: EventStatus): Boolean =
         status == EventStatus.PENDING || status == EventStatus.APPROVED
@@ -151,6 +221,19 @@ object EventRules {
 
     fun isApproved(event: Event): Boolean {
         return event.status == EventStatus.APPROVED
+    }
+
+    // The rows of the club's Events page
+    fun isDraft(event: Event): Boolean {
+        return event.status == EventStatus.DRAFT
+    }
+
+    fun isPending(event: Event): Boolean {
+        return event.status == EventStatus.PENDING
+    }
+
+    fun isDenied(event: Event): Boolean {
+        return event.status == EventStatus.REJECTED
     }
 
     const val EARLY_START_MILLIS = 30 * 60 * 1000L

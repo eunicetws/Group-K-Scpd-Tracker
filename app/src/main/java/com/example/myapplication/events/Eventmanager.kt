@@ -42,22 +42,60 @@ object EventManager {
             return
         }
 
-        // Check someone is logged in
+        saveEvent(clubId, event, posters, files, EventStatus.PENDING, result)
+    }
+
+    /**
+     * Params: clubId, event (event details so far), posters, files, result
+     *
+     * Saves an unfinished event for a club as a DRAFT. Only the title is needed, so there is no EPF
+     * check and the dates can be missing. A draft is not shown to students.
+     */
+    fun saveDraft(
+        clubId: String,
+        event: NewEvent,
+        posters: List<PosterUpload>,
+        files: List<FileUpload>,
+        result: (Boolean, String?) -> Unit
+    ) {
+        val errors = EventRules.validateDraft(event)
+        for (message in errors.values) {
+            result(false, message)
+            return
+        }
+
+        saveEvent(clubId, event, posters, files, EventStatus.DRAFT, result)
+    }
+
+    /**
+     * Params: result (told if nobody is logged in), onLoggedIn (given the user's id)
+     *
+     * Checks someone is logged in, then calls onLoggedIn. There is no committee check here, the user
+     * only reaches these pages after switching to committee, and Firestore's rules decide who may write.
+     */
+    private fun requireLogin(result: (Boolean, String?) -> Unit, onLoggedIn: (String) -> Unit) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid
         if (uid == null) {
             result(false, "Please log in first")
             return
         }
+        onLoggedIn(uid)
+    }
 
-        // Only a committee member of this club may create events for it.
-        db.collection("memberships").document(MembershipManager.membershipId(clubId, uid, MembershipRole.COMMITTEE))
-            .get()
-            .addOnSuccessListener { membership ->
-                if (!membership.exists()) {
-                    result(false, "You are not a committee member of this club")
-                    return@addOnSuccessListener
-                }
-
+    /**
+     * Params: clubId, event, posters, files, status (PENDING or DRAFT), result
+     *
+     * Checks the user is logged in, then saves the event with its posters and files.
+     */
+    private fun saveEvent(
+        clubId: String,
+        event: NewEvent,
+        posters: List<PosterUpload>,
+        files: List<FileUpload>,
+        status: EventStatus,
+        result: (Boolean, String?) -> Unit
+    ) {
+        requireLogin(result) { uid ->
                 // Build the event data
                 val sessions = mutableListOf<Map<String, Any>>()
                 for ((startTime, endTime) in event.sessions) {
@@ -85,7 +123,7 @@ object EventManager {
                     "category" to event.category,
                     "activityType" to event.activityType,
                     "posterCount" to posters.size,
-                    "status" to EventStatus.PENDING.name,
+                    "status" to status.name,
                     "createdBy" to uid,
                     "createdAt" to FieldValue.serverTimestamp()
                 )
@@ -131,17 +169,20 @@ object EventManager {
                             result(false, e.message)
                         }
                 }
-            }
-            .addOnFailureListener { e ->
-                print("Error: $e")
-                result(false, e.message)
-            }
+        }
     }
 
+    // How long Storage keeps retrying a poster before giving up, the default is minutes and the user waits
+    private const val STORAGE_RETRY_MILLIS = 15_000L
+
     /**
-     * Params: clubId, eventId, posters, index (next poster, start at 0), links (collected so far), uploaded (files to undo), done
+     * Params: clubId, eventId, posters, index (next poster, start at 0), links (collected so far), uploaded (files to undo),
+     * fileTag (start of the file name), useStorage (false once Storage has failed), done
      *
      * Uploads the posters to Firebase Storage one at a time, in order, and collects their download links.
+     * If Storage can not be used (not set up, not allowed or no plan for it), the poster is kept as base64
+     * text in its own poster document instead, which the app can already show. Posters are kept under
+     * 600 KB, so it fits in a Firestore document.
      */
     private fun uploadPosters(
         clubId: String,
@@ -150,11 +191,20 @@ object EventManager {
         index: Int,
         links: MutableList<String>,
         uploaded: MutableList<StorageReference>,
+        fileTag: String = "",
+        useStorage: Boolean = true,
         done: (List<String>?, String?) -> Unit
     ) {
         // Stop when every poster is uploaded
         if (index >= posters.size) {
             done(links, null)
+            return
+        }
+
+        // A poster that is already a link was uploaded before, keep it as it is
+        if (EventMedia.isLink(posters[index].image)) {
+            links.add(posters[index].image.trim())
+            uploadPosters(clubId, eventId, posters, index + 1, links, uploaded, fileTag, useStorage, done)
             return
         }
 
@@ -168,9 +218,17 @@ object EventManager {
             return
         }
 
+        // Storage already failed for an earlier poster, so keep this one as text without waiting again
+        if (!useStorage) {
+            links.add(posters[index].image)
+            uploadPosters(clubId, eventId, posters, index + 1, links, uploaded, fileTag, false, done)
+            return
+        }
+
         // Upload, get the link, then do the next poster
-        val reference = FirebaseStorage.getInstance().reference
-            .child("posters/$clubId/$eventId/$index.jpg")
+        val storage = FirebaseStorage.getInstance()
+        storage.maxUploadRetryTimeMillis = STORAGE_RETRY_MILLIS
+        val reference = storage.reference.child("posters/$clubId/$eventId/$fileTag$index.jpg")
         val metadata = StorageMetadata.Builder().setContentType("image/jpeg").build()
 
         reference.putBytes(bytes, metadata)
@@ -179,16 +237,18 @@ object EventManager {
                 reference.downloadUrl
                     .addOnSuccessListener { link ->
                         links.add(link.toString())
-                        uploadPosters(clubId, eventId, posters, index + 1, links, uploaded, done)
+                        uploadPosters(clubId, eventId, posters, index + 1, links, uploaded, fileTag, true, done)
                     }
                     .addOnFailureListener { e ->
                         print("Error: $e")
-                        done(null, "Could not upload poster " + (index + 1))
+                        links.add(posters[index].image)
+                        uploadPosters(clubId, eventId, posters, index + 1, links, uploaded, fileTag, false, done)
                     }
             }
             .addOnFailureListener { e ->
                 print("Error: $e")
-                done(null, "Could not upload poster " + (index + 1))
+                links.add(posters[index].image)
+                uploadPosters(clubId, eventId, posters, index + 1, links, uploaded, fileTag, false, done)
             }
     }
 
@@ -245,9 +305,305 @@ object EventManager {
     }
 
     /**
+     * Params: eventId, event (new details), posters, files, status (DRAFT or PENDING), result
+     *
+     * Saves the club's changes to a draft or pending event, with its posters and files replaced by the
+     * ones given. DRAFT keeps it a draft and only needs a title. PENDING needs every detail and the EPF,
+     * so it also sends a draft for approval. Only while the event is still a draft or pending.
+     */
+    fun saveChanges(
+        eventId: String,
+        clubId: String,
+        event: NewEvent,
+        posters: List<PosterUpload>,
+        files: List<FileUpload>,
+        status: EventStatus,
+        result: (Boolean, String?) -> Unit
+    ) {
+        // Check the details for what the event is being saved as
+        if (status == EventStatus.DRAFT) {
+            val draftErrors = EventRules.validateDraft(event)
+            for (message in draftErrors.values) {
+                result(false, message)
+                return
+            }
+        } else if (status == EventStatus.PENDING) {
+            val errors = EventRules.validate(event)
+            for (message in errors.values) {
+                result(false, message)
+                return
+            }
+            if (!EventRules.hasEpf(files)) {
+                result(false, "Upload the EPF")
+                return
+            }
+        } else {
+            result(false, "An event can only be saved as a draft or sent for approval")
+            return
+        }
+
+        requireLogin(result) {
+            writeChanges(eventId, clubId, event, posters, files, status, result)
+        }
+    }
+
+    /**
+     * Params: eventId, clubId, event, posters, files, status (DRAFT or PENDING), result
+     *
+     * Replaces the event's details, posters and files, once the user is known to be logged in.
+     */
+    private fun writeChanges(
+        eventId: String,
+        clubId: String,
+        event: NewEvent,
+        posters: List<PosterUpload>,
+        files: List<FileUpload>,
+        status: EventStatus,
+        result: (Boolean, String?) -> Unit
+    ) {
+        val eventDocument = db.collection(EVENTS).document(eventId)
+        val postersCollection = eventDocument.collection("posters")
+        val filesCollection = eventDocument.collection("files")
+
+        // Load the old posters and files, they are replaced by the new ones
+        postersCollection.get()
+            .addOnSuccessListener { oldPosters ->
+                filesCollection.get()
+                    .addOnSuccessListener { oldFiles ->
+                        // New posters get their own file names, so a poster that is kept is never overwritten
+                        val fileTag = System.currentTimeMillis().toString() + "_"
+                        val uploaded = mutableListOf<StorageReference>()
+                        uploadPosters(clubId, eventId, posters, 0, mutableListOf(), uploaded, fileTag) { links, uploadError ->
+                            if (links == null) {
+                                deleteUploaded(uploaded)
+                                result(false, uploadError)
+                                return@uploadPosters
+                            }
+
+                            val sessions = mutableListOf<Map<String, Any>>()
+                            for ((startTime, endTime) in event.sessions) {
+                                val sessionData = hashMapOf<String, Any>(
+                                    "startTime" to startTime,
+                                    "endTime" to endTime
+                                )
+                                sessions.add(sessionData)
+                            }
+
+                            val changes = hashMapOf<String, Any>(
+                                "title" to event.title.trim(),
+                                "description" to event.description.trim(),
+                                "venue" to event.venue.trim(),
+                                "startTime" to event.startTime,
+                                "endTime" to event.endTime,
+                                "sessions" to sessions,
+                                "capacity" to event.capacity,
+                                "pointsRequested" to event.pointsRequested,
+                                "memberPrice" to event.memberPrice,
+                                "nonMemberPrice" to event.nonMemberPrice,
+                                "targetParticipants" to event.targetParticipants,
+                                "category" to event.category,
+                                "activityType" to event.activityType,
+                                "posterCount" to posters.size,
+                                "status" to status.name
+                            )
+                            // Sent for approval again, so the old denial no longer applies
+                            if (status == EventStatus.PENDING) {
+                                changes["rejectionReason"] = FieldValue.delete()
+                            }
+
+                            // Save only if the event is still a draft or pending
+                            db.runTransaction { tx ->
+                                val currentStatus = readStatus(tx.get(eventDocument))
+                                if (!EventRules.canEdit(currentStatus)) {
+                                    throw IllegalStateException("This event is ${currentStatus.name.lowercase()} and can no longer be edited")
+                                }
+                                tx.update(eventDocument, changes)
+
+                                // Poster documents are numbered 0, 1, 2, so only the extra old ones are deleted
+                                for (oldPoster in oldPosters.documents) {
+                                    val number = oldPoster.id.toIntOrNull()
+                                    if (number == null || number >= posters.size) {
+                                        tx.delete(oldPoster.reference)
+                                    }
+                                }
+                                for (index in posters.indices) {
+                                    val posterData = hashMapOf<String, Any>(
+                                        "image" to links[index],
+                                        "alternativeText" to posters[index].alternativeText,
+                                        "order" to index
+                                    )
+                                    tx.set(postersCollection.document(index.toString()), posterData)
+                                }
+
+                                for (oldFile in oldFiles.documents) {
+                                    tx.delete(oldFile.reference)
+                                }
+                                for ((kind, name, mimeType, data) in files) {
+                                    val fileData = hashMapOf<String, Any>(
+                                        "kind" to kind.name,
+                                        "name" to name,
+                                        "mimeType" to mimeType,
+                                        "data" to data
+                                    )
+                                    tx.set(filesCollection.document(), fileData)
+                                }
+                                null
+                            }
+                                .addOnSuccessListener {
+                                    deleteUnusedPosters(oldPosters.documents, links)
+                                    result(true, eventId)
+                                }
+                                .addOnFailureListener { e ->
+                                    print("Error: $e")
+                                    deleteUploaded(uploaded)
+                                    result(false, e.message)
+                                }
+                        }
+                    }
+                    .addOnFailureListener { e ->
+                        print("Error: $e")
+                        result(false, e.message)
+                    }
+            }
+            .addOnFailureListener { e ->
+                print("Error: $e")
+                result(false, e.message)
+            }
+    }
+
+    /**
+     * Params: oldPosters (poster documents before the change), keptLinks (poster links still in use)
+     *
+     * Deletes the Storage files of posters that were removed from the event.
+     */
+    private fun deleteUnusedPosters(oldPosters: List<DocumentSnapshot>, keptLinks: List<String>) {
+        for (oldPoster in oldPosters) {
+            val image = oldPoster.getString("image")
+            if (image != null && EventMedia.isLink(image) && !keptLinks.contains(image)) {
+                FirebaseStorage.getInstance().getReferenceFromUrl(image).delete()
+                    .addOnFailureListener { e ->
+                        print("Error: $e")
+                    }
+            }
+        }
+    }
+
+    /**
+     * Params: eventId, clubId, result
+     *
+     * Sends a denied event back for approval as it is, as PENDING. The admin's old comment is cleared.
+     */
+    fun resubmit(eventId: String, clubId: String, result: (Boolean, String?) -> Unit) {
+        requireLogin(result) {
+            val eventDocument = db.collection(EVENTS).document(eventId)
+            db.runTransaction { tx ->
+                val status = readStatus(tx.get(eventDocument))
+                if (!EventRules.canResubmit(status)) {
+                    throw IllegalStateException("This event is ${status.name.lowercase()} and cannot be resubmitted")
+                }
+                tx.update(
+                    eventDocument,
+                    mapOf(
+                        "status" to EventStatus.PENDING.name,
+                        "rejectionReason" to FieldValue.delete()
+                    )
+                )
+                null
+            }
+                .addOnSuccessListener { result(true, null) }
+                .addOnFailureListener { e ->
+                    print("Error: $e")
+                    result(false, e.message)
+                }
+        }
+    }
+
+    /**
+     * Params: eventId, result
+     *
+     * Deletes a draft with its posters and files. Only a draft can be deleted, any other event
+     * can only be cancelled.
+     */
+    fun deleteDraft(eventId: String, result: (Boolean, String?) -> Unit) {
+        val eventDocument = db.collection(EVENTS).document(eventId)
+
+        // Deleting the event does not delete its posters and files, so they are loaded to delete too
+        eventDocument.collection("posters").get()
+            .addOnSuccessListener { posters ->
+                eventDocument.collection("files").get()
+                    .addOnSuccessListener { files ->
+                        // Delete only if the event is still a draft
+                        db.runTransaction { tx ->
+                            val status = readStatus(tx.get(eventDocument))
+                            if (!EventRules.canDelete(status)) {
+                                throw IllegalStateException("This event is ${status.name.lowercase()} and cannot be deleted")
+                            }
+                            for (poster in posters.documents) {
+                                tx.delete(poster.reference)
+                            }
+                            for (file in files.documents) {
+                                tx.delete(file.reference)
+                            }
+                            tx.delete(eventDocument)
+                            null
+                        }
+                            .addOnSuccessListener {
+                                deleteUnusedPosters(posters.documents, emptyList())
+                                result(true, null)
+                            }
+                            .addOnFailureListener { e ->
+                                print("Error: $e")
+                                result(false, e.message)
+                            }
+                    }
+                    .addOnFailureListener { e ->
+                        print("Error: $e")
+                        result(false, e.message)
+                    }
+            }
+            .addOnFailureListener { e ->
+                print("Error: $e")
+                result(false, e.message)
+            }
+    }
+
+    /**
+     * Params: eventId, result
+     *
+     * Loads an event's files, the EPF and its attachments.
+     */
+    fun getFiles(eventId: String, result: (List<FileUpload>, String?) -> Unit) {
+        db.collection(EVENTS).document(eventId).collection("files")
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val files = mutableListOf<FileUpload>()
+                for (doc in snapshot.documents) {
+                    val kindName = doc.getString("kind")
+                    val name = doc.getString("name")
+                    val mimeType = doc.getString("mimeType")
+                    val data = doc.getString("data")
+                    var kind: FileKind? = null
+                    for (possibleKind in FileKind.entries) {
+                        if (possibleKind.name == kindName) {
+                            kind = possibleKind
+                        }
+                    }
+                    if (kind != null && name != null && mimeType != null && data != null) {
+                        files.add(FileUpload(kind, name, mimeType, data))
+                    }
+                }
+                result(files, null)
+            }
+            .addOnFailureListener { e ->
+                print("Error: $e")
+                result(emptyList(), e.message)
+            }
+    }
+
+    /**
      * Params: eventId, event (new details), result
      *
-     * Changes an event's details, only while it is still PENDING.
+     * Changes an event's details, only while it is still a draft or pending.
      */
     fun updateEvent(
         eventId: String,

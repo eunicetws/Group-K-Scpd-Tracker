@@ -61,6 +61,20 @@ object MembershipManager {
     }
 
     /**
+     * Params: clubId, committeeClubs (the clubs the user is committee of)
+     *
+     * True if one of the user's committee memberships is for this club.
+     */
+    fun isCommitteeOf(clubId: String, committeeClubs: List<Membership>): Boolean {
+        for (membership in committeeClubs) {
+            if (membership.clubId == clubId && membership.role == MembershipRole.COMMITTEE) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /**
      * Params: uid, result
      *
      * Loads every club the user is committee of.
@@ -112,49 +126,30 @@ object MembershipManager {
     }
 
     /**
-     * Params: result
+     * Params: uid, clubId, result (true if committee, and an error message if it could not be checked)
      *
-     * Counts the members of every club, as club id to number of MEMBER rows, for sorting clubs by popularity.
+     * The one check for being committee of a club. It loads the clubs the user is committee of, the
+     * same list used to switch to committee, and looks for this club in it.
      */
-    fun getMemberCounts(result: (Map<String, Int>) -> Unit) {
-        db.collection(MEMBERSHIPS)
-            .whereEqualTo("role", MembershipRole.MEMBER.name)
-            .get()
-            .addOnSuccessListener { snapshot ->
-                val counts = mutableMapOf<String, Int>()
-                for (doc in snapshot.documents) {
-                    val clubId = doc.getString("clubId")
-                    if (clubId != null) {
-                        var count = counts[clubId]
-                        if (count == null) {
-                            count = 0
-                        }
-                        counts[clubId] = count + 1
-                    }
-                }
-                result(counts)
+    fun checkCommittee(uid: String, clubId: String, result: (Boolean, String?) -> Unit) {
+        getCommitteeClubs(uid) { committeeClubs, error ->
+            if (error != null) {
+                result(false, error)
+            } else {
+                result(isCommitteeOf(clubId, committeeClubs), null)
             }
-            .addOnFailureListener { e ->
-                print("Error: $e")
-                result(emptyMap())
-            }
+        }
     }
 
     /**
      * Params: uid, clubId, result
      *
-     * True if the user is committee of the club.
+     * True if the user is committee of the club. Uses the same check as checkCommittee.
      */
     fun isCommittee(uid: String, clubId: String, result: (Boolean) -> Unit) {
-        db.collection(MEMBERSHIPS).document(membershipId(clubId, uid, MembershipRole.COMMITTEE))
-            .get()
-            .addOnSuccessListener { doc ->
-                result(doc.exists())
-            }
-            .addOnFailureListener { e ->
-                print("Error: $e")
-                result(false)
-            }
+        checkCommittee(uid, clubId) { isCommittee, _ ->
+            result(isCommittee)
+        }
     }
 
     /**

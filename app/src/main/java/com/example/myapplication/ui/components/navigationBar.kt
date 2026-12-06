@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.ui.theme.Navy
@@ -42,13 +43,60 @@ fun NavigationBar(
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
         for (tab in AppTab.entries) {
-            TabButton(tab = tab, isSelected = tab == selected, onClick = { onSelect(tab) })
+            var iconSize = 32.dp
+            if (tab == AppTab.Scan) {
+                iconSize = 26.dp
+            }
+            TabButton(
+                label = tab.label,
+                icon = tab.icon,
+                iconSize = iconSize,
+                isSelected = tab == selected,
+                onClick = { onSelect(tab) }
+            )
+        }
+    }
+}
+
+//The 5 tabs a committee member sees: events, calendar, committee and members, statistics and club
+enum class CommitteeTab(val label: String, val icon: Int) {
+    Events("Events", R.drawable.icon_document_edit),
+    Calendar("Calendar", R.drawable.icon_calander_edit),
+    Members("Committee & Members", R.drawable.icon_members),
+    Statistics("Statistics", R.drawable.icon_statistics),
+    Club("Club", R.drawable.icon_clubs)
+}
+
+//the bar at the bottom for committee, mainApp.kt decides which page to show
+@Composable
+fun CommitteeNavigationBar(
+    selected: CommitteeTab,
+    onSelect: (CommitteeTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Navy)
+            .navigationBarsPadding()
+            .height(64.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        for (tab in CommitteeTab.entries) {
+            TabButton(
+                label = tab.label,
+                icon = tab.icon,
+                iconSize = 28.dp,
+                isSelected = tab == selected,
+                onClick = { onSelect(tab) }
+            )
         }
     }
 }
 
 @Composable
-private fun TabButton(tab: AppTab, isSelected: Boolean, onClick: () -> Unit) {
+private fun TabButton(label: String, icon: Int, iconSize: Dp, isSelected: Boolean, onClick: () -> Unit) {
     var circle = Modifier
         .size(44.dp)
         .clip(CircleShape)
@@ -58,18 +106,13 @@ private fun TabButton(tab: AppTab, isSelected: Boolean, onClick: () -> Unit) {
         iconColor = Navy
     }
 
-    var iconSize = 32.dp
-    if (tab == AppTab.Scan) {
-        iconSize = 26.dp
-    }
-
     Box(
         modifier = circle.clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            painter = painterResource(tab.icon),
-            contentDescription = tab.label,
+            painter = painterResource(icon),
+            contentDescription = label,
             modifier = Modifier.size(iconSize),
             tint = iconColor
         )
@@ -80,4 +123,10 @@ private fun TabButton(tab: AppTab, isSelected: Boolean, onClick: () -> Unit) {
 @Composable
 fun NavigationBarPreview() {
     NavigationBar(selected = AppTab.Clubs, onSelect = {})
+}
+
+@Preview
+@Composable
+fun CommitteeNavigationBarPreview() {
+    CommitteeNavigationBar(selected = CommitteeTab.Events, onSelect = {})
 }

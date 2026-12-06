@@ -4,7 +4,9 @@ import com.example.myapplication.memberships.Membership
 import com.example.myapplication.memberships.MembershipManager
 import com.example.myapplication.memberships.MembershipRole
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MembershipTest {
@@ -24,6 +26,29 @@ class MembershipTest {
         assertEquals(MembershipRole.ADMIN, MembershipManager.roleFromName("ADMIN"))
         assertNull(MembershipManager.roleFromName("OWNER"))
         assertNull(MembershipManager.roleFromName(null))
+    }
+
+    @Test
+    fun committeeOfTheClub_isCommitteeOf() {
+        assertTrue(MembershipManager.isCommitteeOf("music", listOf(cs, music)))
+    }
+
+    @Test
+    fun committeeOfOtherClubsOnly_isNotCommitteeOf() {
+        assertFalse(MembershipManager.isCommitteeOf("drama", listOf(cs, music)))
+    }
+
+    @Test
+    fun noCommitteeClubs_isNotCommitteeOf() {
+        assertFalse(MembershipManager.isCommitteeOf("music", emptyList()))
+    }
+
+    // a plain member of the club is not committee
+    @Test
+    fun memberOfTheClub_isNotCommitteeOf() {
+        val member = Membership(uid = "user1", clubId = "music", role = MembershipRole.MEMBER)
+
+        assertFalse(MembershipManager.isCommitteeOf("music", listOf(member)))
     }
 
     @Test

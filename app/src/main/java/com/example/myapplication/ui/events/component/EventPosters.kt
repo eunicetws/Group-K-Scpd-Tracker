@@ -57,7 +57,8 @@ fun PosterImage(
 ) {
     if (EventMedia.isLink(poster.image)) {
         SubcomposeAsyncImage(
-            model = poster.image,
+            // isLink ignores spaces around the link, so the link given to Coil must too
+            model = poster.image.trim(),
             contentDescription = poster.alternativeText,
             contentScale = contentScale,
             modifier = modifier,

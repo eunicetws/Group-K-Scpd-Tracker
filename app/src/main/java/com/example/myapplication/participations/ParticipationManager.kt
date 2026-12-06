@@ -29,6 +29,25 @@ object ParticipationManager {
     }
 
     /**
+     * Params: eventId, result (how many attended, and an error message if it could not be counted)
+     *
+     * Counts the people who signed up for the event and attended it.
+     */
+    fun countAttended(eventId: String, result: (Int, String?) -> Unit) {
+        db.collection(PARTICIPATIONS)
+            .whereEqualTo("eventId", eventId)
+            .whereEqualTo("attended", true)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                result(snapshot.size(), null)
+            }
+            .addOnFailureListener { e ->
+                print("Error: $e")
+                result(0, e.message)
+            }
+    }
+
+    /**
      * Params: uid, result
      *
      * Loads every event the user signed up for, attended or not.
