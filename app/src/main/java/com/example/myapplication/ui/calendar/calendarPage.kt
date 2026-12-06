@@ -29,8 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.events.Event
 import com.example.myapplication.events.EventSession
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.components.Header
+import com.example.myapplication.ui.events.PosterImage
 import com.example.myapplication.ui.theme.Navy
 import java.text.DateFormatSymbols
 import java.text.SimpleDateFormat
@@ -87,25 +88,31 @@ private fun groupByDay(events: List<Event>): Map<Int, List<DayEntry>> {
     return result.mapValues { (_, list) -> list.sortedBy { it.session.startTime } }
 }
 
-// Screen (stateless: you pass in the events to show)
-// Later this will receive the student's BOOKED events.
-// `poster` draws the picture on the event card; swap in your groupmate's PosterImage later.
+// Stateless - you pass in the events to show.
+// `posters` holds the loaded poster for each event id (missing or null = show the placeholder).
+// `onEventSelected` is called when the student taps an event, so the caller can load its poster.
 @Composable
 fun CalendarPage(
     events: List<Event>,
     modifier: Modifier = Modifier,
-    poster: @Composable (Event) -> Unit = { PosterPlaceholder(it) }
+    posters: Map<String, PosterUpload?> = emptyMap(),
+    onEventSelected: (Event) -> Unit = {}
 ) {
     val today = remember { Calendar.getInstance() }
     var year by remember { mutableIntStateOf(today.get(Calendar.YEAR)) }
     var month by remember { mutableIntStateOf(today.get(Calendar.MONTH)) }   // 0 = January
     var selected by remember { mutableStateOf<DayEntry?>(null) }
 
+    // Ask for the poster whenever a different event is tapped
+    LaunchedEffect(selected) {
+        selected?.let { onEventSelected(it.event) }
+    }
+
     val eventsByDay = remember(events) { groupByDay(events) }
     val todayKey = dayKey(today)
 
     val monthNames = remember { DateFormatSymbols.getInstance().months.take(12) }
-    val years = remember { (today.get(Calendar.YEAR) - 1..today.get(Calendar.YEAR) + 1).toList() }
+    val years = remember { (today.get(Calendar.YEAR)..today.get(Calendar.YEAR) + 2).toList() }
 
     // Layout numbers for the month being shown
     val firstOfMonth = Calendar.getInstance().apply { clear(); set(year, month, 1) }
@@ -183,7 +190,7 @@ fun CalendarPage(
             val shown = selected
             if (shown != null) {
                 Spacer(Modifier.height(12.dp))
-                EventDetailCard(shown, poster)
+                EventDetailCard(shown, posters[shown.event.id])
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -289,7 +296,7 @@ private fun DayCell(
 }
 
 @Composable
-private fun EventDetailCard(entry: DayEntry, poster: @Composable (Event) -> Unit) {
+private fun EventDetailCard(entry: DayEntry, poster: PosterUpload?) {
     val event = entry.event
     val session = entry.session
     val shape = RoundedCornerShape(20.dp)
@@ -316,7 +323,11 @@ private fun EventDetailCard(entry: DayEntry, poster: @Composable (Event) -> Unit
             .padding(12.dp)
     ) {
         Box(Modifier.size(width = 120.dp, height = 165.dp).clip(RoundedCornerShape(6.dp))) {
-            poster(event)
+            if (poster != null) {
+                PosterImage(poster = poster, modifier = Modifier.fillMaxSize())
+            } else {
+                PosterPlaceholder(event)
+            }
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
@@ -343,7 +354,7 @@ private fun InfoRow(icon: ImageVector, text: String) {
     }
 }
 
-// Shown until real posters are hooked up
+// shown while the poster loads, or when an event has no poster
 @Composable
 private fun PosterPlaceholder(event: Event) {
     Box(
@@ -354,34 +365,8 @@ private fun PosterPlaceholder(event: Event) {
     }
 }
 
-// ---------------------------------------------------------------
-// Preview with fake events in the current month
-// ---------------------------------------------------------------
-
-private fun thisMonth(day: Int, hour: Int, minute: Int = 0): Long =
-    Calendar.getInstance().apply {
-        set(Calendar.DAY_OF_MONTH, day)
-        set(Calendar.HOUR_OF_DAY, hour)
-        set(Calendar.MINUTE, minute)
-        set(Calendar.SECOND, 0)
-    }.timeInMillis
-
 @Preview(showBackground = true, heightDp = 900)
 @Composable
 fun CalendarPagePreview() {
-    val events = listOf(
-        Event(
-            id = "1", clubId = "club1", title = "Professional Development", venue = "UG Room",
-            startTime = thisMonth(17, 9), endTime = thisMonth(17, 12), status = EventStatus.APPROVED
-        ),
-        Event(
-            id = "2", clubId = "club2", title = "Literature Review", venue = "Library",
-            startTime = thisMonth(17, 14), endTime = thisMonth(17, 16), status = EventStatus.APPROVED
-        ),
-        Event(
-            id = "3", clubId = "club1", title = "Conspiracies Cancer Forum", venue = "UG Room",
-            startTime = thisMonth(28, 11), endTime = thisMonth(28, 16, 30), status = EventStatus.APPROVED
-        )
-    )
-    CalendarPage(events)
+    CalendarPage(events = emptyList())
 }
