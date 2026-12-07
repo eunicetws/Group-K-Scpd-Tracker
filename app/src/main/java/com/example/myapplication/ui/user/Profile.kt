@@ -4,11 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -16,25 +13,20 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import com.example.myapplication.R
 import com.example.myapplication.Role
 import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.ui.components.Header
 import androidx.activity.compose.BackHandler
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.EventRules
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.participations.Participation
 import com.example.myapplication.ui.clubs.Club
@@ -57,8 +49,6 @@ import com.example.myapplication.ui.theme.BodyWhiteStyle
 import com.google.firebase.firestore.FirebaseFirestore
 import com.example.myapplication.ui.theme.PageTitleStyle
 import com.example.myapplication.ui.theme.SectionTitleStyle
-import com.example.myapplication.ui.theme.SmallTitleStyle
-import com.example.myapplication.ui.theme.TagStyle
 
 data class ProfileInfo(
     val name: String,
@@ -482,7 +472,7 @@ private fun InfoText(text: String, color: Color = Color.Black) {
 }
 
 @Composable
-private fun RoleSwitch(role: Role, onRoleChange: (Role) -> Unit) {
+internal fun RoleSwitch(role: Role, onRoleChange: (Role) -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth(0.85f)

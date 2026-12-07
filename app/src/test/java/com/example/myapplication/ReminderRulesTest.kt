@@ -1,6 +1,6 @@
 package com.example.myapplication
 
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.notifications.ReminderRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

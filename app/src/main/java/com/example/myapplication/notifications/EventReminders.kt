@@ -7,7 +7,7 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.participations.ParticipationManager
 import com.google.firebase.auth.FirebaseAuth

@@ -1,9 +1,9 @@
 package com.example.myapplication
 
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventForm
-import com.example.myapplication.events.EventSession
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.EventSession
+import com.example.myapplication.events.properties.EventStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -25,55 +25,55 @@ class EventFormTest {
 
     @Test
     fun parseDateTime_readsADate() {
-        assertEquals(firstOfJanuary2000, EventForm.parseDateTime("2000-01-01 00:00", utc))
+        assertEquals(firstOfJanuary2000, EventForm.toFormattedDate("2000-01-01 00:00", utc))
     }
 
     @Test
     fun parseDateTime_readsHoursAndMinutes() {
         val expected = firstOfJanuary2000 + hour + 30 * 60 * 1000L
 
-        assertEquals(expected, EventForm.parseDateTime("2000-01-01 01:30", utc))
+        assertEquals(expected, EventForm.toFormattedDate("2000-01-01 01:30", utc))
     }
 
     // 08:00 in Malaysia is midnight in UTC
     @Test
     fun parseDateTime_usesTheGivenTimeZone() {
-        assertEquals(firstOfJanuary2000, EventForm.parseDateTime("2000-01-01 08:00", malaysia))
+        assertEquals(firstOfJanuary2000, EventForm.toFormattedDate("2000-01-01 08:00", malaysia))
     }
 
     @Test
     fun parseDateTime_ignoresSpacesAroundTheText() {
-        assertEquals(firstOfJanuary2000, EventForm.parseDateTime("  2000-01-01 00:00  ", utc))
+        assertEquals(firstOfJanuary2000, EventForm.toFormattedDate("  2000-01-01 00:00  ", utc))
     }
 
     @Test
     fun parseDateTime_rejectsBlankText() {
-        assertNull(EventForm.parseDateTime("", utc))
-        assertNull(EventForm.parseDateTime("   ", utc))
+        assertNull(EventForm.toFormattedDate("", utc))
+        assertNull(EventForm.toFormattedDate("   ", utc))
     }
 
     @Test
     fun parseDateTime_rejectsTheWrongFormat() {
-        assertNull(EventForm.parseDateTime("01/01/2000 10:00", utc))
-        assertNull(EventForm.parseDateTime("2000-01-01", utc))
+        assertNull(EventForm.toFormattedDate("01/01/2000 10:00", utc))
+        assertNull(EventForm.toFormattedDate("2000-01-01", utc))
     }
 
     // anything left at the back means it was not typed correctly
     @Test
     fun parseDateTime_rejectsExtraTextAtTheBack() {
-        assertNull(EventForm.parseDateTime("2000-01-01 10:00 pm", utc))
+        assertNull(EventForm.toFormattedDate("2000-01-01 10:00 pm", utc))
     }
 
     // 30 February does not exist
     @Test
     fun parseDateTime_rejectsADayThatDoesNotExist() {
-        assertNull(EventForm.parseDateTime("2000-02-30 10:00", utc))
+        assertNull(EventForm.toFormattedDate("2000-02-30 10:00", utc))
     }
 
     @Test
     fun parseDateTime_rejectsATimeThatDoesNotExist() {
-        assertNull(EventForm.parseDateTime("2000-01-01 25:00", utc))
-        assertNull(EventForm.parseDateTime("2000-01-01 10:75", utc))
+        assertNull(EventForm.toFormattedDate("2000-01-01 25:00", utc))
+        assertNull(EventForm.toFormattedDate("2000-01-01 10:75", utc))
     }
 
     // ---------- formatSession ----------
@@ -155,8 +155,8 @@ class EventFormTest {
 
     @Test
     fun formatWholeNumber_zeroIsBlank() {
-        assertEquals("", EventForm.formatWholeNumber(0))
-        assertEquals("50", EventForm.formatWholeNumber(50))
+        assertEquals("", EventForm.numberToText(0))
+        assertEquals("50", EventForm.numberToText(50))
     }
 
     @Test

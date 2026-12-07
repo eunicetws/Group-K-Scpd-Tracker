@@ -1,8 +1,8 @@
 package com.example.myapplication.ui.clubs
 
 import androidx.lifecycle.ViewModel
-import com.example.myapplication.events.Event
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.Event
+import com.example.myapplication.events.properties.EventStatus
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import kotlinx.coroutines.flow.MutableStateFlow

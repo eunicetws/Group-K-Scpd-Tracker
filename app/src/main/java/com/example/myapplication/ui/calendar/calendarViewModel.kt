@@ -2,8 +2,8 @@ package com.example.myapplication.ui.calendar
 
 import android.util.Log
 import androidx.lifecycle.ViewModel
-import com.example.myapplication.events.Event
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.Event
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.PosterUpload
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldPath
