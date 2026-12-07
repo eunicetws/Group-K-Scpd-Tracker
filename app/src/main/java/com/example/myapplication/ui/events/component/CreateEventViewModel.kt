@@ -4,18 +4,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import com.example.myapplication.events.Event
-import com.example.myapplication.events.EventField
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.Event
+import com.example.myapplication.events.properties.EventField
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.FileKind
 import com.example.myapplication.events.EventForm
-import com.example.myapplication.events.EventFormInput
+import com.example.myapplication.events.properties.EventFormInput
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.EventMedia
 import com.example.myapplication.events.EventRules
-import com.example.myapplication.events.EventSession
+import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.FileUpload
-import com.example.myapplication.events.NewEvent
+import com.example.myapplication.events.properties.NewEvent
 import com.example.myapplication.events.PosterUpload
 
 data class CreateEventUiState(
@@ -187,7 +187,7 @@ class CreateEventViewModel(
     fun submit(clubId: String) {
         if (ui.isSubmitting) return
 
-        val result = EventForm.read(ui.form)
+        val result = EventForm.readEventFromInput(ui.form)
         val event = result.event
         val errors = linkedMapOf<EventField, String>()
         errors.putAll(result.errors)
@@ -233,7 +233,7 @@ class CreateEventViewModel(
     fun saveDraft(clubId: String) {
         if (ui.isSubmitting) return
 
-        val result = EventForm.read(ui.form)
+        val result = EventForm.readEventFromInput(ui.form)
         val event = result.event
         val errors = linkedMapOf<EventField, String>()
         errors.putAll(result.errors)

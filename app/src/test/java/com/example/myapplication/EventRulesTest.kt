@@ -1,11 +1,11 @@
 package com.example.myapplication
 
-import com.example.myapplication.events.Event
-import com.example.myapplication.events.EventField
+import com.example.myapplication.events.properties.Event
+import com.example.myapplication.events.properties.EventField
 import com.example.myapplication.events.EventRules
-import com.example.myapplication.events.EventSession
-import com.example.myapplication.events.EventStatus
-import com.example.myapplication.events.NewEvent
+import com.example.myapplication.events.properties.EventSession
+import com.example.myapplication.events.properties.EventStatus
+import com.example.myapplication.events.properties.NewEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -100,6 +100,42 @@ class EventRulesTest {
         assertFalse(EventRules.canCancel(EventStatus.DRAFT))
     }
 
+    // ---------- cancelling an event that is over ----------
+
+    private fun eventEndingAt(endTime: Long, status: EventStatus = EventStatus.APPROVED): Event {
+        return Event(id = "1", startTime = endTime - 2 * hour, endTime = endTime, status = status)
+    }
+
+    @Test
+    fun eventNotOverYet_canBeCancelled() {
+        assertTrue(EventRules.canCancelEvent(eventEndingAt(now + hour), now))
+        assertTrue(EventRules.canCancelEvent(eventEndingAt(now + hour, EventStatus.PENDING), now))
+    }
+
+    // an event that has started but not ended can still be cancelled
+    @Test
+    fun eventThatHasStartedButNotEnded_canBeCancelled() {
+        assertTrue(EventRules.canCancelEvent(eventEndingAt(now + 1), now))
+    }
+
+    @Test
+    fun eventThatEndedExactlyNow_cannotBeCancelled() {
+        assertFalse(EventRules.canCancelEvent(eventEndingAt(now), now))
+    }
+
+    @Test
+    fun pastEvent_cannotBeCancelled() {
+        assertFalse(EventRules.canCancelEvent(eventEndingAt(now - hour), now))
+        assertFalse(EventRules.canCancelEvent(eventEndingAt(now - hour, EventStatus.PENDING), now))
+    }
+
+    @Test
+    fun eventThatCannotBeCancelledByStatus_cannotBeCancelledEvenIfNotOver() {
+        assertFalse(EventRules.canCancelEvent(eventEndingAt(now + hour, EventStatus.REJECTED), now))
+        assertFalse(EventRules.canCancelEvent(eventEndingAt(now + hour, EventStatus.CANCELLED), now))
+        assertFalse(EventRules.canCancelEvent(eventEndingAt(now + hour, EventStatus.DRAFT), now))
+    }
+
     // once sent for approval an event can only be cancelled, not deleted
     @Test
     fun onlyDraft_canBeDeleted() {
@@ -191,6 +227,13 @@ class EventRulesTest {
         assertTrue(EventRules.isFull(event("1", capacity = 40, bookedCount = 41)))
     }
 
+    // no maximum sign up, so the event never fills up
+    @Test
+    fun noMaximumSignUp_isNeverFull() {
+        assertFalse(EventRules.isFull(event("1", capacity = 0, bookedCount = 0)))
+        assertFalse(EventRules.isFull(event("1", capacity = 0, bookedCount = 500)))
+    }
+
     // ---------- search ----------
 
     private val chess = event("chess", title = "Chess Night", venue = "Hall A", description = "Bring a board")
@@ -252,15 +295,17 @@ class EventRulesTest {
         assertEquals("Pick an activity type", errors[EventField.ACTIVITY_TYPE])
     }
 
-    // capacity must be 1 to 1000
+    // maximum sign up is optional: blank (0) means no limit, otherwise 1 to 1000
     @Test
     fun capacityBoundaries() {
+        val negative = EventRules.validate(validEvent.copy(capacity = -1), now)
         val zero = EventRules.validate(validEvent.copy(capacity = 0), now)
         val one = EventRules.validate(validEvent.copy(capacity = 1), now)
         val max = EventRules.validate(validEvent.copy(capacity = EventRules.MAX_CAPACITY), now)
         val overMax = EventRules.validate(validEvent.copy(capacity = EventRules.MAX_CAPACITY + 1), now)
 
-        assertTrue(zero.containsKey(EventField.CAPACITY))
+        assertTrue(negative.containsKey(EventField.CAPACITY))
+        assertFalse(zero.containsKey(EventField.CAPACITY))
         assertFalse(one.containsKey(EventField.CAPACITY))
         assertFalse(max.containsKey(EventField.CAPACITY))
         assertTrue(overMax.containsKey(EventField.CAPACITY))

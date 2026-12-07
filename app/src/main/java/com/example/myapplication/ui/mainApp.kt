@@ -4,7 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.material3.Scaffold
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.ui.events.ClubEventDetailsPageFirebase
 import com.example.myapplication.ui.events.ClubEventsPageFirebase
 import com.example.myapplication.ui.theme.White
@@ -12,7 +12,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.myapplication.ui.clubs.ClubDetailPage
 import com.example.myapplication.ui.clubs.ClubsViewModel
 import com.example.myapplication.ui.clubs.ViewAllClubsPage
 import com.example.myapplication.Role
@@ -21,7 +20,7 @@ import com.example.myapplication.ui.components.LoginRequired
 import com.example.myapplication.ui.components.Offline
 import com.example.myapplication.login.rememberIsOnline
 import com.example.myapplication.ui.events.CreateEventPageFirebase
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.ui.clubs.Club
 import androidx.compose.ui.platform.LocalContext
 import com.example.myapplication.login.AuthManager
@@ -35,11 +34,11 @@ import com.example.myapplication.ui.notifications.NotificationsPageFirebase
 import com.google.firebase.firestore.ListenerRegistration
 import com.example.myapplication.ui.events.DiscoverPageFirebase
 import com.example.myapplication.ui.clubs.ClubPageFirebase
+import com.example.myapplication.ui.clubs.ClubEditPage
+import com.example.myapplication.ui.clubs.ClubMembersPageFirebase
+import com.example.myapplication.ui.clubs.ClubStatisticsPageFirebase
+import com.example.myapplication.ui.user.ViewAsSection
 import com.example.myapplication.ui.events.EventDetailsPageFirebase
-import com.example.myapplication.ui.events.SeeAllEventsPage
-import com.example.myapplication.ui.events.SeeAllSection
-import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.user.Profile
 import com.example.myapplication.ui.calendar.CalendarPage
 import com.example.myapplication.ui.calendar.CalendarViewModel
@@ -158,28 +157,91 @@ private fun CommitteeApp(
 ) {
     var tab by rememberSaveable { mutableStateOf(CommitteeTab.Events) }
 
-    Scaffold(
-        bottomBar = { CommitteeNavigationBar(selected = tab, onSelect = { picked -> tab = picked }) },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { padding ->
-        Box(Modifier.padding(padding).fillMaxSize()) {
-            if (!online) {
-                Offline()
-            } else if (tab == CommitteeTab.Events) {
-                CommitteeEventsTab(clubId = clubId)
-            } else if (tab == CommitteeTab.Calendar) {
-                ComingSoon("Calendar")
-            } else if (tab == CommitteeTab.Members) {
-                ComingSoon("Committee & Members")
-            } else if (tab == CommitteeTab.Statistics) {
-                ComingSoon("Statistics")
-            } else if (tab == CommitteeTab.Club) {
-                //Club Details is not built yet, so Profile (sign out and switch role) is here for now
-                ProfileTab(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut)
-            }
+    // An approved event has its own footer, and asks for this one to be hidden while the event is open
+    var footerHidden by remember { mutableStateOf(false) }
+    val setFooterHidden: (Boolean) -> Unit = { hidden -> footerHidden = hidden }
 
-            if (popup != null) {
-                MessagePopup(message = popup, isError = false, onClose = onClosePopup)
+    CompositionLocalProvider(LocalHideCommitteeFooter provides setFooterHidden) {
+        Scaffold(
+            bottomBar = {
+                if (!footerHidden) {
+                    CommitteeNavigationBar(selected = tab, onSelect = { picked -> tab = picked })
+                }
+            },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { padding ->
+            Box(Modifier.padding(padding).fillMaxSize()) {
+                if (!online) {
+                    Offline()
+                } else if (tab == CommitteeTab.Events) {
+                    CommitteeEventsTab(clubId = clubId)
+                } else if (tab == CommitteeTab.Calendar) {
+                    ComingSoon("Calendar")
+                } else if (tab == CommitteeTab.Members) {
+                    ClubMembersPageFirebase(clubId = clubId)
+                } else if (tab == CommitteeTab.Statistics) {
+                    ClubStatisticsPageFirebase(clubId = clubId)
+                } else if (tab == CommitteeTab.Club) {
+                    CommitteeClubTab(role = role, clubId = clubId, onRoleChange = onRoleChange)
+                }
+
+                if (popup != null) {
+                    MessagePopup(message = popup, isError = false, onClose = onClosePopup)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Params: role, clubId (the club the committee member is acting for), onRoleChange
+ *
+ * Club tab is the club's own page, the same as the page students see, with Edit for its committee and
+ * the View As switch at the end. Edit opens the edit page on top, and an event opens its committee page.
+ */
+@Composable
+private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, String?) -> Unit) {
+    var editingClub by remember { mutableStateOf<Club?>(null) }
+    var openedEvent by remember { mutableStateOf<Event?>(null) }
+
+    Box(Modifier.fillMaxSize()) {
+        if (clubId == null) {
+            ComingSoon("Club")
+        } else {
+            key(clubId) {
+                ClubPageFirebase(
+                    clubId = clubId,
+                    showBack = false,
+                    canEdit = true,
+                    onEdit = { club -> editingClub = club },
+                    onEventClick = { event, _ -> openedEvent = event },
+                    footer = { ViewAsSection(role = role, clubId = clubId, onRoleChange = onRoleChange) }
+                )
+            }
+        }
+
+        //The club page keeps listening to its club, so it shows the saved details after going back
+        val club = editingClub
+        if (club != null) {
+            ClubEditPage(
+                club = club,
+                onBack = { editingClub = null },
+                onSaved = { editingClub = null }
+            )
+        }
+
+        val opened = openedEvent
+        if (opened != null) {
+            BackHandler { openedEvent = null }
+            Box(Modifier.fillMaxSize().background(White)) {
+                key(opened.id) {
+                    ClubEventDetailsPageFirebase(
+                        event = opened,
+                        clubId = clubId,
+                        onBack = { openedEvent = null },
+                        onCancelled = { openedEvent = null }
+                    )
+                }
             }
         }
     }

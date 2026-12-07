@@ -4,15 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,22 +39,25 @@ import com.example.myapplication.ui.theme.White
 /**
  * Params: message, isError (shows the red Error title), onClose
  *
- * A card at the top of the screen for an event reminder or an error. Tapping anywhere closes it.
+ * A card just below the header for an event reminder or an error. Tapping anywhere closes it.
  */
 @Composable
 fun MessagePopup(message: String, isError: Boolean, onClose: () -> Unit) {
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) { onClose() }
-            .padding(horizontal = 24.dp, vertical = 16.dp),
-        contentAlignment = Alignment.TopCenter
+            .statusBarsPadding()
     ) {
+        // Leave the header showing, it is this much of the height under the status bar
+        Spacer(Modifier.fillMaxHeight(HEADER_HEIGHT_FRACTION))
+
         Column(
             modifier = Modifier
+                .padding(horizontal = 24.dp, vertical = 12.dp)
                 .fillMaxWidth()
                 .shadow(6.dp, RoundedCornerShape(12.dp))
                 .background(White, RoundedCornerShape(12.dp))
@@ -79,6 +83,9 @@ fun MessagePopup(message: String, isError: Boolean, onClose: () -> Unit) {
         }
     }
 }
+
+// The headers in Header.kt are this part of the height, so the pop-up starts under them
+private const val HEADER_HEIGHT_FRACTION = 0.08f
 
 @Preview(name = "Event pop-up", showBackground = true, heightDp = 300)
 @Composable

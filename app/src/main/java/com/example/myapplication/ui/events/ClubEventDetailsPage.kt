@@ -30,11 +30,11 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventForm
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.EventRules
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.FileKind
 import com.example.myapplication.events.FileUpload
 import com.example.myapplication.events.PosterUpload
@@ -303,7 +303,11 @@ fun ClubEventReadOnlyPage(
                 Text(event.targetParticipants.toString(), style = BodyStyle)
             }
             DetailRow("Maximum Sign Up", null) {
-                Text(event.capacity.toString(), style = BodyStyle)
+                var maximumText = event.capacity.toString()
+                if (event.capacity <= 0) {
+                    maximumText = "No limit"
+                }
+                Text(maximumText, style = BodyStyle)
             }
             if (event.status == EventStatus.APPROVED) {
                 DetailRow("Actual Sign Ups", null) {
@@ -383,7 +387,8 @@ fun ClubEventReadOnlyPage(
                 PillButton(text = "Resubmit", onClick = onResubmit)
                 Spacer(Modifier.height(12.dp))
             }
-            if (EventRules.canCancel(event.status)) {
+            // An event that is over can not be cancelled
+            if (EventRules.canCancelEvent(event, System.currentTimeMillis())) {
                 RemoveButton(text = "Cancel event", onClick = { askToCancel = true })
             }
             Spacer(Modifier.height(24.dp))
@@ -411,7 +416,7 @@ fun ClubEventReadOnlyPage(
  * the read view. Resubmit and Cancel event are saved to Firestore here.
  */
 @Composable
-private fun ClubEventReadOnlyPageFirebase(
+internal fun ClubEventReadOnlyPageFirebase(
     event: Event,
     clubId: String?,
     modifier: Modifier,
@@ -531,6 +536,15 @@ fun ClubEventDetailsPageFirebase(
             event = event,
             onCancelled = onCancelled,
             onDeleted = onDeleted
+        )
+    } else if (event.status == EventStatus.APPROVED) {
+        // An approved event has its own footer for its details, attendance, people and statistics
+        ApprovedEventPages(
+            event = event,
+            clubId = clubId,
+            modifier = modifier,
+            onBack = onBack,
+            onCancelled = onCancelled
         )
     } else {
         ClubEventReadOnlyPageFirebase(

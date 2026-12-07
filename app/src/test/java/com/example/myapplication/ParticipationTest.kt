@@ -1,8 +1,8 @@
 package com.example.myapplication
 
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventRules
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.participations.Participation
 import com.example.myapplication.participations.ParticipationManager
 import org.junit.Assert.assertEquals

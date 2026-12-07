@@ -1,12 +1,12 @@
 package com.example.myapplication
 
-import com.example.myapplication.events.Event
-import com.example.myapplication.events.EventField
-import com.example.myapplication.events.EventSession
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.Event
+import com.example.myapplication.events.properties.EventField
+import com.example.myapplication.events.properties.EventSession
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.FileKind
 import com.example.myapplication.events.FileUpload
-import com.example.myapplication.events.NewEvent
+import com.example.myapplication.events.properties.NewEvent
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.events.component.CreateEventCall
 import com.example.myapplication.ui.events.component.CreateEventViewModel

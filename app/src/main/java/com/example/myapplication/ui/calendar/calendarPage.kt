@@ -27,8 +27,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.myapplication.events.Event
-import com.example.myapplication.events.EventSession
+import com.example.myapplication.events.properties.Event
+import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.events.component.PosterImage

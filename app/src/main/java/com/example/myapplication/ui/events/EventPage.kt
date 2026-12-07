@@ -9,10 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.EventRules
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.ErrorStyle
 import com.example.myapplication.ui.theme.SectionTitleStyle

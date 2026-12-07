@@ -1,15 +1,15 @@
 package com.example.myapplication
 
-import com.example.myapplication.events.EventField
+import com.example.myapplication.events.properties.EventField
 import com.example.myapplication.events.EventForm
-import com.example.myapplication.events.EventFormInput
-import com.example.myapplication.events.EventFormResult
+import com.example.myapplication.events.properties.EventFormInput
+import com.example.myapplication.events.properties.EventFormResult
 import com.example.myapplication.events.EventMedia
 import com.example.myapplication.events.EventRules
-import com.example.myapplication.events.EventSession
+import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.FileKind
 import com.example.myapplication.events.FileUpload
-import com.example.myapplication.events.NewEvent
+import com.example.myapplication.events.properties.NewEvent
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.events.component.CreateEventViewModel
 import org.junit.Assert.assertEquals
@@ -34,7 +34,7 @@ class CreateEventTest {
     )
 
     private fun checkForm(form: EventFormInput): EventFormResult {
-        val result = EventForm.read(form)
+        val result = EventForm.readEventFromInput(form)
         val errors = linkedMapOf<EventField, String>()
         errors.putAll(result.errors)
         val ruleErrors = EventRules.validate(result.event)
@@ -153,8 +153,8 @@ class CreateEventTest {
     private val utc = TimeZone.getTimeZone("UTC")
 
     private fun session(start: String, end: String): EventSession {
-        val startTime = EventForm.parseDateTime(start, utc)
-        val endTime = EventForm.parseDateTime(end, utc)
+        val startTime = EventForm.toFormattedDate(start, utc)
+        val endTime = EventForm.toFormattedDate(end, utc)
         if (startTime == null || endTime == null) {
             throw AssertionError("Bad test date")
         }
@@ -195,13 +195,13 @@ class CreateEventTest {
 
     @Test
     fun dateRangeMakesOneDatePerDay() {
-        val firstDay = EventForm.parseDateTime("2099-10-24 00:00", utc)
-        val lastDay = EventForm.parseDateTime("2099-10-26 00:00", utc)
+        val firstDay = EventForm.toFormattedDate("2099-10-24 00:00", utc)
+        val lastDay = EventForm.toFormattedDate("2099-10-26 00:00", utc)
         if (firstDay == null || lastDay == null) {
             throw AssertionError("Bad test date")
         }
 
-        val sessions = EventForm.makeSessions(firstDay, lastDay, 21 * 60, 23 * 60, utc)
+        val sessions = EventForm.createSessions(firstDay, lastDay, 21 * 60, 23 * 60, utc)
 
         assertEquals(3, sessions.size)
         assertEquals("24/10/2099, 21:00 - 23:00", EventForm.formatSession(sessions[0], utc))
@@ -264,7 +264,7 @@ class CreateEventTest {
 
     @Test
     fun oneDateWithTimes() {
-        val day = EventForm.parseDateTime("2099-10-24 00:00", utc)
+        val day = EventForm.toFormattedDate("2099-10-24 00:00", utc)
         if (day == null) {
             throw AssertionError("Bad test date")
         }
@@ -279,8 +279,8 @@ class CreateEventTest {
 
     @Test
     fun dateOverMidnight() {
-        val firstDay = EventForm.parseDateTime("2099-10-24 00:00", utc)
-        val nextDay = EventForm.parseDateTime("2099-10-25 00:00", utc)
+        val firstDay = EventForm.toFormattedDate("2099-10-24 00:00", utc)
+        val nextDay = EventForm.toFormattedDate("2099-10-25 00:00", utc)
         if (firstDay == null || nextDay == null) {
             throw AssertionError("Bad test date")
         }
@@ -295,8 +295,8 @@ class CreateEventTest {
 
     @Test
     fun twoDigits() {
-        assertEquals("07", EventForm.twoDigits(7))
-        assertEquals("23", EventForm.twoDigits(23))
+        assertEquals("07", EventForm.isTwoDigit(7))
+        assertEquals("23", EventForm.isTwoDigit(23))
     }
 
     private val epfFile = FileUpload(FileKind.EPF, "epf.pdf", "application/pdf", "")

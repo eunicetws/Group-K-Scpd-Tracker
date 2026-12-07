@@ -2,53 +2,48 @@ package com.example.myapplication.ui.clubs
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventRules
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.events.EventRow
 import com.example.myapplication.ui.events.SeeAllSection
 import com.example.myapplication.ui.AppTab
 import com.example.myapplication.ui.NavigationBar
+import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.SectionTitleStyle
-import com.example.myapplication.ui.theme.LabelStyle
-import com.example.myapplication.ui.theme.LabelWhiteStyle
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.Pink80
 import com.example.myapplication.ui.theme.PillButtonStyle
-import com.example.myapplication.ui.theme.SmallWhiteStyle
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
-import java.text.SimpleDateFormat
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.memberships.MembershipManager
 import com.example.myapplication.memberships.MembershipRole
-import java.util.Date
-import java.util.Locale
 
-//Club detail screen shows logo, description, join/leave button, and upcoming/previous events
+/**
+ * Params: club, events, onBack, posters, onSeeAll, onEventClick, showBack (false when the page is a tab),
+ * canEdit (committee of this club: shows Edit instead of Join and Leave), onEdit, footer (shown at the end)
+ *
+ * Club detail screen shows logo, description, join/leave button, and upcoming/previous events.
+ * A committee member of the club sees the same page with Edit, and the View As switch at the end.
+ */
 @Composable
 fun ClubDetailPage(
     club: Club?,
@@ -56,7 +51,11 @@ fun ClubDetailPage(
     onBack: () -> Unit,
     posters: Map<String, PosterUpload> = emptyMap(),
     onSeeAll: (SeeAllSection) -> Unit = {},
-    onEventClick: (Event) -> Unit = {}
+    onEventClick: (Event) -> Unit = {},
+    showBack: Boolean = true,
+    canEdit: Boolean = false,
+    onEdit: () -> Unit = {},
+    footer: @Composable () -> Unit = {}
 ) {
     val inPreviewPane = LocalInspectionMode.current
     var roles by remember { mutableStateOf<Set<MembershipRole>>(emptySet()) }
@@ -126,7 +125,11 @@ fun ClubDetailPage(
             .fillMaxSize()
             .background(White)
     ) {
-        HeaderBack(onBackClick = onBack)
+        if (showBack) {
+            HeaderBack(onBackClick = onBack)
+        } else {
+            Header()
+        }
 
         //Show loading spinner if club data hasn't loaded yet
         if (club == null) {
@@ -155,7 +158,7 @@ fun ClubDetailPage(
             Spacer(Modifier.height(12.dp))
 
             //Join button (shown if user hasn't joined yet)
-            if (!joined) {
+            if (!joined && !canEdit) {
                 ClubButton(text = "Join", fillColor = LightBlue, onClick = onJoin)
                 Spacer(Modifier.height(12.dp))
             }
@@ -170,6 +173,12 @@ fun ClubDetailPage(
                     .fillMaxWidth()
                     .padding(vertical = 12.dp)
             )
+
+            //Edit button (shown to the club's committee)
+            if (canEdit) {
+                ClubButton(text = "Edit", fillColor = LightBlue, onClick = onEdit)
+                Spacer(Modifier.height(12.dp))
+            }
 
             SectionDivider()
 
@@ -196,12 +205,16 @@ fun ClubDetailPage(
             )
 
             //Leave button (shown to members)
-            if (joined) {
+            if (joined && !canEdit) {
                 Spacer(Modifier.height(16.dp))
                 SectionDivider()
                 Spacer(Modifier.height(12.dp))
                 ClubButton(text = "Leave", fillColor = Pink80, onClick = onLeave)
             }
+
+            //The end of the page, for committee the View As switch
+            Spacer(Modifier.height(16.dp))
+            footer()
             Spacer(Modifier.height(24.dp))
         }
     }

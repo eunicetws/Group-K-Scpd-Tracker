@@ -1,6 +1,6 @@
 package com.example.myapplication.notifications
 
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 
 data class Reminder(val atMillis: Long, val message: String, val key: String)
 
