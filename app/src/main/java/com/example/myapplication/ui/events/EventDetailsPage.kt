@@ -36,11 +36,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import com.example.myapplication.R
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventForm
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.EventSession
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.EventSession
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.notifications.AppNotificationManager
@@ -311,6 +311,8 @@ fun EventDetailsPageFirebase(
             return@LaunchedEffect
         }
         EventManager.getPosters(event.id) { loadedPosters, _ -> posters = loadedPosters }
+        // A student opened the event, so it counts as one view on its Event Statistics page
+        EventManager.recordView(event.id)
         val user = AuthManager.currentUser
         if (user != null) {
             ParticipationManager.isSignedUp(event.id, user.uid) { signedUp -> isSignedUp = signedUp }
@@ -372,10 +374,10 @@ fun EventDetailsPageFirebase(
  */
 private fun sampleEvent(): Event {
     val sessions = mutableListOf<EventSession>()
-    val firstStart = EventForm.parseDateTime("2026-10-24 12:00")
-    val firstEnd = EventForm.parseDateTime("2026-10-24 13:00")
-    val secondStart = EventForm.parseDateTime("2026-10-25 21:00")
-    val secondEnd = EventForm.parseDateTime("2026-10-25 23:00")
+    val firstStart = EventForm.toFormattedDate("2026-10-24 12:00")
+    val firstEnd = EventForm.toFormattedDate("2026-10-24 13:00")
+    val secondStart = EventForm.toFormattedDate("2026-10-25 21:00")
+    val secondEnd = EventForm.toFormattedDate("2026-10-25 23:00")
     if (firstStart != null && firstEnd != null && secondStart != null && secondEnd != null) {
         sessions.add(EventSession(firstStart, firstEnd))
         sessions.add(EventSession(secondStart, secondEnd))
