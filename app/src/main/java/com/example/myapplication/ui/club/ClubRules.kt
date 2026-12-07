@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.clubs
 
+import com.example.myapplication.events.EventMedia
+
 enum class ClubSort { NONE, POPULARITY, ALPHABETICAL }
 
 object ClubRules {
@@ -57,6 +59,26 @@ object ClubRules {
             result.add(pair.first)
         }
         return result
+    }
+
+    // The longest club description that can be saved
+    const val MAX_DESCRIPTION_LENGTH = 1000
+
+    /**
+     * Params: description, logoUrl
+     *
+     * Checks the details a committee member edits on the club page. Returns the message to show, or null
+     * if they can be saved. The logo is optional, but if one is given it must be a web link.
+     */
+    fun detailsError(description: String, logoUrl: String): String? {
+        if (description.trim().length > MAX_DESCRIPTION_LENGTH) {
+            return "The description can be at most $MAX_DESCRIPTION_LENGTH characters"
+        }
+        val logo = logoUrl.trim()
+        if (logo.isNotEmpty() && !EventMedia.isLink(logo)) {
+            return "The logo must be a link starting with http:// or https://"
+        }
+        return null
     }
 
     /**

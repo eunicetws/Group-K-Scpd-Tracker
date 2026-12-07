@@ -12,7 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.PosterUpload
 import com.example.myapplication.ui.events.SeeAllEventsPage
@@ -29,7 +29,11 @@ fun ClubPageFirebase(
     clubId: String,
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
-    onEventClick: (Event, Club?) -> Unit = { _, _ -> }
+    onEventClick: (Event, Club?) -> Unit = { _, _ -> },
+    showBack: Boolean = true,
+    canEdit: Boolean = false,
+    onEdit: (Club) -> Unit = {},
+    footer: @Composable () -> Unit = {}
 ) {
     val vm: ClubsViewModel = viewModel(key = "club_" + clubId)
     val club by vm.selectedClub.collectAsState()
@@ -37,7 +41,10 @@ fun ClubPageFirebase(
     var posters by remember { mutableStateOf<Map<String, PosterUpload>>(emptyMap()) }
     var seeAll by remember { mutableStateOf<SeeAllSection?>(null) }
 
-    BackHandler { onBack() }
+    // A club page opened from another page goes back. As a tab it has nowhere to go back to.
+    if (showBack) {
+        BackHandler { onBack() }
+    }
 
     // Load the club and its events
     LaunchedEffect(clubId) {
@@ -66,7 +73,16 @@ fun ClubPageFirebase(
             onBack = onBack,
             posters = posters,
             onSeeAll = { picked -> seeAll = picked },
-            onEventClick = { picked -> onEventClick(picked, club) }
+            onEventClick = { picked -> onEventClick(picked, club) },
+            showBack = showBack,
+            canEdit = canEdit,
+            onEdit = {
+                val loadedClub = club
+                if (loadedClub != null) {
+                    onEdit(loadedClub)
+                }
+            },
+            footer = footer
         )
 
         // See all for one of the club's rows
