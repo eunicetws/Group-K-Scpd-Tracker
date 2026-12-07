@@ -112,7 +112,7 @@ private fun StudentApp(
     var tab by rememberSaveable { mutableStateOf(AppTab.Discover) }
 
     val discoverPage: @Composable () -> Unit = { DiscoverTab() }
-    val calendarPage: @Composable () -> Unit = { ComingSoon("Calendar") }
+    val calendarPage: @Composable () -> Unit = { CalendarTab() }
     val scanPage: @Composable () -> Unit = { ComingSoon("Check In") }
     val clubsPage: @Composable () -> Unit = { ClubsTab() }
     val profilePage: @Composable () -> Unit = { ProfileTab(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut) }
@@ -176,7 +176,7 @@ private fun CommitteeApp(
                 } else if (tab == CommitteeTab.Events) {
                     CommitteeEventsTab(clubId = clubId)
                 } else if (tab == CommitteeTab.Calendar) {
-                    ComingSoon("Calendar")
+                    CommitteeCalendarTab(clubId = clubId)
                 } else if (tab == CommitteeTab.Members) {
                     ClubMembersPageFirebase(clubId = clubId)
                 } else if (tab == CommitteeTab.Statistics) {
@@ -194,10 +194,12 @@ private fun CommitteeApp(
 }
 
 /**
- * Params: role, clubId (the club the committee member is acting for), onRoleChange
- *
  * Club tab is the club's own page, the same as the page students see, with Edit for its committee and
  * the View As switch at the end. Edit opens the edit page on top, and an event opens its committee page.
+ *
+ * @param role Role in the club.
+ * @param clubId Club the committee member is acting for.
+ * @param onRoleChange Called with the new role and club.
  */
 @Composable
 private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, String?) -> Unit) {
@@ -512,7 +514,30 @@ private fun ClubsTab() {
     }
 }
 
-//calendar tab
+/**
+ * Shows the committee calendar tab with the club's approved events.
+ *
+ * @param clubId Club the committee member is acting for, or null if no club is selected.
+ */
+@Composable
+private fun CommitteeCalendarTab(clubId: String?) {
+    //One view model for each club, so switching club does not show the old club's events
+    val vm: CalendarViewModel = viewModel(key = "calendar_club_$clubId")
+    val events by vm.events.collectAsState()
+    val posters by vm.posters.collectAsState()
+
+    LaunchedEffect(clubId) { vm.loadClub(clubId) }
+
+    CalendarPage(
+        events = events,
+        posters = posters,
+        onEventSelected = { event -> vm.loadPoster(event.id) }
+    )
+}
+
+/**
+ * Shows the student calendar tab with the events the student signed up for.
+ */
 @Composable
 private fun CalendarTab() {
     val vm: CalendarViewModel = viewModel()

@@ -64,6 +64,55 @@ class CalendarViewModel : ViewModel() {
             }
     }
 
+    /**
+     * Loads the approved events of a club for the club's calendar.
+     *
+     * The calendar also updates by itself when one of the club's events changes.
+     *
+     * @param clubId Club the committee member is acting for, or null if no club is selected.
+     */
+    fun loadClub(clubId: String?) {
+        listener?.remove()
+
+        if (clubId == null) {
+            _events.value = emptyList()
+            _error.value = "No club selected"
+            _isLoading.value = false
+            return
+        }
+
+        _isLoading.value = true
+
+        listener = db.collection("events")
+            .whereEqualTo("clubId", clubId)
+            .addSnapshotListener { snapshot, e ->
+
+                if (e != null) {
+                    _error.value = e.message
+                    _isLoading.value = false
+                    return@addSnapshotListener
+                }
+
+                _error.value = null
+
+                _events.value = snapshot?.documents
+                    ?.mapNotNull { doc ->
+                        try {
+                            doc.toObject(Event::class.java)
+                                ?.takeIf { it.status == EventStatus.APPROVED }
+                                ?.copy(id = doc.id)
+                        } catch (ex: Exception) {
+                            Log.w(TAG, "Could not read event ${doc.id}: ${ex.message}")
+                            null
+                        }
+                    }
+                    ?.sortedBy { it.startTime }
+                    ?: emptyList()
+
+                _isLoading.value = false
+            }
+    }
+
     // firestore lets at most 30 IDs in one "whereIn" query, so load in chunks.
     private fun fetchEvents(eventIds: List<String>) {
         if (eventIds.isEmpty()) {
