@@ -1,8 +1,9 @@
 package com.example.myapplication.events
 
 import android.util.Base64
-import com.example.myapplication.memberships.MembershipManager
-import com.example.myapplication.memberships.MembershipRole
+import com.example.myapplication.events.properties.Event
+import com.example.myapplication.events.properties.EventStatus
+import com.example.myapplication.events.properties.NewEvent
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
@@ -489,6 +490,20 @@ object EventManager {
     }
 
     /**
+     * Params: eventId
+     *
+     * Counts one view of the event, when a student opens it. If it can not be saved nothing is shown,
+     * a missed view is not worth an error.
+     */
+    fun recordView(eventId: String) {
+        db.collection(EVENTS).document(eventId)
+            .update("views", FieldValue.increment(1))
+            .addOnFailureListener { e ->
+                print("Error: $e")
+            }
+    }
+
+    /**
      * Params: eventId, clubId, result
      *
      * Sends a denied event back for approval as it is, as PENDING. The admin's old comment is cleared.
@@ -670,9 +685,15 @@ object EventManager {
         // Cancel only if the status allows it
         val ref = db.collection(EVENTS).document(eventId)
         db.runTransaction { tx ->
-            val status = readStatus(tx.get(ref))
+            val document = tx.get(ref)
+            val status = readStatus(document)
             if (!EventRules.canCancel(status)) {
                 throw IllegalStateException("This event is ${status.name.lowercase()} and cannot be cancelled")
+            }
+            // An event that is over can not be cancelled
+            val endTime = document.getLong("endTime")
+            if (endTime != null && !EventRules.canCancelAt(status, endTime, System.currentTimeMillis())) {
+                throw IllegalStateException("This event is over and cannot be cancelled")
             }
             tx.update(ref, "status", EventStatus.CANCELLED.name)
             null

@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,17 +18,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,24 +32,22 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import com.example.myapplication.R
-import com.example.myapplication.events.EventField
+import com.example.myapplication.events.properties.EventField
 import com.example.myapplication.events.EventForm
-import com.example.myapplication.events.EventFormInput
+import com.example.myapplication.events.properties.EventFormInput
 import com.example.myapplication.events.EventMedia
-import com.example.myapplication.events.Event
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.EventOptions
 import com.example.myapplication.events.EventRules
-import com.example.myapplication.events.EventSession
-import com.example.myapplication.events.EventStatus
+import com.example.myapplication.events.properties.EventSession
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.FileKind
 import com.example.myapplication.events.FileUpload
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.events.component.CreateEventUiState
 import com.example.myapplication.ui.events.component.CreateEventViewModel
-import com.example.myapplication.ui.events.component.LABEL_WIDTH
-import com.example.myapplication.ui.events.component.LOWER_LABEL_WEIGHT
 import com.example.myapplication.ui.events.component.SectionDivider
 import com.example.myapplication.ui.events.component.ErrorText
 import com.example.myapplication.ui.events.component.DetailRow
@@ -82,10 +73,7 @@ import com.example.myapplication.ui.theme.DialogTitleStyle
 import com.example.myapplication.ui.theme.DialogDateStyle
 import com.example.myapplication.ui.theme.ButtonTextStyle
 import com.example.myapplication.ui.theme.ErrorStyle
-import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.LabelStyle
-import com.example.myapplication.ui.theme.LabelWhiteStyle
-import com.example.myapplication.ui.theme.PillButtonStyle
 import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.BodyStyle
@@ -103,6 +91,7 @@ fun CreateEventPage(
     onSaveDraft: () -> Unit = {},
     status: EventStatus? = null,
     adminComment: String? = null,
+    canCancelEvent: Boolean = false,
     onCancelEvent: () -> Unit = {},
     onDeleteDraft: () -> Unit = {},
     clubName: String = "",
@@ -329,7 +318,7 @@ fun CreateEventPage(
                 UnderlineField(
                     value = state.form.capacity,
                     onValueChange = { newValue -> onChange(EventField.CAPACITY, newValue) },
-                    placeholder = "50",
+                    placeholder = "No limit",
                     keyboardType = KeyboardType.Number,
                     isError = state.errors.containsKey(EventField.CAPACITY),
                     textStyle = BodyStyle
@@ -408,7 +397,7 @@ fun CreateEventPage(
                 Spacer(Modifier.height(12.dp))
                 PillButton(text = "Save as draft", onClick = onSaveDraft, enabled = !state.isSubmitting)
             }
-            if (status != null && EventRules.canCancel(status)) {
+            if (canCancelEvent) {
                 Spacer(Modifier.height(12.dp))
                 RemoveButton(text = "Cancel event", onClick = { askToCancel = true })
             }
@@ -795,7 +784,7 @@ private fun NumberDropdown(value: Int, count: Int, onPick: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         PickerBox(
-            text = EventForm.twoDigits(value),
+            text = EventForm.isTwoDigit(value),
             style = BodyStyle,
             width = 52.dp,
             onClick = { expanded = true }
@@ -808,7 +797,7 @@ private fun NumberDropdown(value: Int, count: Int, onPick: (Int) -> Unit) {
         ) {
             for (number in 0 until count) {
                 DropdownMenuItem(
-                    text = { Text(EventForm.twoDigits(number), style = BodyStyle) },
+                    text = { Text(EventForm.isTwoDigit(number), style = BodyStyle) },
                     onClick = {
                         onPick(number)
                         expanded = false
@@ -1034,9 +1023,12 @@ fun CreateEventPageFirebase(
     // A saved event shows its status and comment at the top of the form
     var eventStatus: EventStatus? = null
     var eventComment: String? = null
+    var eventCanBeCancelled = false
     if (event != null) {
         eventStatus = event.status
         eventComment = event.rejectionReason
+        // An event that is over can not be cancelled
+        eventCanBeCancelled = EventRules.canCancelEvent(event, System.currentTimeMillis())
     }
 
     Box(modifier.fillMaxSize()) {
@@ -1059,6 +1051,7 @@ fun CreateEventPageFirebase(
             },
             status = eventStatus,
             adminComment = eventComment,
+            canCancelEvent = eventCanBeCancelled,
             onCancelEvent = {
                 if (event != null) {
                     EventManager.cancelEvent(event.id) { success, error ->
@@ -1145,10 +1138,10 @@ fun CreateEventPageFilledPreview() {
     val righteous = ResourcesCompat.getFont(context, R.font.righteous)
 
     val sessions = mutableListOf<EventSession>()
-    val firstStart = EventForm.parseDateTime("2026-10-24 12:00")
-    val firstEnd = EventForm.parseDateTime("2026-10-24 13:00")
-    val secondStart = EventForm.parseDateTime("2026-10-25 21:00")
-    val secondEnd = EventForm.parseDateTime("2026-10-25 23:00")
+    val firstStart = EventForm.toFormattedDate("2026-10-24 12:00")
+    val firstEnd = EventForm.toFormattedDate("2026-10-24 13:00")
+    val secondStart = EventForm.toFormattedDate("2026-10-25 21:00")
+    val secondEnd = EventForm.toFormattedDate("2026-10-25 23:00")
     if (firstStart != null && firstEnd != null && secondStart != null && secondEnd != null) {
         sessions.add(EventSession(firstStart, firstEnd))
         sessions.add(EventSession(secondStart, secondEnd))

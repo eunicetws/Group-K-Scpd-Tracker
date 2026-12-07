@@ -1,5 +1,9 @@
 package com.example.myapplication.events
 
+import com.example.myapplication.events.properties.Event
+import com.example.myapplication.events.properties.EventField
+import com.example.myapplication.events.properties.EventStatus
+import com.example.myapplication.events.properties.NewEvent
 import com.example.myapplication.participations.Participation
 
 import kotlin.math.abs
@@ -41,8 +45,9 @@ object EventRules {
             }
         }
 
-        if (event.capacity !in 1..MAX_CAPACITY) {
-            addError(errors, EventField.CAPACITY, "Capacity must be between 1 and $MAX_CAPACITY")
+        // Maximum sign up is optional, 0 (left blank) means there is no limit
+        if (event.capacity !in 0..MAX_CAPACITY) {
+            addError(errors, EventField.CAPACITY, "Maximum sign up must be between 1 and $MAX_CAPACITY, or blank for no limit")
         }
         if (event.pointsRequested !in 0..MAX_POINTS) {
             addError(errors, EventField.POINTS, "Points requested must be between 0 and $MAX_POINTS")
@@ -136,6 +141,25 @@ object EventRules {
         return status == EventStatus.DRAFT || status == EventStatus.PENDING || status == EventStatus.REJECTED
     }
 
+    /**
+     * Params: status, endTime (when the event ends), now
+     *
+     * True if the event can still be cancelled: it is pending or approved and has not ended yet.
+     * An event that is over can not be cancelled.
+     */
+    fun canCancelAt(status: EventStatus, endTime: Long, now: Long): Boolean {
+        return canCancel(status) && now < endTime
+    }
+
+    /**
+     * Params: event, now
+     *
+     * True if the event can still be cancelled. See canCancelAt.
+     */
+    fun canCancelEvent(event: Event, now: Long): Boolean {
+        return canCancelAt(event.status, event.endTime, now)
+    }
+
     // A denied event can be sent back for approval, with or without changes
     fun canResubmit(status: EventStatus): Boolean {
         return status == EventStatus.REJECTED
@@ -177,7 +201,10 @@ object EventRules {
         }
     }
 
-    fun isFull(event: Event): Boolean = event.bookedCount >= event.capacity
+    // An event with no maximum sign up (capacity 0) is never full
+    fun isFull(event: Event): Boolean {
+        return event.capacity > 0 && event.bookedCount >= event.capacity
+    }
 
     fun isFromClubs(event: Event, clubIds: Set<String>): Boolean {
         return clubIds.isEmpty() || clubIds.contains(event.clubId)
