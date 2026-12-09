@@ -24,7 +24,18 @@ import com.example.myapplication.courses.SchoolManager
 import com.example.myapplication.courses.School
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.launch
 
+/**
+ * Admin page for creating a user with a name, email, password, school, course, year, library number and club.
+ *
+ * The school, course and club fields are searchable dropdowns.
+ * The courses are loaded only for the chosen school.
+ * The user is created through the authentication manager.
+ *
+ * @param modifier Modifier applied to the page.
+ * @return Nothing. This function draws the page.
+ */
 @Composable
 fun AddUser(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -81,6 +92,21 @@ fun AddUser(modifier: Modifier = Modifier) {
         }
     }
 
+    val scope = rememberCoroutineScope()
+
+    /**
+     * Loads the active courses of the chosen school into the course dropdown.
+     */
+    fun loadCourses() {
+        scope.launch {
+            try {
+                schoolCourses = CourseManager.getCourse(schoolID = schoolCode, activeFilter = true)
+            } catch (e: Exception) {
+                message = "Could not load courses: " + e.message
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         AuthManager.getClubs { list, error ->
             clubs = list
@@ -88,11 +114,10 @@ fun AddUser(modifier: Modifier = Modifier) {
                 message = "Could not load clubs: $error"
             }
         }
-        SchoolManager.getSchools(activeFilter = true) { list, error ->
-            schools = list
-            if (error != null) {
-                message = "Could not load schools: $error"
-            }
+        try {
+            schools = SchoolManager.getSchools(activeFilter = true)
+        } catch (e: Exception) {
+            message = "Could not load schools: " + e.message
         }
     }
 
@@ -206,12 +231,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                         courseSearch = newSearch
                         courseId = null
                         if (!courseDropdown) {
-                            CourseManager.getCourse(schoolID = schoolCode, activeFilter = true) { list, error ->
-                                schoolCourses = list
-                                if (error != null) {
-                                    message = "Could not load courses: $error"
-                                }
-                            }
+                            loadCourses()
                         }
                         courseDropdown = true
                     },
@@ -229,12 +249,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                             if (courseDropdown) {
                                 courseDropdown = false
                             } else {
-                                CourseManager.getCourse(schoolID = schoolCode, activeFilter = true) { list, error ->
-                                    schoolCourses = list
-                                    if (error != null) {
-                                        message = "Could not load courses: $error"
-                                    }
-                                }
+                                loadCourses()
                                 courseDropdown = true
                             }
                         }, enabled = schoolCode != null) {
@@ -450,6 +465,11 @@ fun AddUser(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Android Studio preview of the AddUser page.
+ *
+ * @return Nothing. This function draws the preview.
+ */
 @Preview(showSystemUi = true)
 @Composable
 fun AddUserPreview() {

@@ -16,7 +16,17 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.courses.SchoolManager
 import com.example.myapplication.courses.School
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.launch
 
+/**
+ * Admin page for adding a school and listing the existing schools.
+ *
+ * Before adding, all schools are loaded to check that the school code is not already used.
+ * The new list is then saved and the page reloads.
+ *
+ * @param modifier Modifier applied to the page.
+ * @return Nothing. This function draws the page.
+ */
 @Composable
 fun Courses(modifier: Modifier = Modifier) {
     var schools by remember { mutableStateOf<List<School>>(emptyList()) }
@@ -24,10 +34,22 @@ fun Courses(modifier: Modifier = Modifier) {
 
     var activeFilter by rememberSaveable { mutableStateOf(true) }   // start on active schools
 
+    val scope = rememberCoroutineScope()
+
+    /**
+     * Loads the schools into the list shown on the page, using the current active filter.
+     *
+     * Runs in a coroutine.
+     * The schools are sorted by school code from A to Z.
+     */
     fun load() {
-        SchoolManager.getSchools(activeFilter = activeFilter) { list, error ->
-            schools = list.sortedBy { school -> school.schoolID } // A to Z
-            if (error != null) message = "Could not load schools: $error"
+        scope.launch {
+            try {
+                val list = SchoolManager.getSchools(activeFilter = activeFilter)
+                schools = list.sortedBy { school -> school.schoolID } // A to Z
+            } catch (e: Exception) {
+                message = "Could not load schools: " + e.message
+            }
         }
     }
 
@@ -72,39 +94,41 @@ fun Courses(modifier: Modifier = Modifier) {
                     if (schoolCode.isBlank() || schoolName.isBlank()) {
                         message = "Enter a school code and name"
                     } else {
-                        // load ALL schools
-                        SchoolManager.getSchools(activeFilter = null) { allSchools, error ->
-                            if (error != null) {
-                                message = "Could not load schools: $error"
-                            } else {
+                        scope.launch {
+                            // load ALL schools
+                            var allSchools = emptyList<School>()
+                            try {
+                                allSchools = SchoolManager.getSchools(activeFilter = null)
+                            } catch (e: Exception) {
+                                message = "Could not load schools: " + e.message
+                                return@launch
+                            }
 
-                                // check school exists
-                                var exists = false
-                                for ((schoolID) in allSchools) {
-                                    if (schoolID == schoolCode.trim()) {
-                                        exists = true
-                                        message =
-                                            "School code " + schoolCode.trim() + " already exists"
-                                    }
+                            // check school exists
+                            var exists = false
+                            for ((schoolID) in allSchools) {
+                                if (schoolID == schoolCode.trim()) {
+                                    exists = true
+                                    message =
+                                        "School code " + schoolCode.trim() + " already exists"
                                 }
+                            }
 
-                                // Add new
-                                if (!exists) {
-                                    val new = mutableListOf<School>()
-                                    new.addAll(allSchools)
-                                    new.add(School(schoolCode.trim(), schoolName.trim()))
+                            // Add new
+                            if (!exists) {
+                                val new = mutableListOf<School>()
+                                new.addAll(allSchools)
+                                new.add(School(schoolCode.trim(), schoolName.trim()))
 
-                                    // write to Firestore, then reload once the save is done
-                                    SchoolManager.saveSchools(new) { success, saveError ->
-                                        if (success) {
-                                            message = ""
-                                            schoolCode = ""
-                                            schoolName = ""
-                                            load()
-                                        } else {
-                                            message = "Could not save school: $saveError"
-                                        }
-                                    }
+                                // write to Firestore, then reload once the save is done
+                                try {
+                                    SchoolManager.saveSchools(new)
+                                    message = ""
+                                    schoolCode = ""
+                                    schoolName = ""
+                                    load()
+                                } catch (e: Exception) {
+                                    message = "Could not save school: " + e.message
                                 }
                             }
                         }
@@ -158,6 +182,11 @@ fun Courses(modifier: Modifier = Modifier) {
 
 }
 
+/**
+ * Android Studio preview of the school page.
+ *
+ * @return Nothing. This function draws the preview.
+ */
 @Preview(showSystemUi = true)
 @Composable
 fun AddSchoolPreview() {

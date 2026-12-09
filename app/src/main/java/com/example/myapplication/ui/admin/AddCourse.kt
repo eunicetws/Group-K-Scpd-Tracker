@@ -23,7 +23,14 @@ import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.courses.School
 import com.example.myapplication.courses.SchoolManager
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.launch
 
+/**
+ * Admin page for adding a course to a school and listing the existing courses.
+ *
+ * @param modifier Modifier applied to the page.
+ * @return Nothing. This function draws the page.
+ */
 @Composable
 fun AddCourse(modifier: Modifier = Modifier) {
     var message by remember { mutableStateOf("") }
@@ -48,21 +55,31 @@ fun AddCourse(modifier: Modifier = Modifier) {
     var courses by remember { mutableStateOf<List<Course>>(emptyList()) }
     var activeFilter by rememberSaveable { mutableStateOf(true) }
 
+    val scope = rememberCoroutineScope()
+
+    /**
+     * Loads the courses into the list shown on the page, using the current active filter.
+     *
+     * @param code School code to load courses, or null to load the courses of all schools.
+     */
+    fun loadCourses(code: String?) {
+        scope.launch {
+            try {
+                courses = CourseManager.getCourse(schoolID = code, activeFilter = activeFilter)
+            } catch (e: Exception) {
+                message = "Could not load courses: ${e.message}"
+            }
+        }
+    }
+
     // Get list of schools
     LaunchedEffect(Unit) {
-        SchoolManager.getSchools(activeFilter = true) { list, error ->
-            schools = list
-            if (error != null) {
-                message = "Could not load schools: $error"
-            }
+        try {
+            schools = SchoolManager.getSchools(activeFilter = true)
+        } catch (e: Exception) {
+            message = "Could not load schools: " + e.message
         }
-        // schoolCode null - all schools, otherwise only that school
-        CourseManager.getCourse(schoolID = schoolCode, activeFilter = activeFilter) { list, error ->
-            courses = list
-            if (error != null) {
-                message = "Could not load courses: $error"
-            }
-        }
+        loadCourses(schoolCode)
     }
 
     Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
@@ -82,12 +99,7 @@ fun AddCourse(modifier: Modifier = Modifier) {
                         if (newSearch.text != schoolSearch.text) {
                             // show all courses if no school picked
                             if (schoolCode != null) {
-                                CourseManager.getCourse(schoolID = null, activeFilter = activeFilter) { list, error ->
-                                    courses = list
-                                    if (error != null) {
-                                        message = "Could not load courses: $error"
-                                    }
-                                }
+                                loadCourses(null)
                             }
                             schoolCode = null
                             schoolDropdown = true
@@ -114,7 +126,12 @@ fun AddCourse(modifier: Modifier = Modifier) {
                         .onFocusChanged { focus ->
                             if (focus.isFocused) {
                                 // highlight the textbox
-                                schoolSearch = schoolSearch.copy(selection = TextRange(0, schoolSearch.text.length))
+                                schoolSearch = schoolSearch.copy(
+                                    selection = TextRange(
+                                        0,
+                                        schoolSearch.text.length
+                                    )
+                                )
                             } else {
                                 schoolDropdown = false
                             }
@@ -138,12 +155,7 @@ fun AddCourse(modifier: Modifier = Modifier) {
                                 schoolSearch = TextFieldValue("$code - $name1")
                                 schoolDropdown = false
                                 // only show this school's courses
-                                CourseManager.getCourse(schoolID = code, activeFilter = activeFilter) { list, error ->
-                                    courses = list
-                                    if (error != null) {
-                                        message = "Could not load courses: $error"
-                                    }
-                                }
+                                loadCourses(code)
                             }
                         )
                     }
@@ -197,20 +209,16 @@ fun AddCourse(modifier: Modifier = Modifier) {
                     }
 
                     saving = true
-                    CourseManager.saveCourse(code, courseName) { _, error ->
-                        saving = false
-                        if (error != null) {
-                            message = "Could not save course: $error"
-                        } else {
+                    scope.launch {
+                        try {
+                            CourseManager.saveCourse(code, courseName)
                             message = ""
                             courseName = ""
-                            CourseManager.getCourse(schoolID = schoolCode, activeFilter = activeFilter) { list, loadError ->
-                                courses = list
-                                if (loadError != null) {
-                                    message = "Could not load courses: $loadError"
-                                }
-                            }
+                            loadCourses(schoolCode)
+                        } catch (e: Exception) {
+                            message = "Could not save course: " + e.message
                         }
+                        saving = false
                     }
                 },
                 enabled = !saving
@@ -226,12 +234,7 @@ fun AddCourse(modifier: Modifier = Modifier) {
                     checked = activeFilter,
                     onCheckedChange = { on ->
                         activeFilter = on
-                        CourseManager.getCourse(schoolID = schoolCode, activeFilter = activeFilter) { list, error ->
-                            courses = list
-                            if (error != null) {
-                                message = "Could not load courses: $error"
-                            }
-                        }
+                        loadCourses(schoolCode)
                     }
                 )
             }
@@ -267,6 +270,11 @@ fun AddCourse(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Android Studio preview of the AddCourse page.
+ *
+ * @return Nothing. This function draws the preview.
+ */
 @Preview(showSystemUi = true)
 @Composable
 fun AddCoursePreview() {
