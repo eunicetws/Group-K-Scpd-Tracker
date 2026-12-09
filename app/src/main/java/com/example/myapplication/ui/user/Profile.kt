@@ -20,6 +20,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.Role
 import com.example.myapplication.courses.CourseManager
+import kotlinx.coroutines.launch
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.ui.components.Header
 import androidx.activity.compose.BackHandler
@@ -158,17 +159,19 @@ fun Profile(
                     val courseID = doc.getString("course")
                     val schoolID = doc.getString("school")
                     if (courseID != null) {
-                        CourseManager.getCourse(schoolID = schoolID, activeFilter = null) { courses, error ->
-                            if (error != null) {
-                                message = "Could not load course: $error"
-                            }
-                            for ((courseID1, courseName) in courses) {
-                                if (courseID1 == courseID) {
-                                    val current = profile
-                                    if (current != null) {
-                                        profile = current.copy(courseName = courseName)
+                        launch { // co-routine (lightweight task that pauses while it waits) and lets the UI keep running
+                            try {
+                                val courses = CourseManager.getCourse(schoolID = schoolID, activeFilter = null)
+                                for ((courseID1, courseName) in courses) {
+                                    if (courseID1 == courseID) {
+                                        val current = profile
+                                        if (current != null) {
+                                            profile = current.copy(courseName = courseName)
+                                        }
                                     }
                                 }
+                            } catch (e: Exception) {
+                                message = "Could not load course: " + e.message
                             }
                         }
                     }
@@ -263,8 +266,8 @@ private fun loadProfileEvents(
     ParticipationManager.getParticipations(uid) { participations, _ ->
         // Look up the events
         val eventIds = mutableListOf<String>()
-        for (participation in participations) {
-            eventIds.add(participation.eventId)
+        for ((_, eventId) in participations) {
+            eventIds.add(eventId)
         }
         EventManager.getEventsByIds(eventIds) { events, _ ->
             // Look up the clubs, for logos and names
@@ -280,10 +283,10 @@ private fun loadProfileEvents(
                     onLoaded(participations, events, clubs)
 
                     // First posters, the same as Discover
-                    for (event in events) {
-                        EventManager.getFirstPoster(event.id) { poster ->
+                    for ((id) in events) {
+                        EventManager.getFirstPoster(id) { poster ->
                             if (poster != null) {
-                                onPoster(event.id, poster)
+                                onPoster(id, poster)
                             }
                         }
                     }
@@ -377,9 +380,9 @@ fun ProfileContent(
 
                     SectionDivider()
 
-                    TitleText("Total Scpd Points: " + profile.scpdPoints)
+                    TitleText("Total Scpd Points: ${profile.scpdPoints}")
                     Spacer(modifier = Modifier.height(4.dp))
-                    InfoText("Total Events Joined: " + profile.totalEvents)
+                    InfoText("Total Events Joined: ${profile.totalEvents}")
 
                     SectionDivider()
 
@@ -393,13 +396,13 @@ fun ProfileContent(
                         if (role == Role.COMMITTEE && committeeClubs.size > 1) {
                             val names = mutableListOf<String>()
                             var selectedName = ""
-                            for (membership in committeeClubs) {
-                                var name = clubNames[membership.clubId]
+                            for ((_, clubId1) in committeeClubs) {
+                                var name = clubNames[clubId1]
                                 if (name == null) {
-                                    name = membership.clubId
+                                    name = clubId1
                                 }
                                 names.add(name)
-                                if (membership.clubId == clubId) {
+                                if (clubId1 == clubId) {
                                     selectedName = name
                                 }
                             }
