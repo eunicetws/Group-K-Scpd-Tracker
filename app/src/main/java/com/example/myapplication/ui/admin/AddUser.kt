@@ -17,6 +17,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.example.myapplication.R
 import com.example.myapplication.courses.Course
 import com.example.myapplication.courses.CourseManager
@@ -24,6 +26,9 @@ import com.example.myapplication.courses.SchoolManager
 import com.example.myapplication.courses.School
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.ui.theme.boxColors
+import com.example.myapplication.ui.theme.Navy
+import com.example.myapplication.ui.theme.SectionTitleStyle
 import kotlinx.coroutines.launch
 
 /**
@@ -126,12 +131,14 @@ fun AddUser(modifier: Modifier = Modifier) {
             modifier = Modifier
                 .padding(innerPadding)
                 .padding(16.dp),
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             OutlinedTextField(
                 value = name,
                 onValueChange = { newName -> name = newName },
                 label = { Text("Name") },
+                colors = boxColors(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth()
@@ -141,6 +148,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                 value = email,
                 onValueChange = { newEmail -> email = newEmail },
                 label = { Text("Email") },
+                colors = boxColors(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth()
@@ -150,6 +158,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                 value = password,
                 onValueChange = { newPassword -> password = newPassword },
                 label = { Text("Password (min 6 characters)") },
+                colors = boxColors(),
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
@@ -167,6 +176,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                         schoolSearch = newSearch
                     },
                     label = { Text("School") },
+                    colors = boxColors(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     placeholder = { Text("School") },
                     trailingIcon = {
@@ -236,6 +246,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                         courseDropdown = true
                     },
                     label = { Text("Course") },
+                    colors = boxColors(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     placeholder = {
                         if (schoolCode == null) {
@@ -310,6 +321,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                     year = digits
                 },
                 label = { Text("Year") },
+                colors = boxColors(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth()
@@ -327,6 +339,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                     libNum = digits
                 },
                 label = { Text("Library number") },
+                colors = boxColors(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth()
@@ -341,6 +354,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                         clubDropdown = true
                     },
                     label = { Text("Club") },
+                    colors = boxColors(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     placeholder = { Text("Club name") },
                     trailingIcon = {
@@ -399,6 +413,9 @@ fun AddUser(modifier: Modifier = Modifier) {
             }
 
             Button(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
                 onClick = {
                     if (name.isBlank() || email.isBlank() || password.isEmpty()) {
                         message = "Fill in name, email and password"
@@ -455,15 +472,20 @@ fun AddUser(modifier: Modifier = Modifier) {
                 },
                 enabled = !saving
             ) {
-                Text("Create user")
+                Text(if (saving) "Creating User..." else "Create User")
             }
 
             if (message.isNotEmpty()) {
-                Text(message)
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = when {
+                        saving -> Navy
+                        message.startsWith("Created user") -> Navy
+                        else -> MaterialTheme.colorScheme.error
+                   }
+                }
             }
-        }
-    }
-}
 
 /**
  * Android Studio preview of the AddUser page.
