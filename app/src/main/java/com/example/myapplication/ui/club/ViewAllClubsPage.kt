@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.clubs
 
+import com.example.myapplication.Filter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -72,9 +73,9 @@ fun ViewAllClubsPage(
 
     //Sort
     if (sort == ClubSort.POPULARITY) {
-        filtered = ClubRules.sortByPopularity(filtered, memberCounts, highestFirst).toMutableList()
+        filtered = Filter.sortByNumber(filtered, highestFirst) { club -> memberCounts.getOrElse(club.id) { 0 } }.toMutableList()
     } else if (sort == ClubSort.ALPHABETICAL) {
-        filtered = ClubRules.sortAlphabetically(filtered, highestFirst).toMutableList()
+        filtered = Filter.sortByText(filtered, highestFirst) { club -> club.name }.toMutableList()
     }
 
     //Screen layout

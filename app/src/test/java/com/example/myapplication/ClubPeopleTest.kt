@@ -62,40 +62,40 @@ class ClubPeopleTest {
 
     @Test
     fun search_findsByName() {
-        assertEquals(listOf("u1"), uids(ClubPeopleRules.search(everyone, "Alex")))
+        assertEquals(listOf("u1"), uids(Filter.search(everyone, "Alex") { person -> listOf(person.name, person.studentId) }))
     }
 
     @Test
     fun search_findsByStudentId() {
-        assertEquals(listOf("u2"), uids(ClubPeopleRules.search(everyone, "20595")))
+        assertEquals(listOf("u2"), uids(Filter.search(everyone, "20595") { person -> listOf(person.name, person.studentId) }))
     }
 
     @Test
     fun search_ignoresCapitalLetters() {
-        assertEquals(listOf("u2"), uids(ClubPeopleRules.search(everyone, "BERNICE")))
+        assertEquals(listOf("u2"), uids(Filter.search(everyone, "BERNICE") { person -> listOf(person.name, person.studentId) }))
     }
 
     @Test
     fun search_ignoresSpacesAroundTheText() {
-        assertEquals(listOf("u3"), uids(ClubPeopleRules.search(everyone, "  Lily  ")))
+        assertEquals(listOf("u3"), uids(Filter.search(everyone, "  Lily  ") { person -> listOf(person.name, person.studentId) }))
     }
 
     @Test
     fun search_blankKeepsEveryone() {
-        assertEquals(3, ClubPeopleRules.search(everyone, "").size)
-        assertEquals(3, ClubPeopleRules.search(everyone, "   ").size)
+        assertEquals(3, Filter.search(everyone, "") { person -> listOf(person.name, person.studentId) }.size)
+        assertEquals(3, Filter.search(everyone, "   ") { person -> listOf(person.name, person.studentId) }.size)
     }
 
     @Test
     fun search_withNoMatch_isEmpty() {
-        assertTrue(ClubPeopleRules.search(everyone, "zzz").isEmpty())
+        assertTrue(Filter.search(everyone, "zzz") { person -> listOf(person.name, person.studentId) }.isEmpty())
     }
 
     // ---------- sortedByName ----------
 
     @Test
     fun sortedByName_ignoresCapitalLetters() {
-        val sorted = ClubPeopleRules.sortedByName(listOf(lily, bernice, alex))
+        val sorted = Filter.sortByText(listOf(lily, bernice, alex), true) { person -> person.name }
 
         assertEquals(listOf("u1", "u2", "u3"), uids(sorted))
     }

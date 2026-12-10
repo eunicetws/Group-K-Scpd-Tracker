@@ -1,7 +1,9 @@
-package com.example.myapplication
+package com.example.myapplication.events
 
-import com.example.myapplication.events.EventPeopleRules
-import com.example.myapplication.events.EventPerson
+import com.example.myapplication.Filter
+import com.example.myapplication.Format
+import com.example.myapplication.events.ParticipationManager
+import com.example.myapplication.events.properties.SignUps
 import com.example.myapplication.events.EventStatistics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -27,11 +29,11 @@ class EventStatisticsTest {
         attended: Boolean = false,
         checkIn: Long? = null,
         checkOut: Long? = null
-    ): EventPerson {
-        return EventPerson(uid, name, studentId, school, isClubMember, attended, checkIn, checkOut)
+    ): SignUps {
+        return SignUps(uid, name, studentId, school, isClubMember, attended, checkIn, checkOut)
     }
 
-    private fun uids(people: List<EventPerson>): List<String> {
+    private fun uids(people: List<SignUps>): List<String> {
         val result = mutableListOf<String>()
         for (person in people) {
             result.add(person.uid)
@@ -45,52 +47,52 @@ class EventStatisticsTest {
     fun participants_areThoseMarkedAsAttended() {
         val people = listOf(person("1", attended = true), person("2"), person("3", attended = true))
 
-        assertEquals(listOf("1", "3"), uids(EventPeopleRules.participants(people)))
+        assertEquals(listOf("1", "3"), uids(ParticipationManager.participants(people)))
     }
 
     @Test
     fun search_findsByNameOrStudentId() {
         val people = listOf(person("1", name = "Jason Todd", studentId = "20119033"), person("2", name = "Terry Olsen"))
 
-        assertEquals(listOf("1"), uids(EventPeopleRules.search(people, "jason")))
-        assertEquals(listOf("1"), uids(EventPeopleRules.search(people, "20119")))
+        assertEquals(listOf("1"), uids(Filter.search(people, "jason") { person -> listOf(person.name, person.studentId) }))
+        assertEquals(listOf("1"), uids(Filter.search(people, "20119") { person -> listOf(person.name, person.studentId) }))
     }
 
     @Test
     fun search_blankKeepsEveryone() {
         val people = listOf(person("1"), person("2"))
 
-        assertEquals(2, EventPeopleRules.search(people, "  ").size)
+        assertEquals(2, Filter.search(people, "  ") { person -> listOf(person.name, person.studentId) }.size)
     }
 
     @Test
     fun sortedByName_ignoresCapitalLetters() {
         val people = listOf(person("1", name = "terry"), person("2", name = "Jason"), person("3", name = "Henrik"))
 
-        assertEquals(listOf("3", "2", "1"), uids(EventPeopleRules.sortedByName(people)))
+        assertEquals(listOf("3", "2", "1"), uids(Filter.sortByText(people, true) { person -> person.name }))
     }
 
     // ---------- times ----------
 
     @Test
     fun formatTime_showsDayAndTime() {
-        assertEquals("01/01/00 09:30", EventPeopleRules.formatTime(day + 9 * hour + 30 * minute, utc))
+        assertEquals("01/01/00 09:30", Format.formatTime(day + 9 * hour + 30 * minute, utc))
     }
 
     @Test
     fun formatTime_noTime_isADash() {
-        assertEquals("-", EventPeopleRules.formatTime(null, utc))
+        assertEquals("-", Format.formatTime(null, utc))
     }
 
     @Test
     fun formatForInput_isTheFormTimeFormat() {
-        assertEquals("2000-01-01 09:30", EventPeopleRules.formatForInput(day + 9 * hour + 30 * minute, utc))
-        assertEquals("", EventPeopleRules.formatForInput(null, utc))
+        assertEquals("2000-01-01 09:30", Format.formatForInput(day + 9 * hour + 30 * minute, utc))
+        assertEquals("", Format.formatForInput(null, utc))
     }
 
     @Test
     fun readTimes_readsBothTimes() {
-        val times = EventPeopleRules.readTimes("2000-01-01 09:30", "2000-01-01 11:00", utc)
+        val times = ParticipationManager.readTimes("2000-01-01 09:30", "2000-01-01 11:00", utc)
 
         assertEquals(day + 9 * hour + 30 * minute, times.first)
         assertEquals(day + 11 * hour, times.second)
@@ -99,7 +101,7 @@ class EventStatisticsTest {
 
     @Test
     fun readTimes_blankTimesAreNone() {
-        val times = EventPeopleRules.readTimes("", "  ", utc)
+        val times = ParticipationManager.readTimes("", "  ", utc)
 
         assertEquals(null, times.first)
         assertEquals(null, times.second)
@@ -108,28 +110,28 @@ class EventStatisticsTest {
 
     @Test
     fun readTimes_badCheckIn_saysSo() {
-        val times = EventPeopleRules.readTimes("tomorrow", "", utc)
+        val times = ParticipationManager.readTimes("tomorrow", "", utc)
 
         assertEquals("Check in must look like 2026-10-24 10:30", times.third)
     }
 
     @Test
     fun readTimes_badCheckOut_saysSo() {
-        val times = EventPeopleRules.readTimes("2000-01-01 09:30", "later", utc)
+        val times = ParticipationManager.readTimes("2000-01-01 09:30", "later", utc)
 
         assertEquals("Check out must look like 2026-10-24 10:30", times.third)
     }
 
     @Test
     fun readTimes_checkOutBeforeCheckIn_isNotAllowed() {
-        val times = EventPeopleRules.readTimes("2000-01-01 11:00", "2000-01-01 09:30", utc)
+        val times = ParticipationManager.readTimes("2000-01-01 11:00", "2000-01-01 09:30", utc)
 
         assertEquals("Check out can not be before check in", times.third)
     }
 
     @Test
     fun readTimes_checkOutAtCheckIn_isAllowed() {
-        val times = EventPeopleRules.readTimes("2000-01-01 09:30", "2000-01-01 09:30", utc)
+        val times = ParticipationManager.readTimes("2000-01-01 09:30", "2000-01-01 09:30", utc)
 
         assertEquals(null, times.third)
     }
@@ -265,16 +267,16 @@ class EventStatisticsTest {
     fun averageTimeOfDay_ignoresWhichDayItIs() {
         val times = listOf(day + 10 * hour, day + 5 * 24 * hour + 12 * hour)
 
-        assertEquals("11:00", EventStatistics.averageTimeOfDay(times, utc))
+        assertEquals("11:00", EventStatistics.averageTime(times, utc))
     }
 
     @Test
     fun averageTimeOfDay_noTimes_isADash() {
-        assertEquals("-", EventStatistics.averageTimeOfDay(emptyList(), utc))
+        assertEquals("-", EventStatistics.averageTime(emptyList(), utc))
     }
 
     @Test
     fun averageTimeOfDay_padsHoursAndMinutes() {
-        assertEquals("09:05", EventStatistics.averageTimeOfDay(listOf(day + 9 * hour + 5 * minute), utc))
+        assertEquals("09:05", EventStatistics.averageTime(listOf(day + 9 * hour + 5 * minute), utc))
     }
 }

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.clubs
 
+import com.example.myapplication.Filter
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -82,10 +83,10 @@ fun ClubMembersPage(
 
     val committee = ClubPeopleRules.ofRole(people, MembershipRole.COMMITTEE)
     val members = ClubPeopleRules.ofRole(people, MembershipRole.MEMBER)
-    var shown = ClubPeopleRules.search(members, query)
+    var shown = Filter.search(members, query) { person -> listOf(person.name, person.studentId) }
     var title = "Members"
     if (showCommittee) {
-        shown = ClubPeopleRules.search(committee, query)
+        shown = Filter.search(committee, query) { person -> listOf(person.name, person.studentId) }
         title = "Committee"
     }
 

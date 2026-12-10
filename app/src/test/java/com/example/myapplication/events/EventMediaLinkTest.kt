@@ -1,4 +1,4 @@
-package com.example.myapplication
+package com.example.myapplication.events
 
 import com.example.myapplication.events.EventMedia
 import org.junit.Assert.assertFalse
@@ -44,34 +44,8 @@ class EventMediaLinkTest {
     // ---------- poster size limit ----------
 
     @Test
-    fun fileAtTheLimit_isNotTooLarge() {
-        assertFalse(EventMedia.isPosterSourceTooLarge(EventMedia.MAXIMUM_POSTER_SOURCE_BYTES))
-    }
-
-    @Test
-    fun fileOverTheLimit_isTooLarge() {
-        assertTrue(EventMedia.isPosterSourceTooLarge(EventMedia.MAXIMUM_POSTER_SOURCE_BYTES + 1))
-    }
-
-    @Test
-    fun smallFile_isNotTooLarge() {
-        assertFalse(EventMedia.isPosterSourceTooLarge(200 * 1024L))
-    }
-
-    // some phones do not say the size of a file, it is checked again after it is shrunk
-    @Test
-    fun unknownSize_isNotTooLarge() {
-        assertFalse(EventMedia.isPosterSourceTooLarge(-1L))
-    }
-
-    @Test
-    fun tooLargeMessage_showsTheLimit() {
-        assertTrue(EventMedia.posterTooLargeMessage().contains("300 MB"))
-    }
-
-    @Test
-    fun stillTooBigMessage_showsTheLimit() {
-        assertTrue(EventMedia.posterStillTooBigMessage().contains("600 KB"))
+    fun posterTooBigMessage_showsTheLimit() {
+        assertTrue(EventMedia.POSTER_TOO_BIG.contains("600 KB"))
     }
 
     // the check is only for the start of the text

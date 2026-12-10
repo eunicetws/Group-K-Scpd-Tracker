@@ -15,9 +15,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.events.EventRow
 import com.example.myapplication.ui.events.SeeAllSection
 import com.example.myapplication.ui.AppTab

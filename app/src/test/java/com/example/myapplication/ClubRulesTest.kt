@@ -45,13 +45,13 @@ class ClubRulesTest {
     @Test
     fun popularity_mostMembersFirst() {
         val counts = mapOf("music" to 40, "badminton" to 90)
-        assertEquals(listOf("badminton", "music", "chess"), ids(ClubRules.sortByPopularity(listOf(music, badminton, chess), counts, true)))
-        assertEquals(listOf("chess", "music", "badminton"), ids(ClubRules.sortByPopularity(listOf(music, badminton, chess), counts, false)))
+        assertEquals(listOf("badminton", "music", "chess"), ids(Filter.sortByNumber(listOf(music, badminton, chess), true) { club -> counts.getOrElse(club.id) { 0 } }))
+        assertEquals(listOf("chess", "music", "badminton"), ids(Filter.sortByNumber(listOf(music, badminton, chess), false) { club -> counts.getOrElse(club.id) { 0 } }))
     }
 
     @Test
     fun alphabetical_ignoresCapitals() {
-        assertEquals(listOf("badminton", "chess", "music"), ids(ClubRules.sortAlphabetically(listOf(music, badminton, chess), true)))
-        assertEquals(listOf("music", "chess", "badminton"), ids(ClubRules.sortAlphabetically(listOf(music, badminton, chess), false)))
+        assertEquals(listOf("badminton", "chess", "music"), ids(Filter.sortByText(listOf(music, badminton, chess), true) { club -> club.name }))
+        assertEquals(listOf("music", "chess", "badminton"), ids(Filter.sortByText(listOf(music, badminton, chess), false) { club -> club.name }))
     }
 }

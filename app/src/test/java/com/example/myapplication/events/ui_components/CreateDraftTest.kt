@@ -1,4 +1,4 @@
-package com.example.myapplication
+package com.example.myapplication.events.ui_components
 
 import com.example.myapplication.events.properties.EventField
 import com.example.myapplication.ui.events.component.CreateEventCall
@@ -6,7 +6,9 @@ import com.example.myapplication.ui.events.component.CreateEventViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.Dispatchers
 import org.junit.Test
+import kotlinx.coroutines.CompletableDeferred
 
 class CreateDraftTest {
 
@@ -15,13 +17,32 @@ class CreateDraftTest {
         var calls = 0
         var clubId: String? = null
         var title: String? = null
-        var callback: ((Boolean, String?) -> Unit)? = null
+        var pending: CompletableDeferred<String>? = null
 
-        val call: CreateEventCall = { club, event, _, _, result ->
+        val call: CreateEventCall = { club, event, _, _ ->
             calls++
             this.clubId = club
             this.title = event.title
-            callback = result
+            val answer = CompletableDeferred<String>()
+            pending = answer
+            answer.await()
+        }
+
+        // Finishes the waiting call: success gives back the id, failure throws with the message
+        fun answer(success: Boolean, message: String?) {
+            val waiting = pending
+            if (waiting == null) {
+                return
+            }
+            if (success) {
+                var id = message
+                if (id == null) {
+                    id = "event"
+                }
+                waiting.complete(id)
+            } else {
+                waiting.completeExceptionally(Exception(message))
+            }
         }
     }
 
@@ -30,6 +51,7 @@ class CreateDraftTest {
     private val viewModel = CreateEventViewModel(fakeCreate.call)
 
     init {
+        viewModel.dispatcher = Dispatchers.Unconfined
         viewModel.saveDraftCall = fakeDraft.call
     }
 
@@ -84,7 +106,7 @@ class CreateDraftTest {
         viewModel.onFieldChange(EventField.TITLE, "Jazz Night")
         viewModel.saveDraft("club1")
 
-        fakeDraft.callback?.invoke(true, "event1")
+        fakeDraft.answer(true, "event1")
 
         assertTrue(viewModel.ui.draftSaved)
         assertFalse(viewModel.ui.submitted)
@@ -97,7 +119,7 @@ class CreateDraftTest {
         viewModel.onFieldChange(EventField.TITLE, "Jazz Night")
         viewModel.saveDraft("club1")
 
-        fakeDraft.callback?.invoke(false, "No network")
+        fakeDraft.answer(false, "No network")
 
         assertFalse(viewModel.ui.draftSaved)
         assertFalse(viewModel.ui.isSubmitting)
@@ -110,7 +132,7 @@ class CreateDraftTest {
         viewModel.onFieldChange(EventField.TITLE, "Jazz Night")
         viewModel.saveDraft("club1")
 
-        fakeDraft.callback?.invoke(false, null)
+        fakeDraft.answer(false, null)
 
         assertEquals("Could not save the draft", viewModel.ui.message)
     }

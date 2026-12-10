@@ -56,13 +56,16 @@ fun MainApp(
     var popup by remember { mutableStateOf<String?>(null) }
 
     //Set reminders again for signed-up events, and show new event reminders as a pop-up while the app is open
+    LaunchedEffect(Unit) {
+        val user = AuthManager.currentUser
+        if (user != null && !PhoneNotifications.needsPermission(context)) {
+            EventReminders.scheduleAll(context, user.uid)
+        }
+    }
     DisposableEffect(Unit) {
         val user = AuthManager.currentUser
         var listener: ListenerRegistration? = null
         if (user != null) {
-            if (!PhoneNotifications.needsPermission(context)) {
-                EventReminders.scheduleAll(context, user.uid)
-            }
             listener = AppNotificationManager.listenForNew(user.uid) { notification ->
                 if (!ReminderRules.isError(notification)) {
                     popup = notification
@@ -113,7 +116,7 @@ private fun StudentApp(
 
     val discoverPage: @Composable () -> Unit = { DiscoverTab() }
     val calendarPage: @Composable () -> Unit = { CalendarTab() }
-    val scanPage: @Composable () -> Unit = { ComingSoon("Check In") }
+    val scanPage: @Composable () -> Unit = { AttendancePage() }
     val clubsPage: @Composable () -> Unit = { ClubsTab() }
     val profilePage: @Composable () -> Unit = { ProfileTab(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut) }
 
@@ -157,6 +160,9 @@ private fun CommitteeApp(
 ) {
     var tab by rememberSaveable { mutableStateOf(CommitteeTab.Events) }
 
+    // Offline, Scan Attendance opens the attendance page. Back, or coming online, returns to the committee pages
+    var scanningOffline by remember { mutableStateOf(false) }
+
     // An approved event has its own footer, and asks for this one to be hidden while the event is open
     var footerHidden by remember { mutableStateOf(false) }
     val setFooterHidden: (Boolean) -> Unit = { hidden -> footerHidden = hidden }
@@ -171,8 +177,11 @@ private fun CommitteeApp(
             contentWindowInsets = WindowInsets(0, 0, 0, 0)
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
-                if (!online) {
-                    Offline()
+                if (!online && scanningOffline) {
+                    BackHandler { scanningOffline = false }
+                    AttendancePage()
+                } else if (!online) {
+                    Offline(onScanAttendance = { scanningOffline = true })
                 } else if (tab == CommitteeTab.Events) {
                     CommitteeEventsTab(clubId = clubId)
                 } else if (tab == CommitteeTab.Calendar) {
@@ -365,7 +374,7 @@ fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             if (tab == AppTab.Scan) {
-                ComingSoon("Scan Attendance")
+                AttendancePage()
             } else if (!online) {
                 Offline(onScanAttendance = { tab = AppTab.Scan })
             } else {
@@ -376,6 +385,14 @@ fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
             }
         }
     }
+}
+
+/**
+ * The page for scanning attendance, the same for students, committee and logged out users. It works offline.
+ */
+@Composable
+private fun AttendancePage() {
+    ComingSoon("Scan Attendance")
 }
 
 //A page opened on top of a tab: an event's details or a club's page

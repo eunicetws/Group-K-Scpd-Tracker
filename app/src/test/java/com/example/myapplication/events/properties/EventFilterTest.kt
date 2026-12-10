@@ -1,7 +1,8 @@
-package com.example.myapplication
+package com.example.myapplication.events.properties
 
+import com.example.myapplication.Filter
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -65,12 +66,12 @@ class EventFilterTest {
 
     @Test
     fun popularity_mostFirst() {
-        assertEquals(listOf("2", "4", "1", "3"), ids(EventRules.sortByPopularity(listOf(music, sports, drama, old), true)))
+        assertEquals(listOf("2", "4", "1", "3"), ids(Filter.sortByNumber(listOf(music, sports, drama, old), true) { event -> event.bookedCount }))
     }
 
     @Test
     fun popularity_leastFirst() {
-        assertEquals(listOf("3", "1", "4", "2"), ids(EventRules.sortByPopularity(listOf(music, sports, drama, old), false)))
+        assertEquals(listOf("3", "1", "4", "2"), ids(Filter.sortByNumber(listOf(music, sports, drama, old), false) { event -> event.bookedCount }))
     }
 
     @Test

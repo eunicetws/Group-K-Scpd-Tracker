@@ -1,7 +1,7 @@
-package com.example.myapplication
+package com.example.myapplication.events.properties
 
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

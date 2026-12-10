@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventSession
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.events.component.PosterImage
 import com.example.myapplication.ui.theme.Navy
