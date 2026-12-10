@@ -1,11 +1,11 @@
-package com.example.myapplication
+package com.example.myapplication.events.ui_components
 
+import com.example.myapplication.Format
 import com.example.myapplication.events.properties.EventField
-import com.example.myapplication.events.EventForm
 import com.example.myapplication.events.properties.EventSession
-import com.example.myapplication.events.FileKind
-import com.example.myapplication.events.FileUpload
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.FileKind
+import com.example.myapplication.events.properties.FileUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.events.component.CreateEventCall
 import com.example.myapplication.ui.events.component.CreateEventViewModel
 import org.junit.Assert.assertEquals
@@ -13,7 +13,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.Dispatchers
 import org.junit.Test
+import kotlinx.coroutines.CompletableDeferred
 
 class CreateEventViewModelTest {
 
@@ -24,26 +26,49 @@ class CreateEventViewModelTest {
         var capacity: Int? = null
         var posters: List<PosterUpload> = emptyList()
         var sessions = 0
-        var callback: ((Boolean, String?) -> Unit)? = null
+        var pending: CompletableDeferred<String>? = null
 
-        val call: CreateEventCall = { club, event, posters, _, result ->
+        val call: CreateEventCall = { club, event, posters, _ ->
             calls++
             this.clubId = club
             this.title = event.title
             this.capacity = event.capacity
             this.posters = posters
             this.sessions = event.sessions.size
-            callback = result
+            val answer = CompletableDeferred<String>()
+            pending = answer
+            answer.await()
+        }
+
+        // Finishes the waiting call: success gives back the id, failure throws with the message
+        fun answer(success: Boolean, message: String?) {
+            val waiting = pending
+            if (waiting == null) {
+                return
+            }
+            if (success) {
+                var id = message
+                if (id == null) {
+                    id = "event"
+                }
+                waiting.complete(id)
+            } else {
+                waiting.completeExceptionally(Exception(message))
+            }
         }
     }
 
     private val fake = FakeCreate()
     private val vm = CreateEventViewModel(fake.call)
 
+    init {
+        vm.dispatcher = Dispatchers.Unconfined
+    }
+
     // Far-future dates so the test does not depend on today's date.
     private fun date(start: String, end: String): EventSession {
-        val startTime = EventForm.toFormattedDate(start)!!
-        val endTime = EventForm.toFormattedDate(end)!!
+        val startTime = Format.toFormattedDate(start)!!
+        val endTime = Format.toFormattedDate(end)!!
         check(startTime > System.currentTimeMillis())
         return EventSession(startTime, endTime)
     }
@@ -80,7 +105,7 @@ class CreateEventViewModelTest {
     @Test fun success_clearsTheFormAndShowsSubmitted() {
         fillValidForm()
         vm.submit("club1")
-        fake.callback!!.invoke(true, "event123")
+        fake.answer(true, "event123")
         assertTrue(vm.ui.submitted)
         assertFalse(vm.ui.isSubmitting)
         assertEquals("", vm.ui.form.title)
@@ -89,7 +114,7 @@ class CreateEventViewModelTest {
     @Test fun failure_keepsTheFormAndShowsTheMessage() {
         fillValidForm()
         vm.submit("club1")
-        fake.callback!!.invoke(false, "You are not a committee member of this club")
+        fake.answer(false, "You are not a committee member of this club")
         assertEquals("You are not a committee member of this club", vm.ui.message)
         assertEquals("Hackathon", vm.ui.form.title)
         assertFalse(vm.ui.isSubmitting)
@@ -99,7 +124,7 @@ class CreateEventViewModelTest {
     @Test fun failureWithoutAMessage_usesADefault() {
         fillValidForm()
         vm.submit("club1")
-        fake.callback!!.invoke(false, null)
+        fake.answer(false, null)
         assertNotNull(vm.ui.message)
     }
 

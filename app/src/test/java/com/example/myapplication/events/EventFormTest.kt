@@ -1,5 +1,6 @@
-package com.example.myapplication
+package com.example.myapplication.events
 
+import com.example.myapplication.Format
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventForm
 import com.example.myapplication.events.properties.EventSession
@@ -25,55 +26,55 @@ class EventFormTest {
 
     @Test
     fun parseDateTime_readsADate() {
-        assertEquals(firstOfJanuary2000, EventForm.toFormattedDate("2000-01-01 00:00", utc))
+        assertEquals(firstOfJanuary2000, Format.toFormattedDate("2000-01-01 00:00", utc))
     }
 
     @Test
     fun parseDateTime_readsHoursAndMinutes() {
         val expected = firstOfJanuary2000 + hour + 30 * 60 * 1000L
 
-        assertEquals(expected, EventForm.toFormattedDate("2000-01-01 01:30", utc))
+        assertEquals(expected, Format.toFormattedDate("2000-01-01 01:30", utc))
     }
 
     // 08:00 in Malaysia is midnight in UTC
     @Test
     fun parseDateTime_usesTheGivenTimeZone() {
-        assertEquals(firstOfJanuary2000, EventForm.toFormattedDate("2000-01-01 08:00", malaysia))
+        assertEquals(firstOfJanuary2000, Format.toFormattedDate("2000-01-01 08:00", malaysia))
     }
 
     @Test
     fun parseDateTime_ignoresSpacesAroundTheText() {
-        assertEquals(firstOfJanuary2000, EventForm.toFormattedDate("  2000-01-01 00:00  ", utc))
+        assertEquals(firstOfJanuary2000, Format.toFormattedDate("  2000-01-01 00:00  ", utc))
     }
 
     @Test
     fun parseDateTime_rejectsBlankText() {
-        assertNull(EventForm.toFormattedDate("", utc))
-        assertNull(EventForm.toFormattedDate("   ", utc))
+        assertNull(Format.toFormattedDate("", utc))
+        assertNull(Format.toFormattedDate("   ", utc))
     }
 
     @Test
     fun parseDateTime_rejectsTheWrongFormat() {
-        assertNull(EventForm.toFormattedDate("01/01/2000 10:00", utc))
-        assertNull(EventForm.toFormattedDate("2000-01-01", utc))
+        assertNull(Format.toFormattedDate("01/01/2000 10:00", utc))
+        assertNull(Format.toFormattedDate("2000-01-01", utc))
     }
 
     // anything left at the back means it was not typed correctly
     @Test
     fun parseDateTime_rejectsExtraTextAtTheBack() {
-        assertNull(EventForm.toFormattedDate("2000-01-01 10:00 pm", utc))
+        assertNull(Format.toFormattedDate("2000-01-01 10:00 pm", utc))
     }
 
     // 30 February does not exist
     @Test
     fun parseDateTime_rejectsADayThatDoesNotExist() {
-        assertNull(EventForm.toFormattedDate("2000-02-30 10:00", utc))
+        assertNull(Format.toFormattedDate("2000-02-30 10:00", utc))
     }
 
     @Test
     fun parseDateTime_rejectsATimeThatDoesNotExist() {
-        assertNull(EventForm.toFormattedDate("2000-01-01 25:00", utc))
-        assertNull(EventForm.toFormattedDate("2000-01-01 10:75", utc))
+        assertNull(Format.toFormattedDate("2000-01-01 25:00", utc))
+        assertNull(Format.toFormattedDate("2000-01-01 10:75", utc))
     }
 
     // ---------- formatSession ----------
@@ -82,21 +83,21 @@ class EventFormTest {
     fun formatSession_sameDay_showsTheDayOnce() {
         val session = EventSession(firstOfJanuary2000 + 9 * hour, firstOfJanuary2000 + 11 * hour)
 
-        assertEquals("01/01/2000, 09:00 - 11:00", EventForm.formatSession(session, utc))
+        assertEquals("01/01/2000, 09:00 - 11:00", Format.formatSession(session, utc))
     }
 
     @Test
     fun formatSession_overMidnight_showsBothDays() {
         val session = EventSession(firstOfJanuary2000 + 22 * hour, firstOfJanuary2000 + 25 * hour)
 
-        assertEquals("01/01/2000, 22:00 - 02/01/2000, 01:00", EventForm.formatSession(session, utc))
+        assertEquals("01/01/2000, 22:00 - 02/01/2000, 01:00", Format.formatSession(session, utc))
     }
 
     @Test
     fun formatSession_usesTheGivenTimeZone() {
         val session = EventSession(firstOfJanuary2000, firstOfJanuary2000 + 2 * hour)
 
-        assertEquals("01/01/2000, 08:00 - 10:00", EventForm.formatSession(session, malaysia))
+        assertEquals("01/01/2000, 08:00 - 10:00", Format.formatSession(session, malaysia))
     }
 
     // ---------- makeSession ----------
@@ -126,32 +127,7 @@ class EventFormTest {
         assertEquals(firstOfJanuary2000 + 10 * hour + 45 * 60 * 1000L, session.endTime)
     }
 
-    // ---------- fromEvent, formatPrice and formatWholeNumber ----------
-
-    @Test
-    fun formatPrice_freeIsBlank() {
-        assertEquals("", EventForm.formatPrice(0.0))
-    }
-
-    @Test
-    fun formatPrice_wholeRinggitHasNoDecimals() {
-        assertEquals("12", EventForm.formatPrice(12.0))
-    }
-
-    @Test
-    fun formatPrice_senKeepsTwoDecimals() {
-        assertEquals("12.50", EventForm.formatPrice(12.5))
-        assertEquals("0.05", EventForm.formatPrice(0.05))
-    }
-
-    // what the form shows must be read back as the same price
-    @Test
-    fun formatPrice_isReadBackBySameValue() {
-        val prices = listOf(0.0, 5.0, 12.5, 12.55, 0.05, 9999.99)
-        for (price in prices) {
-            assertEquals(price, EventForm.parsePrice(EventForm.formatPrice(price)))
-        }
-    }
+    // ---------- fromEvent and formatWholeNumber ----------
 
     @Test
     fun formatWholeNumber_zeroIsBlank() {
@@ -170,8 +146,6 @@ class EventFormTest {
             sessions = listOf(session),
             capacity = 50,
             pointsRequested = 2,
-            memberPrice = 12.5,
-            nonMemberPrice = 20.0,
             targetParticipants = 40,
             category = "Music",
             activityType = "Festive"
@@ -185,8 +159,6 @@ class EventFormTest {
         assertEquals(listOf(session), form.sessions)
         assertEquals("50", form.capacity)
         assertEquals("2", form.points)
-        assertEquals("12.50", form.memberPrice)
-        assertEquals("20", form.nonMemberPrice)
         assertEquals("40", form.targetParticipants)
         assertEquals("Music", form.category)
         assertEquals("Festive", form.activityType)
@@ -200,7 +172,6 @@ class EventFormTest {
         assertEquals("Jazz Night", form.title)
         assertEquals("", form.capacity)
         assertEquals("", form.points)
-        assertEquals("", form.memberPrice)
         assertEquals("", form.targetParticipants)
         assertTrue(form.sessions.isEmpty())
     }
@@ -219,11 +190,11 @@ class EventFormTest {
 
     @Test
     fun formatDay_usesDayMonthYearByDefault() {
-        assertEquals("01/01/2000", EventForm.formatDay(firstOfJanuary2000))
+        assertEquals("01/01/2000", Format.formatDay(firstOfJanuary2000))
     }
 
     @Test
     fun formatDay_canUseAnotherPattern() {
-        assertEquals("2000-01-01", EventForm.formatDay(firstOfJanuary2000, "yyyy-MM-dd"))
+        assertEquals("2000-01-01", Format.formatDay(firstOfJanuary2000, "yyyy-MM-dd"))
     }
 }

@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.events
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -30,15 +32,15 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.Format
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.EventForm
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.FileKind
-import com.example.myapplication.events.FileUpload
-import com.example.myapplication.events.PosterUpload
-import com.example.myapplication.participations.ParticipationManager
+import com.example.myapplication.events.properties.FileKind
+import com.example.myapplication.events.properties.FileUpload
+import com.example.myapplication.events.properties.PosterUpload
+import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.ui.clubs.Club
 import com.example.myapplication.ui.clubs.ClubLogo
 import com.example.myapplication.ui.components.HeaderBack
@@ -261,19 +263,12 @@ fun ClubEventReadOnlyPage(
             DetailRow("Date, Time", null) {
                 Column {
                     for (session in eventSessions(event)) {
-                        Text(EventForm.formatSession(session), style = BodyStyle)
+                        Text(Format.formatSession(session), style = BodyStyle)
                     }
                 }
             }
             DetailRow("Venue", null) {
                 Text(event.venue, style = BodyStyle)
-            }
-            DetailRow("Price", null) {
-                Column {
-                    for (line in priceLines(event)) {
-                        Text(line, style = BodyStyle)
-                    }
-                }
             }
             DetailRow("Scpd", null) {
                 Text(event.pointsRequested.toString(), style = BodyStyle)
@@ -431,34 +426,27 @@ internal fun ClubEventReadOnlyPageFirebase(
     var club by remember { mutableStateOf<Club?>(null) }
     var actualParticipants by remember { mutableStateOf<Int?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(event.id) {
         if (inPreviewPane) {
             return@LaunchedEffect
         }
-        EventManager.getPosters(event.id) { loadedPosters, error ->
-            posters = loadedPosters
-            if (error != null) {
-                message = error
-            }
-        }
-        EventManager.getFiles(event.id) { loadedFiles, error ->
-            files = loadedFiles
-            if (error != null) {
-                message = error
-            }
-        }
         FirebaseFirestore.getInstance().collection("clubs").document(event.clubId).get()
             .addOnSuccessListener { clubDocument ->
                 club = clubDocument.toObject(Club::class.java)
             }
-        if (event.status == EventStatus.APPROVED) {
-            ParticipationManager.countAttended(event.id) { attended, error ->
-                actualParticipants = attended
-                if (error != null) {
-                    message = error
-                }
+
+        // Posters, files and how many came, an error is shown and what did load is kept
+        try {
+            posters = EventManager.getPosters(event.id)
+            files = EventManager.getFiles(event.id)
+            if (event.status == EventStatus.APPROVED) {
+                actualParticipants = ParticipationManager.countAttended(event.id)
             }
+        } catch (e: Exception) {
+            print("Error: $e")
+            message = e.message
         }
     }
 
@@ -476,23 +464,29 @@ internal fun ClubEventReadOnlyPageFirebase(
             if (clubId == null) {
                 message = "Only Committee can resubmit"
             } else {
-                EventManager.resubmit(event.id, clubId) { success, error ->
-                    if (success) {
+                scope.launch {
+                    try {
+                        EventManager.resubmit(event.id)
                         onResubmitted()
-                    } else if (error == null) {
-                        message = "Could not resubmit the event"
-                    } else {
+                    } catch (e: Exception) {
+                        print("Error: $e")
+                        var error = e.message
+                        if (error == null) {
+                            error = "Could not resubmit the event"
+                        }
                         message = error
                     }
                 }
             }
         },
         onCancelEvent = {
-            EventManager.cancelEvent(event.id) { success, error ->
-                if (success) {
+            scope.launch {
+                try {
+                    EventManager.cancelEvent(event.id)
                     onCancelled()
-                } else {
-                    message = error
+                } catch (e: Exception) {
+                    print("Error: $e")
+                    message = e.message
                 }
             }
         }

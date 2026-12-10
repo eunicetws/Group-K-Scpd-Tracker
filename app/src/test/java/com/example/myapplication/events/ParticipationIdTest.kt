@@ -1,6 +1,6 @@
-package com.example.myapplication
+package com.example.myapplication.events
 
-import com.example.myapplication.participations.ParticipationManager
+import com.example.myapplication.events.ParticipationManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

@@ -1,10 +1,10 @@
-package com.example.myapplication
+package com.example.myapplication.events
 
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.participations.Participation
-import com.example.myapplication.participations.ParticipationManager
+import com.example.myapplication.events.properties.Participants
+import com.example.myapplication.events.ParticipationManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -16,8 +16,8 @@ class ParticipationTest {
     private val start = 1_000_000_000L
     private val end = start + 120 * minute
     private val event = Event(id = "event1", startTime = start, endTime = end, status = EventStatus.APPROVED)
-    private val signedUp = Participation(uid = "user1", eventId = "event1", attended = false)
-    private val attended = Participation(uid = "user1", eventId = "event1", attended = true)
+    private val signedUp = Participants(uid = "user1", eventId = "event1", attended = false)
+    private val attended = Participants(uid = "user1", eventId = "event1", attended = true)
 
     @Test
     fun participationId_isEventThenUser() {
@@ -50,7 +50,7 @@ class ParticipationTest {
 
     @Test
     fun otherEventsParticipation_doesNotCount() {
-        val other = Participation(uid = "user1", eventId = "event2", attended = true)
+        val other = Participants(uid = "user1", eventId = "event2", attended = true)
         assertFalse(EventRules.isStillRegistered(other, event, start))
         assertFalse(EventRules.isPreviouslyJoined(other, event, end))
     }

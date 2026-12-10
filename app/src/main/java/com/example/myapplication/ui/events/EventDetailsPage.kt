@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.events
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -35,19 +37,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
+import com.example.myapplication.Format
 import com.example.myapplication.R
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.EventForm
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.notifications.AppNotificationManager
 import com.example.myapplication.notifications.EventReminders
 import com.example.myapplication.notifications.PhoneNotifications
 import com.example.myapplication.notifications.ReminderRules
-import com.example.myapplication.participations.ParticipationManager
+import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.ui.clubs.Club
 import com.example.myapplication.ui.clubs.ClubLogo
 import com.example.myapplication.ui.components.DelayedLoading
@@ -68,7 +70,6 @@ import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.PageTitleStyle
 import com.example.myapplication.ui.theme.White
-import java.util.Locale
 
 /**
  * Params: event, posters, club, isSignedUp, modifier, message (error to show), onBack, onSignUp, onCancel, onClubClick
@@ -142,19 +143,12 @@ fun EventDetailsPage(
             DetailRow("Date, Time", null) {
                 Column {
                     for (session in eventSessions(event)) {
-                        Text(EventForm.formatSession(session), style = BodyStyle)
+                        Text(Format.formatSession(session), style = BodyStyle)
                     }
                 }
             }
             DetailRow("Venue", null) {
                 Text(event.venue, style = BodyStyle)
-            }
-            DetailRow("Price", null) {
-                Column {
-                    for (line in priceLines(event)) {
-                        Text(line, style = BodyStyle)
-                    }
-                }
             }
             DetailRow("Scpd", null) {
                 Text(event.pointsRequested.toString(), style = BodyStyle)
@@ -210,39 +204,6 @@ internal fun eventSessions(event: Event): List<EventSession> {
 }
 
 /**
- * Params: price
- *
- * "Free" for 0, otherwise the price in ringgit, e.g. "RM30".
- */
-private fun priceText(price: Double): String {
-    if (price <= 0.0) {
-        return "Free"
-    }
-    if (price == Math.floor(price)) {
-        return "RM" + price.toLong()
-    }
-    return String.format(Locale.US, "RM%.2f", price)
-}
-
-/**
- * Params: event
- *
- * One price line if members and non-members pay the same, otherwise one line each.
- */
-internal fun priceLines(event: Event): List<String> {
-    if (event.memberPrice == event.nonMemberPrice) {
-        if (event.memberPrice <= 0.0) {
-            return listOf("Free")
-        }
-        return listOf(priceText(event.memberPrice) + " per person")
-    }
-    return listOf(
-        "Member: " + priceText(event.memberPrice),
-        "Non-member: " + priceText(event.nonMemberPrice)
-    )
-}
-
-/**
  * Params: event, club, modifier, onBack, onBookedChange (new bookedCount after signing up or cancelling), onClubClick
  *
  * Loads the event's posters and the user's sign-up, and saves Sign Up and Cancel to Firestore.
@@ -263,6 +224,7 @@ fun EventDetailsPageFirebase(
     var popup by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val actionScope = rememberCoroutineScope()
 
     BackHandler { onBack() }
 
@@ -282,20 +244,22 @@ fun EventDetailsPageFirebase(
             popup = "Please log in first"
         } else if (!saving) {
             saving = true
-            ParticipationManager.signUp(event.id, user.uid) { success, error ->
-                saving = false
-                if (success) {
+            actionScope.launch {
+                try {
+                    ParticipationManager.signUp(event.id, user.uid)
                     isSignedUp = true
                     booked = booked + 1
                     onBookedChange(booked)
                     EventReminders.schedule(context, event)
-                } else {
-                    var reason = error
+                } catch (e: Exception) {
+                    print("Error: $e")
+                    var reason = e.message
                     if (reason == null) {
                         reason = "please try again"
                     }
                     showError("Unable to join " + event.title + ": " + reason)
                 }
+                saving = false
             }
         }
     }
@@ -310,12 +274,16 @@ fun EventDetailsPageFirebase(
         if (inPreviewPane) {
             return@LaunchedEffect
         }
-        EventManager.getPosters(event.id) { loadedPosters, _ -> posters = loadedPosters }
         // A student opened the event, so it counts as one view on its Event Statistics page
         EventManager.recordView(event.id)
-        val user = AuthManager.currentUser
-        if (user != null) {
-            ParticipationManager.isSignedUp(event.id, user.uid) { signedUp -> isSignedUp = signedUp }
+        try {
+            posters = EventManager.getPosters(event.id)
+            val user = AuthManager.currentUser
+            if (user != null) {
+                isSignedUp = ParticipationManager.isSignedUp(event.id, user.uid)
+            }
+        } catch (e: Exception) {
+            print("Error: $e")
         }
     }
 
@@ -374,10 +342,10 @@ fun EventDetailsPageFirebase(
  */
 private fun sampleEvent(): Event {
     val sessions = mutableListOf<EventSession>()
-    val firstStart = EventForm.toFormattedDate("2026-10-24 12:00")
-    val firstEnd = EventForm.toFormattedDate("2026-10-24 13:00")
-    val secondStart = EventForm.toFormattedDate("2026-10-25 21:00")
-    val secondEnd = EventForm.toFormattedDate("2026-10-25 23:00")
+    val firstStart = Format.toFormattedDate("2026-10-24 12:00")
+    val firstEnd = Format.toFormattedDate("2026-10-24 13:00")
+    val secondStart = Format.toFormattedDate("2026-10-25 21:00")
+    val secondEnd = Format.toFormattedDate("2026-10-25 23:00")
     if (firstStart != null && firstEnd != null && secondStart != null && secondEnd != null) {
         sessions.add(EventSession(firstStart, firstEnd))
         sessions.add(EventSession(secondStart, secondEnd))
@@ -396,8 +364,6 @@ private fun sampleEvent(): Event {
         endTime = endTime,
         sessions = sessions,
         venue = "F3C09",
-        memberPrice = 30.0,
-        nonMemberPrice = 30.0,
         pointsRequested = 2,
         description = "A whole new world is waiting for you. Step into a realm where magic meets melody! We are thrilled to invite you to Music Festival.",
         capacity = 100,
@@ -452,7 +418,7 @@ fun EventDetailsPageSignedUpPreview() {
 fun EventDetailsPageFullPreview() {
     MyApplicationTheme {
         EventDetailsPage(
-            event = sampleEvent().copy(bookedCount = 100, memberPrice = 30.0, nonMemberPrice = 35.0),
+            event = sampleEvent().copy(bookedCount = 100),
             posters = samplePosters(),
             club = Club(id = "music", name = "Music Society"),
             isSignedUp = false

@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.events
 
+import kotlinx.coroutines.launch
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -31,9 +32,9 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderDiscover
 import com.example.myapplication.ui.theme.ErrorStyle
@@ -182,18 +183,30 @@ fun ClubEventsPageFirebase(
         }
 
         loading = true
-        EventManager.getClubEvents(clubId) { loadedEvents, error ->
-            events = loadedEvents
-            message = error
-            loading = false
-            for (event in loadedEvents) {
-                EventManager.getFirstPoster(event.id) { poster ->
-                    if (poster != null) {
-                        val updated = posters.toMutableMap()
-                        updated[event.id] = poster
-                        posters = updated
-                    }
+        // Load the club's events
+        var loadedEvents = listOf<Event>()
+        var error: String? = null
+        try {
+            loadedEvents = EventManager.getClubEvents(clubId)
+        } catch (e: Exception) {
+            print("Error: $e")
+            error = e.message
+        }
+        events = loadedEvents
+        message = error
+        loading = false
+
+        // Then each event's first poster
+        for (event in loadedEvents) {
+            try {
+                val poster = EventManager.getFirstPoster(event.id)
+                if (poster != null) {
+                    val updated = posters.toMutableMap()
+                    updated[event.id] = poster
+                    posters = updated
                 }
+            } catch (e: Exception) {
+                print("Error: $e")
             }
         }
     }

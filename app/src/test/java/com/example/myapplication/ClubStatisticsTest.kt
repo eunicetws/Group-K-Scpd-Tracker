@@ -2,7 +2,7 @@ package com.example.myapplication
 
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.participations.Participation
+import com.example.myapplication.events.properties.Participants
 import com.example.myapplication.ui.clubs.ClubStatistics
 import com.example.myapplication.ui.clubs.EventStat
 import org.junit.Assert.assertEquals
@@ -53,8 +53,8 @@ class ClubStatisticsTest {
         return EventStat(event(id, start, activityType, target), participants, members)
     }
 
-    private fun attended(uid: String, eventId: String): Participation {
-        return Participation(uid = uid, eventId = eventId, attended = true)
+    private fun attended(uid: String, eventId: String): Participants {
+        return Participants(uid = uid, eventId = eventId, attended = true)
     }
 
     // ---------- buildEventStats ----------
@@ -66,7 +66,7 @@ class ClubStatisticsTest {
         val participations = listOf(
             attended("a", "1"),
             attended("b", "1"),
-            Participation(uid = "c", eventId = "1", attended = false)
+            Participants(uid = "c", eventId = "1", attended = false)
         )
 
         val stats = ClubStatistics.buildEventStats(events, participations, emptySet(), now)
@@ -78,8 +78,8 @@ class ClubStatisticsTest {
     fun signUpsWhoAreNotMembers_areNotCountedAsMembers() {
         val events = listOf(event("1", january2000))
         val participations = listOf(
-            Participation(uid = "a", eventId = "1", attended = false),
-            Participation(uid = "b", eventId = "1", attended = false)
+            Participants(uid = "a", eventId = "1", attended = false),
+            Participants(uid = "b", eventId = "1", attended = false)
         )
 
         val stats = ClubStatistics.buildEventStats(events, participations, setOf("a"), now)

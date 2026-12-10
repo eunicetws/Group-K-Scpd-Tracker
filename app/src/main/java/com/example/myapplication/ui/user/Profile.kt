@@ -20,22 +20,23 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.Role
 import com.example.myapplication.courses.CourseManager
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.example.myapplication.login.AuthManager
 import com.example.myapplication.ui.components.Header
 import androidx.activity.compose.BackHandler
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.PosterUpload
-import com.example.myapplication.participations.Participation
+import com.example.myapplication.events.properties.PosterUpload
+import com.example.myapplication.events.properties.Participants
 import com.example.myapplication.ui.clubs.Club
 import com.example.myapplication.ui.events.EventRow
 import com.example.myapplication.ui.events.SeeAllEventsPage
 import com.example.myapplication.ui.events.SeeAllSection
 import com.example.myapplication.memberships.Membership
-import com.example.myapplication.participations.ParticipationManager
+import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.memberships.MembershipManager
 import com.example.myapplication.memberships.MembershipRole
 import com.example.myapplication.ui.components.DelayedLoading
@@ -77,7 +78,7 @@ fun Profile(
     var switching by remember { mutableStateOf(false) }
     var committeeClubs by remember { mutableStateOf<List<Membership>>(emptyList()) }
     var clubNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var participations by remember { mutableStateOf<List<Participation>>(emptyList()) }
+    var participations by remember { mutableStateOf<List<Participants>>(emptyList()) }
     var events by remember { mutableStateOf<List<Event>>(emptyList()) }
     var clubs by remember { mutableStateOf<Map<String, Club>>(emptyMap()) }
     var posters by remember { mutableStateOf<Map<String, PosterUpload>>(emptyMap()) }
@@ -100,6 +101,7 @@ fun Profile(
 
             // Events the user signed up for and attended
             loadProfileEvents(
+                scope = this,
                 uid = user.uid,
                 onLoaded = { loadedParticipations, loadedEvents, loadedClubs ->
                     participations = loadedParticipations
@@ -259,42 +261,55 @@ fun Profile(
  * Loads the user's sign-ups, then their events and every club. Posters arrive afterwards through onPoster.
  */
 private fun loadProfileEvents(
+    scope: CoroutineScope,
     uid: String,
-    onLoaded: (List<Participation>, List<Event>, Map<String, Club>) -> Unit,
+    onLoaded: (List<Participants>, List<Event>, Map<String, Club>) -> Unit,
     onPoster: (String, PosterUpload) -> Unit
 ) {
-    ParticipationManager.getParticipations(uid) { participations, _ ->
-        // Look up the events
-        val eventIds = mutableListOf<String>()
-        for ((_, eventId) in participations) {
-            eventIds.add(eventId)
+    scope.launch {
+        // Look up the user's sign-ups and their events
+        var participations = listOf<Participants>()
+        var events = listOf<Event>()
+        try {
+            participations = ParticipationManager.getSignUps(uid)
+            val eventIds = mutableListOf<String>()
+            for ((_, eventId) in participations) {
+                eventIds.add(eventId)
+            }
+            events = EventManager.getEventsByIds(eventIds)
+        } catch (e: Exception) {
+            print("Error: $e")
         }
-        EventManager.getEventsByIds(eventIds) { events, _ ->
-            // Look up the clubs, for logos and names
-            FirebaseFirestore.getInstance().collection("clubs").get()
-                .addOnSuccessListener { snapshot ->
-                    val clubs = mutableMapOf<String, Club>()
-                    for (doc in snapshot.documents) {
-                        val club = doc.toObject(Club::class.java)
-                        if (club != null) {
-                            clubs[doc.id] = club
-                        }
-                    }
-                    onLoaded(participations, events, clubs)
 
-                    // First posters, the same as Discover
+        // Look up the clubs, for logos and names
+        FirebaseFirestore.getInstance().collection("clubs").get()
+            .addOnSuccessListener { snapshot ->
+                val clubs = mutableMapOf<String, Club>()
+                for (doc in snapshot.documents) {
+                    val club = doc.toObject(Club::class.java)
+                    if (club != null) {
+                        clubs[doc.id] = club
+                    }
+                }
+                onLoaded(participations, events, clubs)
+
+                // First posters, the same as Discover
+                scope.launch {
                     for ((id) in events) {
-                        EventManager.getFirstPoster(id) { poster ->
+                        try {
+                            val poster = EventManager.getFirstPoster(id)
                             if (poster != null) {
                                 onPoster(id, poster)
                             }
+                        } catch (e: Exception) {
+                            print("Error: $e")
                         }
                     }
                 }
-                .addOnFailureListener { e ->
-                    print("Error: $e")
-                }
-        }
+            }
+            .addOnFailureListener { e ->
+                print("Error: $e")
+            }
     }
 }
 
@@ -303,7 +318,7 @@ private fun loadProfileEvents(
  *
  * The user's sign-up for this event, or null if they did not sign up.
  */
-private fun participationFor(participations: List<Participation>, event: Event): Participation? {
+private fun participationFor(participations: List<Participants>, event: Event): Participants? {
     for (participation in participations) {
         if (participation.eventId == event.id) {
             return participation
@@ -325,7 +340,7 @@ fun ProfileContent(
     onClubChange: (String) -> Unit = {},
     onSignOut: () -> Unit = {},
     events: List<Event> = emptyList(),
-    participations: List<Participation> = emptyList(),
+    participations: List<Participants> = emptyList(),
     clubs: Map<String, Club> = emptyMap(),
     posters: Map<String, PosterUpload> = emptyMap(),
     now: Long = System.currentTimeMillis(),
@@ -541,10 +556,10 @@ fun ProfilePreview() {
         Event(id = "4", clubId = "music", title = "Saranam", startTime = now - 48 * hour, endTime = now - 45 * hour, status = EventStatus.APPROVED)
     )
     val participations = listOf(
-        Participation(uid = "user1", eventId = "1"),
-        Participation(uid = "user1", eventId = "2"),
-        Participation(uid = "user1", eventId = "3", attended = true),
-        Participation(uid = "user1", eventId = "4", attended = true)
+        Participants(uid = "user1", eventId = "1"),
+        Participants(uid = "user1", eventId = "2"),
+        Participants(uid = "user1", eventId = "3", attended = true),
+        Participants(uid = "user1", eventId = "4", attended = true)
     )
     val clubs = mapOf(
         "conspiracy" to Club(id = "conspiracy", name = "Conspiracy Society"),

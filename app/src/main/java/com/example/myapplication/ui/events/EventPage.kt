@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.events
 
+import com.example.myapplication.Filter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,7 +12,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.ErrorStyle
@@ -21,7 +22,7 @@ import com.example.myapplication.ui.theme.SectionTitleStyle
 @Composable
 fun EventsPage(events: List<Event>, modifier: Modifier = Modifier) {
     var query by remember { mutableStateOf("") }
-    val shown = EventRules.search(events, query)
+    val shown = Filter.search(events, query) { event -> listOf(event.title, event.venue, event.description) }
 
     Column(modifier.padding(16.dp)) {
         OutlinedTextField(
@@ -73,9 +74,12 @@ fun EventsPageFirebase(modifier: Modifier = Modifier) {
 
     LaunchedEffect(Unit) {
         if (!inPreviewPane) {
-            EventManager.getApprovedEvents { loadedEvents, message ->
-                events = loadedEvents
-                error = message
+            try {
+                events = EventManager.getApprovedEvents()
+                error = null
+            } catch (e: Exception) {
+                print("Error: $e")
+                error = e.message
             }
         }
     }

@@ -1,8 +1,8 @@
 package com.example.myapplication.ui.clubs
 
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.EventRules
-import com.example.myapplication.participations.Participation
+import com.example.myapplication.events.properties.EventRules
+import com.example.myapplication.events.properties.Participants
 import java.util.Calendar
 import java.util.TimeZone
 
@@ -40,7 +40,7 @@ object ClubStatistics {
      */
     fun buildEventStats(
         events: List<Event>,
-        participations: List<Participation>,
+        participations: List<Participants>,
         memberUids: Set<String>,
         now: Long
     ): List<EventStat> {

@@ -35,9 +35,10 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.properties.EventStatus
+import com.example.myapplication.events.properties.Participants
 import com.example.myapplication.memberships.MembershipManager
 import com.example.myapplication.memberships.MembershipRole
-import com.example.myapplication.participations.ParticipationManager
+import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.theme.BodyStyle
@@ -369,35 +370,41 @@ fun ClubStatisticsPageFirebase(clubId: String?, modifier: Modifier = Modifier) {
             return@LaunchedEffect
         }
 
-        EventManager.getClubEvents(clubId) { events, eventsError ->
+        // Load the club's events and their participants, an error is shown and the numbers that did load are kept
+        var events = listOf<Event>()
+        var participations = listOf<Participants>()
+        var loadError: String? = null
+        try {
+            events = EventManager.getClubEvents(clubId)
             val eventIds = mutableListOf<String>()
             for (event in events) {
                 if (event.status == EventStatus.APPROVED) {
                     eventIds.add(event.id)
                 }
             }
-            ParticipationManager.getParticipationsForEvents(eventIds) { participations, participationsError ->
-                MembershipManager.getClubMembers(clubId) { memberships, membersError ->
-                    // Everyone with a MEMBER or COMMITTEE row in the memberships of this club belongs to the club
-                    val memberUids = mutableSetOf<String>()
-                    for (membership in memberships) {
-                        if (membership.role == MembershipRole.MEMBER || membership.role == MembershipRole.COMMITTEE) {
-                            memberUids.add(membership.uid)
-                        }
-                    }
-                    stats = ClubStatistics.buildEventStats(events, participations, memberUids, System.currentTimeMillis())
+            participations = ParticipationManager.getEventParticipants(eventIds)
+        } catch (e: Exception) {
+            print("Error: $e")
+            loadError = e.message
+        }
 
-                    // Show the first error, the numbers that did load are still shown
-                    if (eventsError != null) {
-                        message = eventsError
-                    } else if (participationsError != null) {
-                        message = participationsError
-                    } else {
-                        message = membersError
-                    }
-                    loading = false
+        MembershipManager.getClubMembers(clubId) { memberships, membersError ->
+            // Everyone with a MEMBER or COMMITTEE row in the memberships of this club belongs to the club
+            val memberUids = mutableSetOf<String>()
+            for (membership in memberships) {
+                if (membership.role == MembershipRole.MEMBER || membership.role == MembershipRole.COMMITTEE) {
+                    memberUids.add(membership.uid)
                 }
             }
+            stats = ClubStatistics.buildEventStats(events, participations, memberUids, System.currentTimeMillis())
+
+            // Show the first error
+            if (loadError != null) {
+                message = loadError
+            } else {
+                message = membersError
+            }
+            loading = false
         }
     }
 

@@ -1,21 +1,22 @@
-package com.example.myapplication
+package com.example.myapplication.events.ui_components
 
+import com.example.myapplication.Format
 import com.example.myapplication.events.properties.EventField
 import com.example.myapplication.events.EventForm
 import com.example.myapplication.events.properties.EventFormInput
 import com.example.myapplication.events.properties.EventFormResult
 import com.example.myapplication.events.EventMedia
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventSession
-import com.example.myapplication.events.FileKind
-import com.example.myapplication.events.FileUpload
+import com.example.myapplication.events.properties.FileKind
+import com.example.myapplication.events.properties.FileUpload
 import com.example.myapplication.events.properties.NewEvent
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.events.component.CreateEventViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import kotlinx.coroutines.Dispatchers
 import org.junit.Test
 import java.util.TimeZone
 
@@ -56,33 +57,6 @@ class CreateEventTest {
     }
 
     @Test
-    fun blankPriceIsFree() {
-        val event = validEvent(validForm)
-
-        assertEquals(0.0, event.memberPrice, 0.0)
-        assertEquals(0.0, event.nonMemberPrice, 0.0)
-    }
-
-    @Test
-    fun pricesAreSaved() {
-        val form = validForm.copy(memberPrice = "30", nonMemberPrice = "35.50")
-
-        val event = validEvent(form)
-
-        assertEquals(30.0, event.memberPrice, 0.0)
-        assertEquals(35.5, event.nonMemberPrice, 0.0)
-    }
-
-    @Test
-    fun badPrices() {
-        assertNull(EventForm.parsePrice("abc"))
-        for (price in listOf("-5", "abc", "12.345", "10001")) {
-            val errors = checkForm(validForm.copy(memberPrice = price)).errors
-            assertTrue("$price should be rejected", errors.containsKey(EventField.MEMBER_PRICE))
-        }
-    }
-
-    @Test
     fun targetParticipants() {
         val withoutTarget = checkForm(validForm.copy(targetParticipants = ""))
         assertTrue(withoutTarget.errors.containsKey(EventField.TARGET_PARTICIPANTS))
@@ -115,10 +89,12 @@ class CreateEventTest {
     fun defaultAlternativeText() {
         var savedPosters: List<PosterUpload> = emptyList()
         var savedFiles: List<FileUpload> = emptyList()
-        val viewModel = CreateEventViewModel { _, _: NewEvent, posters, files, _ ->
+        val viewModel = CreateEventViewModel { _, _: NewEvent, posters, files ->
             savedPosters = posters
             savedFiles = files
+            "event"
         }
+        viewModel.dispatcher = Dispatchers.Unconfined
 
         viewModel.onFieldChange(EventField.TITLE, "Music Festival")
         viewModel.onFieldChange(EventField.VENUE, "F3C09")
@@ -141,7 +117,8 @@ class CreateEventTest {
 
     @Test
     fun maxPosters() {
-        val viewModel = CreateEventViewModel { _, _, _, _, _ -> }
+        val viewModel = CreateEventViewModel { _, _, _, _ -> "event" }
+        viewModel.dispatcher = Dispatchers.Unconfined
 
         for (number in 1..6) {
             viewModel.addPoster(PosterUpload(image = "poster$number"))
@@ -153,8 +130,8 @@ class CreateEventTest {
     private val utc = TimeZone.getTimeZone("UTC")
 
     private fun session(start: String, end: String): EventSession {
-        val startTime = EventForm.toFormattedDate(start, utc)
-        val endTime = EventForm.toFormattedDate(end, utc)
+        val startTime = Format.toFormattedDate(start, utc)
+        val endTime = Format.toFormattedDate(end, utc)
         if (startTime == null || endTime == null) {
             throw AssertionError("Bad test date")
         }
@@ -195,8 +172,8 @@ class CreateEventTest {
 
     @Test
     fun dateRangeMakesOneDatePerDay() {
-        val firstDay = EventForm.toFormattedDate("2099-10-24 00:00", utc)
-        val lastDay = EventForm.toFormattedDate("2099-10-26 00:00", utc)
+        val firstDay = Format.toFormattedDate("2099-10-24 00:00", utc)
+        val lastDay = Format.toFormattedDate("2099-10-26 00:00", utc)
         if (firstDay == null || lastDay == null) {
             throw AssertionError("Bad test date")
         }
@@ -204,13 +181,14 @@ class CreateEventTest {
         val sessions = EventForm.createSessions(firstDay, lastDay, 21 * 60, 23 * 60, utc)
 
         assertEquals(3, sessions.size)
-        assertEquals("24/10/2099, 21:00 - 23:00", EventForm.formatSession(sessions[0], utc))
-        assertEquals("26/10/2099, 21:00 - 23:00", EventForm.formatSession(sessions[2], utc))
+        assertEquals("24/10/2099, 21:00 - 23:00", Format.formatSession(sessions[0], utc))
+        assertEquals("26/10/2099, 21:00 - 23:00", Format.formatSession(sessions[2], utc))
     }
 
     @Test
     fun datesAreSorted() {
-        val viewModel = CreateEventViewModel { _, _, _, _, _ -> }
+        val viewModel = CreateEventViewModel { _, _, _, _ -> "event" }
+        viewModel.dispatcher = Dispatchers.Unconfined
         val later = session("2099-10-25 21:00", "2099-10-25 23:00")
         val earlier = session("2099-10-24 12:00", "2099-10-24 13:00")
 
@@ -246,7 +224,11 @@ class CreateEventTest {
     @Test
     fun epfRequired() {
         var calls = 0
-        val viewModel = CreateEventViewModel { _, _, _, _, _ -> calls = calls + 1 }
+        val viewModel = CreateEventViewModel { _, _, _, _ ->
+            calls = calls + 1
+            "event"
+        }
+        viewModel.dispatcher = Dispatchers.Unconfined
 
         viewModel.onFieldChange(EventField.TITLE, "Music Festival")
         viewModel.onFieldChange(EventField.VENUE, "F3C09")
@@ -264,7 +246,7 @@ class CreateEventTest {
 
     @Test
     fun oneDateWithTimes() {
-        val day = EventForm.toFormattedDate("2099-10-24 00:00", utc)
+        val day = Format.toFormattedDate("2099-10-24 00:00", utc)
         if (day == null) {
             throw AssertionError("Bad test date")
         }
@@ -274,13 +256,13 @@ class CreateEventTest {
             throw AssertionError("Session should be made")
         }
 
-        assertEquals("24/10/2099, 12:00 - 13:00", EventForm.formatSession(session, utc))
+        assertEquals("24/10/2099, 12:00 - 13:00", Format.formatSession(session, utc))
     }
 
     @Test
     fun dateOverMidnight() {
-        val firstDay = EventForm.toFormattedDate("2099-10-24 00:00", utc)
-        val nextDay = EventForm.toFormattedDate("2099-10-25 00:00", utc)
+        val firstDay = Format.toFormattedDate("2099-10-24 00:00", utc)
+        val nextDay = Format.toFormattedDate("2099-10-25 00:00", utc)
         if (firstDay == null || nextDay == null) {
             throw AssertionError("Bad test date")
         }
@@ -290,7 +272,7 @@ class CreateEventTest {
             throw AssertionError("Session should be made")
         }
 
-        assertEquals("24/10/2099, 21:00 - 25/10/2099, 01:00", EventForm.formatSession(session, utc))
+        assertEquals("24/10/2099, 21:00 - 25/10/2099, 01:00", Format.formatSession(session, utc))
     }
 
     @Test

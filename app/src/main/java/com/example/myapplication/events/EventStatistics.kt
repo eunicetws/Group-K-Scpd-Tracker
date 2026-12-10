@@ -1,100 +1,100 @@
 package com.example.myapplication.events
 
+import com.example.myapplication.events.properties.EventStats
+import com.example.myapplication.events.properties.SignUps
 import java.util.Calendar
 import java.util.TimeZone
 import kotlin.math.roundToInt
-
-// The numbers on the Event Statistics page
-data class EventStats(
-    val signUps: Int,
-    val memberSignUpPercent: Int,
-    val nonMemberSignUpPercent: Int,
-    // Sign-ups of each school, for the first pie
-    val signUpsBySchool: Map<String, Int>,
-    val participants: Int,
-    val targetParticipants: Int,
-    val memberParticipantPercent: Int,
-    val nonMemberParticipantPercent: Int,
-    // Participants of each school, for the second pie
-    val participantsBySchool: Map<String, Int>,
-    // Participants as a percent of the sign-ups
-    val signUpsParticipatedPercent: Int,
-    // Participants as a percent of the target participants
-    val targetReachedPercent: Int,
-    val averageCheckIn: String,
-    val averageCheckOut: String
-)
-
+/**
+ * Works out the numbers for the Event Statistics page from the people who signed up for an event.
+ *
+ * @property OTHER_SCHOOL Name shown in the pie for someone whose school is not known.
+ */
 object EventStatistics {
 
-    // Shown in the pie for someone whose school is not known
     const val OTHER_SCHOOL = "Other"
 
     /**
-     * Params: part, whole
+     * Works out a part as a percent of a whole.
      *
-     * part as a whole-number percent of whole. 0 if there is no whole.
+     * @param part The part.
+     * @param whole The whole.
+     * @return The percent rounded to a whole number, or 0 if the whole is 0 or less.
      */
     fun percent(part: Int, whole: Int): Int {
         if (whole <= 0) {
             return 0
         }
-        return Math.round(part * 100.0 / whole).toInt()
+        return (part * 100.0 / whole).roundToInt()
     }
 
     /**
-     * Params: people (everyone who signed up or took part in the event), targetParticipants, zone
+     * Works out every number of the Event Statistics page.
      *
-     * The event's numbers. Sign-ups are everyone on the event. Participants are the people marked as
-     * having taken part. Members are people in the club that holds the event. With nobody in a group
-     * both of its percentages are 0.
+     * The participants are the sign-ups who are marked as attended.
+     *
+     * @param signUps Everyone who signed up for the event.
+     * @param targetParticipants How many participants the event aimed for.
+     * @param zone Time zone used when working out the average check in and out times.
+     * @return The numbers for the page.
      */
-    fun summarize(people: List<EventPerson>, targetParticipants: Int, zone: TimeZone = TimeZone.getDefault()): EventStats {
-        val participants = EventPeopleRules.participants(people)
+    fun summarize(signUps: List<SignUps>, targetParticipants: Int, zone: TimeZone = TimeZone.getDefault()): EventStats {
+        val participants = ParticipationManager.participants(signUps)
 
-        val signUpMembers = countMembers(people)
+        val signUpMembers = countMembers(signUps)
         val participantMembers = countMembers(participants)
 
         val checkIns = mutableListOf<Long>()
         val checkOuts = mutableListOf<Long>()
-        for (person in participants) {
-            if (person.checkIn != null) {
-                checkIns.add(person.checkIn)
+        for ((_, _, _, _, _, _, checkIn, checkOut) in participants) {
+            if (checkIn != null) {
+                checkIns.add(checkIn)
             }
-            if (person.checkOut != null) {
-                checkOuts.add(person.checkOut)
+            if (checkOut != null) {
+                checkOuts.add(checkOut)
             }
         }
 
         return EventStats(
-            signUps = people.size,
-            memberSignUpPercent = percent(signUpMembers, people.size),
-            nonMemberSignUpPercent = nonMemberPercent(signUpMembers, people.size),
-            signUpsBySchool = bySchool(people),
+            signUps = signUps.size,
+            memberSignUpPercent = percent(signUpMembers, signUps.size),
+            nonMemberSignUpPercent = nonMemberPercent(signUpMembers, signUps.size),
+            signUpsBySchool = bySchool(signUps),
             participants = participants.size,
             targetParticipants = targetParticipants,
             memberParticipantPercent = percent(participantMembers, participants.size),
             nonMemberParticipantPercent = nonMemberPercent(participantMembers, participants.size),
             participantsBySchool = bySchool(participants),
-            signUpsParticipatedPercent = percent(participants.size, people.size),
+            signUpsParticipatedPercent = percent(participants.size, signUps.size),
             targetReachedPercent = percent(participants.size, targetParticipants),
-            averageCheckIn = averageTimeOfDay(checkIns, zone),
-            averageCheckOut = averageTimeOfDay(checkOuts, zone)
+            averageCheckIn = averageTime(checkIns, zone),
+            averageCheckOut = averageTime(checkOuts, zone)
         )
     }
 
-    // How many of the people are in the club
-    private fun countMembers(people: List<EventPerson>): Int {
+    /**
+     * Counts how many of the people are in the club.
+     *
+     * @param people The people to count.
+     * @return The number of people who are a member or committee of the club.
+     */
+    private fun countMembers(people: List<SignUps>): Int {
         var count = 0
-        for (person in people) {
-            if (person.isClubMember) {
+        for ((_, _, _, _, isClubMember) in people) {
+            if (isClubMember) {
                 count += 1
             }
         }
         return count
     }
 
-    // The rest of 100 after the members, or 0 if there is nobody
+    /**
+     * Works out the percent of people who are not in the club.
+     *
+     * @param members How many of the people are in the club.
+     * @param total How many people there are.
+     * @return The rest of 100 after the members, or 0 if there is nobody.
+     */
     private fun nonMemberPercent(members: Int, total: Int): Int {
         if (total <= 0) {
             return 0
@@ -103,14 +103,15 @@ object EventStatistics {
     }
 
     /**
-     * Params: people
+     * Counts how many people there are for each school, for a pie.
      *
-     * How many people there are for each school, for a pie. A person with no school is counted as Other.
+     * @param people The people to count.
+     * @return The number of people for each school. A person with no school is counted as Others.
      */
-    fun bySchool(people: List<EventPerson>): Map<String, Int> {
+    fun bySchool(people: List<SignUps>): Map<String, Int> {
         val totals = linkedMapOf<String, Int>()
-        for (person in people) {
-            var school = person.school.trim()
+        for ((_, _, _, school1) in people) {
+            var school = school1.trim()
             if (school.isEmpty()) {
                 school = OTHER_SCHOOL
             }
@@ -124,12 +125,13 @@ object EventStatistics {
     }
 
     /**
-     * Params: times (milliseconds), zone
+     * Works out the average of the times of the day.
      *
-     * The average of the times of the day, as hours and minutes like 20:10, ignoring which day each is
-     * on. A dash if there are no times.
+     * @param times Times in milliseconds.
+     * @param zone Time zone used to read the time of day.
+     * @return The average as hours and minutes like 20:10, or a dash if there are no times.
      */
-    fun averageTimeOfDay(times: List<Long>, zone: TimeZone = TimeZone.getDefault()): String {
+    fun averageTime(times: List<Long>, zone: TimeZone = TimeZone.getDefault()): String {
         if (times.isEmpty()) {
             return "-"
         }
@@ -139,9 +141,9 @@ object EventStatistics {
             calendar.timeInMillis = time
             totalMinutes += calendar.get(Calendar.HOUR_OF_DAY) * 60L + calendar.get(Calendar.MINUTE)
         }
-        val average = (totalMinutes.toDouble() / times.size).roundToInt().toInt()
+        val average = (totalMinutes.toDouble() / times.size).roundToInt()
         val hours = average / 60
         val minutes = average % 60
-        return EventForm.isTwoDigit(hours) + ":" + EventForm.isTwoDigit(minutes)
+        return "${ EventForm.isTwoDigit(hours) }:${ EventForm.isTwoDigit(minutes) }"
     }
 }

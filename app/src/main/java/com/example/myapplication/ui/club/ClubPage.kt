@@ -14,7 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.events.SeeAllEventsPage
 import com.example.myapplication.ui.events.SeeAllSection
 
@@ -55,12 +55,15 @@ fun ClubPageFirebase(
     LaunchedEffect(events) {
         for (event in events) {
             if (!posters.containsKey(event.id)) {
-                EventManager.getFirstPoster(event.id) { poster ->
+                try {
+                    val poster = EventManager.getFirstPoster(event.id)
                     if (poster != null) {
                         val updated = posters.toMutableMap()
                         updated[event.id] = poster
                         posters = updated
                     }
+                } catch (e: Exception) {
+                    print("Error: $e")
                 }
             }
         }
