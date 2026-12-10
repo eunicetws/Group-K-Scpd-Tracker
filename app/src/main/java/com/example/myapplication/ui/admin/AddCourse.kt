@@ -23,9 +23,6 @@ import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.courses.School
 import com.example.myapplication.courses.SchoolManager
 import com.example.myapplication.ui.theme.MyApplicationTheme
-import com.example.myapplication.ui.theme.boxColors
-import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.SectionTitleStyle
 import kotlinx.coroutines.launch
 
 /**
@@ -179,7 +176,6 @@ fun AddCourse(modifier: Modifier = Modifier) {
                     courseName = text
                 },
                 label = { Text("Course name") },
-                color = boxColors(),
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), // last box
                 modifier = Modifier.fillMaxWidth()
