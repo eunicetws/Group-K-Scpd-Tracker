@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.R
+import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.LightBlue
@@ -55,7 +56,7 @@ fun SearchBar(
     hint: String,
     modifier: Modifier = Modifier,
     background: Color = LightBlue,
-    borderColor: Color? = Navy,
+    borderColor: Color? = null,
     height: Dp = 40.dp,
     textStyle: TextStyle = BodyStyle,
     hintStyle: TextStyle = HintStyle
@@ -64,7 +65,7 @@ fun SearchBar(
         .height(height)
         .clip(RoundedCornerShape(50))
         .background(background)
-    if (borderColor != ) {
+    if (borderColor != null) {
         box = box.border(1.dp, borderColor, RoundedCornerShape(50))
     }
 
@@ -75,7 +76,7 @@ fun SearchBar(
         Icon(
             Icons.Default.Search,
             contentDescription = "Search",
-            tint = Navy,
+            tint = Black,
             modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.width(8.dp))
@@ -126,9 +127,9 @@ fun Dropdown(
                 .onSizeChanged { size -> dropdownWidth = with(density) { size.width.toDp() } }
                 .clip(shape)
                 .background(background)
-                .border(1.dp, borderColor, shape)
+                .border(1.5.dp, borderColor, shape)
                 .clickable { expanded = true }
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -142,7 +143,7 @@ fun Dropdown(
                 painter = painterResource(R.drawable.icon_arrowdown),
                 contentDescription = "Open",
                 modifier = Modifier.size(16.dp),
-                tint = Navy
+                tint = Black
             )
         }
 
