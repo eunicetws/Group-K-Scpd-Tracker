@@ -1,6 +1,7 @@
 package com.example.myapplication.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -13,9 +14,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectableGroup
 import com.example.myapplication.R
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.White
@@ -42,7 +40,6 @@ fun NavigationBar(
             .background(Navy)
             .navigationBarsPadding()   // keeps it above the phone's naviagtion bar
             .height(64.dp),
-            .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
@@ -84,7 +81,6 @@ fun CommitteeNavigationBar(
             .background(Navy)
             .navigationBarsPadding()
             .height(64.dp),
-            .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
@@ -121,7 +117,6 @@ fun EventNavigationBar(
             .background(Navy)
             .navigationBarsPadding()
             .height(64.dp),
-            .selectableGroup(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
@@ -147,34 +142,26 @@ fun EventNavigationBar(
  */
 val LocalHideCommitteeFooter = staticCompositionLocalOf<(Boolean) -> Unit> { { } }
 
-
 @Composable
-private fun TabButton(
-    label: String,
-    icon: Int,
-    iconSize: Dp,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
+private fun TabButton(label: String, icon: Int, iconSize: Dp, isSelected: Boolean, onClick: () -> Unit) {
+    var circle = Modifier
+        .size(44.dp)
+        .clip(CircleShape)
+    var iconColor = White
+    if (isSelected) {
+        circle = circle.background(White)
+        iconColor = Navy
+    }
+
     Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(
-                if (isSelected) White else Navy
-            )
-            .selectable(
-                selected = isSelected,
-                onClick = onClick,
-                role = Role.Tab
-            ),
+        modifier = circle.clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(
             painter = painterResource(icon),
             contentDescription = label,
             modifier = Modifier.size(iconSize),
-            tint = if (isSelected) Navy else White
+            tint = iconColor
         )
     }
 }
