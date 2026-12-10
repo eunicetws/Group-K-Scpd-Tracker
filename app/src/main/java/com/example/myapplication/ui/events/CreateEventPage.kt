@@ -31,6 +31,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
+import com.example.myapplication.Format
 import com.example.myapplication.R
 import com.example.myapplication.events.properties.EventField
 import com.example.myapplication.events.EventForm
@@ -38,12 +39,13 @@ import com.example.myapplication.events.properties.EventFormInput
 import com.example.myapplication.events.EventMedia
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.EventOptions
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventOptions
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.FileKind
-import com.example.myapplication.events.FileUpload
+import com.example.myapplication.events.properties.FileKind
+import com.example.myapplication.events.properties.FileUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.events.component.CreateEventUiState
@@ -169,8 +171,7 @@ fun CreateEventPage(
             }
             Spacer(Modifier.height(4.dp))
             Text(
-                "Image or PDF, up to ${EventMedia.MAXIMUM_POSTER_SOURCE_BYTES / (1024 * 1024)} MB, " +
-                    "${EventMedia.MAXIMUM_POSTERS} posters at most",
+                "Image or PDF, ${EventMedia.MAXIMUM_POSTERS} posters at most",
                 style = HintStyle,
                 textAlign = TextAlign.End,
                 modifier = Modifier.fillMaxWidth()
@@ -256,28 +257,6 @@ fun CreateEventPage(
                         Spacer(Modifier.height(12.dp))
                     }
                 }
-            }
-            DetailRow("Member", state.errors[EventField.MEMBER_PRICE]) {
-                UnderlineField(
-                    value = state.form.memberPrice,
-                    onValueChange = { newValue -> onChange(EventField.MEMBER_PRICE, newValue) },
-                    placeholder = "0 (free)",
-                    prefix = "RM",
-                    keyboardType = KeyboardType.Decimal,
-                    isError = state.errors.containsKey(EventField.MEMBER_PRICE),
-                    textStyle = BodyStyle
-                )
-            }
-            DetailRow("Non-member", state.errors[EventField.NON_MEMBER_PRICE]) {
-                UnderlineField(
-                    value = state.form.nonMemberPrice,
-                    onValueChange = { newValue -> onChange(EventField.NON_MEMBER_PRICE, newValue) },
-                    placeholder = "0 (free)",
-                    prefix = "RM",
-                    keyboardType = KeyboardType.Decimal,
-                    isError = state.errors.containsKey(EventField.NON_MEMBER_PRICE),
-                    textStyle = BodyStyle
-                )
             }
             DetailRow("Scpd", state.errors[EventField.POINTS]) {
                 UnderlineField(
@@ -585,7 +564,7 @@ private fun SessionList(sessions: List<EventSession>, onRemove: (Int) -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    EventForm.formatSession(sessions[index]),
+                    Format.formatSession(sessions[index]),
                     style = BodyStyle,
                     modifier = Modifier.weight(1f)
                 )
@@ -751,7 +730,7 @@ private fun DateTimeRow(
             var dayText = dayPlaceholder
             var dayStyle = HintStyle
             if (day != null) {
-                dayText = EventForm.formatDay(day)
+                dayText = Format.formatDay(day)
                 dayStyle = BodyStyle
             }
             PickerBox(text = dayText, style = dayStyle, width = DATE_BOX_WIDTH, onClick = onDayClick)
@@ -834,7 +813,7 @@ private fun DayPickerDialog(onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
                 var headlineText = "Pick a date"
                 val selectedDay = dayState.selectedDateMillis
                 if (selectedDay != null) {
-                    headlineText = EventForm.formatDay(selectedDay)
+                    headlineText = Format.formatDay(selectedDay)
                 }
                 Text(
                     headlineText,
@@ -908,6 +887,7 @@ fun CreateEventPageFirebase(
     val viewModel = remember { CreateEventViewModel() }
     var clubName by remember { mutableStateOf("") }
     var loadingEvent by remember { mutableStateOf(event != null) }
+    val actionScope = rememberCoroutineScope()
 
     // Editing a saved event, fill the form with its details, posters and files
     LaunchedEffect(event) {
@@ -916,17 +896,21 @@ fun CreateEventPageFirebase(
             return@LaunchedEffect
         }
         loadingEvent = true
-        EventManager.getPosters(event.id) { posters, postersError ->
-            EventManager.getFiles(event.id) { files, filesError ->
-                viewModel.loadEvent(event, posters, files)
-                if (postersError != null) {
-                    viewModel.showMessage(postersError)
-                } else if (filesError != null) {
-                    viewModel.showMessage(filesError)
-                }
-                loadingEvent = false
-            }
+        var posters = listOf<PosterUpload>()
+        var files = listOf<FileUpload>()
+        var error: String? = null
+        try {
+            posters = EventManager.getPosters(event.id)
+            files = EventManager.getFiles(event.id)
+        } catch (e: Exception) {
+            print("Error: $e")
+            error = e.message
         }
+        viewModel.loadEvent(event, posters, files)
+        if (error != null) {
+            viewModel.showMessage(error)
+        }
+        loadingEvent = false
     }
 
     // Once the event is saved as PENDING, leave for the Events page where it shows under Pending Approval
@@ -1054,12 +1038,16 @@ fun CreateEventPageFirebase(
             canCancelEvent = eventCanBeCancelled,
             onCancelEvent = {
                 if (event != null) {
-                    EventManager.cancelEvent(event.id) { success, error ->
-                        if (success) {
+                    actionScope.launch {
+                        try {
+                            EventManager.cancelEvent(event.id)
                             onCancelled()
-                        } else if (error == null) {
-                            viewModel.showMessage("Could not cancel the event")
-                        } else {
+                        } catch (e: Exception) {
+                            print("Error: $e")
+                            var error = e.message
+                            if (error == null) {
+                                error = "Could not cancel the event"
+                            }
                             viewModel.showMessage(error)
                         }
                     }
@@ -1067,12 +1055,16 @@ fun CreateEventPageFirebase(
             },
             onDeleteDraft = {
                 if (event != null) {
-                    EventManager.deleteDraft(event.id) { success, error ->
-                        if (success) {
+                    actionScope.launch {
+                        try {
+                            EventManager.deleteDraft(event.id)
                             onDeleted()
-                        } else if (error == null) {
-                            viewModel.showMessage("Could not delete the draft")
-                        } else {
+                        } catch (e: Exception) {
+                            print("Error: $e")
+                            var error = e.message
+                            if (error == null) {
+                                error = "Could not delete the draft"
+                            }
                             viewModel.showMessage(error)
                         }
                     }
@@ -1138,10 +1130,10 @@ fun CreateEventPageFilledPreview() {
     val righteous = ResourcesCompat.getFont(context, R.font.righteous)
 
     val sessions = mutableListOf<EventSession>()
-    val firstStart = EventForm.toFormattedDate("2026-10-24 12:00")
-    val firstEnd = EventForm.toFormattedDate("2026-10-24 13:00")
-    val secondStart = EventForm.toFormattedDate("2026-10-25 21:00")
-    val secondEnd = EventForm.toFormattedDate("2026-10-25 23:00")
+    val firstStart = Format.toFormattedDate("2026-10-24 12:00")
+    val firstEnd = Format.toFormattedDate("2026-10-24 13:00")
+    val secondStart = Format.toFormattedDate("2026-10-25 21:00")
+    val secondEnd = Format.toFormattedDate("2026-10-25 23:00")
     if (firstStart != null && firstEnd != null && secondStart != null && secondEnd != null) {
         sessions.add(EventSession(firstStart, firstEnd))
         sessions.add(EventSession(secondStart, secondEnd))
@@ -1155,8 +1147,6 @@ fun CreateEventPageFilledPreview() {
             sessions = sessions,
             capacity = "100",
             points = "2",
-            memberPrice = "30",
-            nonMemberPrice = "35",
             targetParticipants = "50",
             category = "Entertainment",
             activityType = "Festival"

@@ -1,26 +1,17 @@
-package com.example.myapplication.events
+package com.example.myapplication.events.properties
 
-import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.properties.EventField
-import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.properties.NewEvent
-import com.example.myapplication.participations.Participation
 
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 object EventRules {
 
     // Assumed limits, adjust to whatever the team writes in its report.
     const val MAX_CAPACITY = 1000
     const val MAX_POINTS = 100
-    const val MAX_PRICE = 10000.0
 
     // Shown when the typed text is not a number at all, for example "abc"
     const val CAPACITY_NOT_NUMBER = "Capacity must be a whole number"
     const val POINTS_NOT_NUMBER = "Points must be a whole number"
     const val TARGET_NOT_NUMBER = "Target must be a whole number"
-    const val PRICE_NOT_NUMBER = "Price must be a number, for example 30 or 12.50"
 
     fun validate(event: NewEvent, now: Long = System.currentTimeMillis()): Map<EventField, String> {
         val errors = linkedMapOf<EventField, String>()
@@ -57,18 +48,6 @@ object EventRules {
         }
         if (event.category.isBlank()) addError(errors, EventField.CATEGORY, "Pick a category")
         if (event.activityType.isBlank()) addError(errors, EventField.ACTIVITY_TYPE, "Pick an activity type")
-        if (event.memberPrice !in 0.0..MAX_PRICE) {
-            addError(errors, EventField.MEMBER_PRICE, "Member price must be between 0 and $MAX_PRICE")
-        }
-        if (!hasAtMostTwoDecimals(event.memberPrice)) {
-            addError(errors, EventField.MEMBER_PRICE, "Member price can have at most 2 decimal places")
-        }
-        if (event.nonMemberPrice !in 0.0..MAX_PRICE) {
-            addError(errors, EventField.NON_MEMBER_PRICE, "Non-member price must be between 0 and $MAX_PRICE")
-        }
-        if (!hasAtMostTwoDecimals(event.nonMemberPrice)) {
-            addError(errors, EventField.NON_MEMBER_PRICE, "Non-member price can have at most 2 decimal places")
-        }
         return errors
     }
 
@@ -76,7 +55,7 @@ object EventRules {
      * Params: event
      *
      * A draft only needs a title, so the rest can be filled in later. Anything that is filled in
-     * still has to be possible: a number in range, a price in RM and sen, an end after its start.
+     * still has to be possible: a number in range, an end after its start.
      */
     fun validateDraft(event: NewEvent): Map<EventField, String> {
         val errors = linkedMapOf<EventField, String>()
@@ -84,7 +63,7 @@ object EventRules {
         if (event.title.isBlank()) addError(errors, EventField.TITLE, "Title is required to save a draft")
 
         // 0 means not filled in yet
-        if (event.capacity < 0 || event.capacity > MAX_CAPACITY) {
+        if (event.capacity !in 0..MAX_CAPACITY) {
             addError(errors, EventField.CAPACITY, "Capacity must be between 0 and $MAX_CAPACITY")
         }
         if (event.pointsRequested !in 0..MAX_POINTS) {
@@ -93,31 +72,12 @@ object EventRules {
         if (event.targetParticipants < 0) {
             addError(errors, EventField.TARGET_PARTICIPANTS, "Target participants cannot be negative")
         }
-        if (event.memberPrice !in 0.0..MAX_PRICE) {
-            addError(errors, EventField.MEMBER_PRICE, "Member price must be between 0 and $MAX_PRICE")
-        }
-        if (!hasAtMostTwoDecimals(event.memberPrice)) {
-            addError(errors, EventField.MEMBER_PRICE, "Member price can have at most 2 decimal places")
-        }
-        if (event.nonMemberPrice !in 0.0..MAX_PRICE) {
-            addError(errors, EventField.NON_MEMBER_PRICE, "Non-member price must be between 0 and $MAX_PRICE")
-        }
-        if (!hasAtMostTwoDecimals(event.nonMemberPrice)) {
-            addError(errors, EventField.NON_MEMBER_PRICE, "Non-member price can have at most 2 decimal places")
-        }
         for (session in event.sessions) {
             if (session.endTime <= session.startTime) {
                 addError(errors, EventField.END, "Each end time must be after its start time")
             }
         }
         return errors
-    }
-
-    // Prices are in RM and sen, so 12.50 is fine but 12.345 is not
-    private fun hasAtMostTwoDecimals(price: Double): Boolean {
-        val sen = price * 100
-        val difference = abs(sen - sen.roundToInt())
-        return difference < 0.000001
     }
 
     // Keeps the first error for each field
@@ -190,17 +150,6 @@ object EventRules {
     fun canCancel(status: EventStatus): Boolean =
         status == EventStatus.PENDING || status == EventStatus.APPROVED
 
-    // Marketplace search by title, venue or description (case-insensitive).
-    fun search(events: List<Event>, query: String): List<Event> {
-        val q = query.trim()
-        if (q.isEmpty()) return events
-        return events.filter {
-            it.title.contains(q, ignoreCase = true) ||
-                    it.venue.contains(q, ignoreCase = true) ||
-                    it.description.contains(q, ignoreCase = true)
-        }
-    }
-
     // An event with no maximum sign up (capacity 0) is never full
     fun isFull(event: Event): Boolean {
         return event.capacity > 0 && event.bookedCount >= event.capacity
@@ -220,13 +169,6 @@ object EventRules {
         }
         val category = clubCategories[event.clubId] ?: return false
         return categories.contains(category)
-    }
-
-    fun sortByPopularity(events: List<Event>, mostFirst: Boolean): List<Event> {
-        if (mostFirst) {
-            return events.sortedByDescending { event -> event.bookedCount }
-        }
-        return events.sortedBy { event -> event.bookedCount }
     }
 
     fun sortByRecent(events: List<Event>, newestFirst: Boolean): List<Event> {
@@ -277,15 +219,15 @@ object EventRules {
         return now < event.endTime && isApproved(event)
     }
 
-    fun isStillRegistered(participation: Participation, event: Event, now: Long): Boolean {
+    fun isStillRegistered(participation: Participants, event: Event, now: Long): Boolean {
         return participation.eventId == event.id && now < event.endTime
     }
 
-    fun isPreviouslyJoined(participation: Participation, event: Event, now: Long): Boolean {
+    fun isPreviouslyJoined(participation: Participants, event: Event, now: Long): Boolean {
         return participation.eventId == event.id && participation.attended && event.endTime <= now
     }
 
-    fun didNotAttend(participation: Participation, event: Event, now: Long): Boolean {
+    fun didNotAttend(participation: Participants, event: Event, now: Long): Boolean {
         return participation.eventId == event.id && !participation.attended && event.endTime <= now
     }
 

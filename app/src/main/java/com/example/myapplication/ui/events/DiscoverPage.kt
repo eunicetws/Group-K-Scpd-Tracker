@@ -1,5 +1,7 @@
 package com.example.myapplication.ui.events
 
+import kotlinx.coroutines.launch
+import com.example.myapplication.Filter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,9 +44,9 @@ import androidx.core.content.res.ResourcesCompat
 import com.example.myapplication.R
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.memberships.MembershipManager
 import com.example.myapplication.ui.clubs.Club
 import com.example.myapplication.ui.clubs.ClubLogo
@@ -80,7 +82,7 @@ fun DiscoverPage(
 ) {
     // Each row's order
     val soonestFirst = events.sortedBy { event -> event.startTime }
-    val mostPopular = EventRules.sortByPopularity(soonestFirst, true)
+    val mostPopular = Filter.sortByNumber(soonestFirst, true) { event -> event.bookedCount }
     val newestPosted = EventRules.sortByRecent(soonestFirst, true)
 
     // Each row's filter, shared with its See all page
@@ -298,18 +300,30 @@ fun DiscoverPageFirebase(
                 print("Error: $e")
             }
 
-        EventManager.getApprovedEvents { loadedEvents, error ->
-            events = loadedEvents
-            message = error
-            loading = false
-            for (event in loadedEvents) {
-                EventManager.getFirstPoster(event.id) { poster ->
-                    if (poster != null) {
-                        val updated = posters.toMutableMap()
-                        updated[event.id] = poster
-                        posters = updated
-                    }
+        // Load the approved events
+        var loadedEvents = listOf<Event>()
+        var error: String? = null
+        try {
+            loadedEvents = EventManager.getApprovedEvents()
+        } catch (e: Exception) {
+            print("Error: $e")
+            error = e.message
+        }
+        events = loadedEvents
+        message = error
+        loading = false
+
+        // Then each event's first poster
+        for (event in loadedEvents) {
+            try {
+                val poster = EventManager.getFirstPoster(event.id)
+                if (poster != null) {
+                    val updated = posters.toMutableMap()
+                    updated[event.id] = poster
+                    posters = updated
                 }
+            } catch (e: Exception) {
+                print("Error: $e")
             }
         }
     }

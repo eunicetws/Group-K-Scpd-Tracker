@@ -1,4 +1,4 @@
-package com.example.myapplication.events
+package com.example.myapplication.events.properties
 
 import android.content.Context
 import org.json.JSONObject

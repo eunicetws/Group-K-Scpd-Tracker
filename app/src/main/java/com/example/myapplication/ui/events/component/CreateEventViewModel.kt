@@ -4,19 +4,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlin.coroutines.CoroutineContext
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventField
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.FileKind
+import com.example.myapplication.events.properties.FileKind
 import com.example.myapplication.events.EventForm
 import com.example.myapplication.events.properties.EventFormInput
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.EventMedia
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventSession
-import com.example.myapplication.events.FileUpload
+import com.example.myapplication.events.properties.FileUpload
 import com.example.myapplication.events.properties.NewEvent
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 
 data class CreateEventUiState(
     val form: EventFormInput = EventFormInput(),
@@ -32,23 +36,23 @@ data class CreateEventUiState(
     val eventId: String? = null
 )
 
-typealias SaveChangesCall = (
+// Saves changes to an event and gives back its id, or throws with the message to show
+typealias SaveChangesCall = suspend (
     eventId: String,
     clubId: String,
     event: NewEvent,
     posters: List<PosterUpload>,
     files: List<FileUpload>,
-    status: EventStatus,
-    result: (Boolean, String?) -> Unit
-) -> Unit
+    status: EventStatus
+) -> String
 
-typealias CreateEventCall = (
+// Saves a new event and gives back its id, or throws with the message to show
+typealias CreateEventCall = suspend (
     clubId: String,
     event: NewEvent,
     posters: List<PosterUpload>,
-    files: List<FileUpload>,
-    result: (Boolean, String?) -> Unit
-) -> Unit
+    files: List<FileUpload>
+) -> String
 
 class CreateEventViewModel(
     private val create: CreateEventCall = EventManager::createEvent
@@ -59,6 +63,9 @@ class CreateEventViewModel(
 
     // Used instead of create and saveDraftCall when a saved event is being edited
     var saveChangesCall: SaveChangesCall = EventManager::saveChanges
+
+    // Where saving runs. The app uses the main thread. Tests use Dispatchers.Unconfined, which runs it straight away
+    var dispatcher: CoroutineContext = Dispatchers.Main.immediate
 
     /**
      * Params: event (the saved event), posters, files
@@ -97,8 +104,6 @@ class CreateEventViewModel(
             EventField.END -> form.copy(end = value)
             EventField.CAPACITY -> form.copy(capacity = value)
             EventField.POINTS -> form.copy(points = value)
-            EventField.MEMBER_PRICE -> form.copy(memberPrice = value)
-            EventField.NON_MEMBER_PRICE -> form.copy(nonMemberPrice = value)
             EventField.TARGET_PARTICIPANTS -> form.copy(targetParticipants = value)
             EventField.CATEGORY -> form.copy(category = value)
             EventField.ACTIVITY_TYPE -> form.copy(activityType = value)
@@ -210,18 +215,23 @@ class CreateEventViewModel(
         val files = filesToSave()
 
         ui = ui.copy(errors = emptyMap(), isSubmitting = true, message = null, submitted = false)
-        val onResult: (Boolean, String?) -> Unit = { success, info ->
-            ui = if (success) {
-                CreateEventUiState(submitted = true)
-            } else {
-                ui.copy(isSubmitting = false, message = info ?: "Could not submit the event")
-            }
-        }
         val editingId = ui.eventId
-        if (editingId == null) {
-            create(clubId, event, posters, files, onResult)
-        } else {
-            saveChangesCall(editingId, clubId, event, posters, files, EventStatus.PENDING, onResult)
+        viewModelScope.launch(dispatcher) {
+            try {
+                if (editingId == null) {
+                    create(clubId, event, posters, files)
+                } else {
+                    saveChangesCall(editingId, clubId, event, posters, files, EventStatus.PENDING)
+                }
+                ui = CreateEventUiState(submitted = true)
+            } catch (e: Exception) {
+                print("Error: $e")
+                var message = e.message
+                if (message == null) {
+                    message = "Could not submit the event"
+                }
+                ui = ui.copy(isSubmitting = false, message = message)
+            }
         }
     }
 
@@ -253,20 +263,23 @@ class CreateEventViewModel(
         val files = filesToSave()
 
         ui = ui.copy(errors = emptyMap(), isSubmitting = true, message = null, submitted = false, draftSaved = false)
-        val onResult: (Boolean, String?) -> Unit = { success, info ->
-            if (success) {
-                ui = CreateEventUiState(draftSaved = true)
-            } else if (info == null) {
-                ui = ui.copy(isSubmitting = false, message = "Could not save the draft")
-            } else {
-                ui = ui.copy(isSubmitting = false, message = info)
-            }
-        }
         val editingId = ui.eventId
-        if (editingId == null) {
-            saveDraftCall(clubId, event, posters, files, onResult)
-        } else {
-            saveChangesCall(editingId, clubId, event, posters, files, EventStatus.DRAFT, onResult)
+        viewModelScope.launch(dispatcher) {
+            try {
+                if (editingId == null) {
+                    saveDraftCall(clubId, event, posters, files)
+                } else {
+                    saveChangesCall(editingId, clubId, event, posters, files, EventStatus.DRAFT)
+                }
+                ui = CreateEventUiState(draftSaved = true)
+            } catch (e: Exception) {
+                print("Error: $e")
+                var message = e.message
+                if (message == null) {
+                    message = "Could not save the draft"
+                }
+                ui = ui.copy(isSubmitting = false, message = message)
+            }
         }
     }
 

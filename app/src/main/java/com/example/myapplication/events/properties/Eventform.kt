@@ -16,8 +16,6 @@ enum class EventField{
     END,
     CAPACITY,
     POINTS,
-    MEMBER_PRICE,
-    NON_MEMBER_PRICE,
     TARGET_PARTICIPANTS,
     CATEGORY,
     ACTIVITY_TYPE,
@@ -38,8 +36,6 @@ enum class EventField{
  * @property sessions Event sessions.
  * @property capacity Maximum participant capacity.
  * @property points SCPD points requested.
- * @property memberPrice Registration fee for members.
- * @property nonMemberPrice Registration fee for non-members.
  * @property targetParticipants Expected number of participants.
  * @property category Event category.
  * @property activityType Type of activity.
@@ -54,8 +50,6 @@ data class EventFormInput(
     val sessions: List<EventSession> = emptyList(),
     val capacity: String = "",
     val points: String = "",
-    val memberPrice: String = "",
-    val nonMemberPrice: String = "",
     val targetParticipants: String = "",
     val category: String = "",
     val activityType: String = ""
@@ -75,8 +69,6 @@ data class EventFormInput(
  * @property capacity Maximum participant capacity.
  * @property pointsRequested SCPD points requested.
  * @property sessions Event sessions.
- * @property memberPrice Registration fee for members.
- * @property nonMemberPrice Registration fee for non-members.
  * @property targetParticipants Expected number of participants.
  * @property category Event category.
  * @property activityType Type of activity.
@@ -91,8 +83,6 @@ data class NewEvent(
     val capacity: Int,
     val pointsRequested: Int,
     val sessions: List<EventSession> = emptyList(),
-    val memberPrice: Double = 0.0,
-    val nonMemberPrice: Double = 0.0,
     val targetParticipants: Int = 0,
     val category: String = "",
     val activityType: String = ""

@@ -36,31 +36,6 @@ object ClubRules {
         return categories.contains(club.category)
     }
 
-    /**
-     * Params: clubs, memberCounts (club id to number of members), mostFirst
-     *
-     * Sorts clubs by how many members they have. Clubs with no count have 0.
-     */
-    fun sortByPopularity(clubs: List<Club>, memberCounts: Map<String, Int>, mostFirst: Boolean): List<Club> {
-        val counted = mutableListOf<Pair<Club, Int>>()
-        for (club in clubs) {
-            var count = memberCounts[club.id]
-            if (count == null) {
-                count = 0
-            }
-            counted.add(Pair(club, count))
-        }
-        var sorted = counted.sortedBy { pair -> pair.second }
-        if (mostFirst) {
-            sorted = counted.sortedByDescending { pair -> pair.second }
-        }
-        val result = mutableListOf<Club>()
-        for (pair in sorted) {
-            result.add(pair.first)
-        }
-        return result
-    }
-
     // The longest club description that can be saved
     const val MAX_DESCRIPTION_LENGTH = 1000
 
@@ -79,17 +54,5 @@ object ClubRules {
             return "The logo must be a link starting with http:// or https://"
         }
         return null
-    }
-
-    /**
-     * Params: clubs, aToZ (true for A to Z, false for Z to A)
-     *
-     * Sorts clubs by name, ignoring capital letters.
-     */
-    fun sortAlphabetically(clubs: List<Club>, aToZ: Boolean): List<Club> {
-        if (aToZ) {
-            return clubs.sortedBy { club -> club.name.lowercase() }
-        }
-        return clubs.sortedByDescending { club -> club.name.lowercase() }
     }
 }

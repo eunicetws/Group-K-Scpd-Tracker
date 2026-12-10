@@ -112,7 +112,7 @@ object CourseManager {
      * @param schoolID School ID used as the course ID prefix.
      * @return The next available course ID.
      */
-    private fun nextCourseID(courses: List<Course>, schoolID: String): String {
+    internal fun nextCourseID(courses: List<Course>, schoolID: String): String {
         val prefix = schoolID + "_"
         var max = 0
 

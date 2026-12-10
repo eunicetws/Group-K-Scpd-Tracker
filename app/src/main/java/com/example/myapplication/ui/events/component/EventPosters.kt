@@ -37,7 +37,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil3.compose.SubcomposeAsyncImage
 import com.example.myapplication.R
 import com.example.myapplication.events.EventMedia
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.LightGrey

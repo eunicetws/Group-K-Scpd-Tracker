@@ -1,5 +1,7 @@
 package com.example.myapplication.events
 
+import com.example.myapplication.events.properties.EventRules
+import com.example.myapplication.Format
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventField
 import com.example.myapplication.events.properties.EventFormInput
@@ -16,32 +18,8 @@ import kotlin.text.trim
 
 object EventForm {
 
-    const val DATE_FORMAT = "yyyy-MM-dd HH:mm"
     private const val MAXIMUM_DAYS_SESSION = 31
     private const val ONE_DAY_MILLISECONDS = 24 * 60 * 60 * 1000L
-
-    /**
-     * Converts a date-time string into milliseconds
-     *
-     * @param text Date-time text in yyyy-MM-dd HH:mm format.
-     * @param zone Time zone used when parsing the date.
-     * @return Parsed timestamp, or null if the text is invalid.
-     */
-    fun toFormattedDate(
-        text: String,
-        zone: TimeZone = TimeZone.getDefault()
-    ): Long? {
-        // Trim text
-        val trimmed = text.trim()
-            val format = SimpleDateFormat(DATE_FORMAT, Locale.US).apply {
-                isLenient = false
-                timeZone = zone
-            }
-            // prevent extra character at the back
-            val position = ParsePosition(0)
-            val date = format.parse(trimmed, position)
-            return if (date == null || position.index != trimmed.length) null else date.time
-    }
 
     /**
      * Converts form input into a validated event object.
@@ -77,8 +55,8 @@ object EventForm {
 
         } else if (input.start.isNotBlank() || input.end.isNotBlank()) {
             // create a single session from the entered start and end date/time
-            val typedStart = toFormattedDate(input.start, zone)
-            val typedEnd = toFormattedDate(input.end, zone)
+            val typedStart = Format.toFormattedDate(input.start, zone)
+            val typedEnd = Format.toFormattedDate(input.end, zone)
 
             if (typedStart != null && typedEnd != null) {
                 start = typedStart
@@ -111,23 +89,6 @@ object EventForm {
             }
         }
 
-        var memberPrice = 0.0
-        val memberPriceResult = parsePrice(input.memberPrice)
-
-        if (memberPriceResult == null) {
-            errors[EventField.MEMBER_PRICE] = EventRules.PRICE_NOT_NUMBER
-        } else {
-            memberPrice = memberPriceResult
-        }
-
-        var nonMemberPrice = 0.0
-        val nonMemberPriceResult = parsePrice(input.nonMemberPrice)
-        if (nonMemberPriceResult == null) {
-            errors[EventField.NON_MEMBER_PRICE] = EventRules.PRICE_NOT_NUMBER
-        } else {
-            nonMemberPrice = nonMemberPriceResult
-        }
-
         var targetParticipants = 0
         if (input.targetParticipants.isNotBlank()) {
             val targetResult = input.targetParticipants.trim().toIntOrNull()
@@ -147,8 +108,6 @@ object EventForm {
             capacity = capacity,
             pointsRequested = points,
             sessions = sessions,
-            memberPrice = memberPrice,
-            nonMemberPrice = nonMemberPrice,
             targetParticipants = targetParticipants,
             category = input.category.trim(),
             activityType = input.activityType.trim()
@@ -185,40 +144,14 @@ object EventForm {
 
         while (day <= lastDayUtc && sessions.size < MAXIMUM_DAYS_SESSION) {
             val dayText = dayFormat.format(Date(day))
-            val start = toFormattedDate("$dayText $startText", zone)
-            val end = toFormattedDate("$dayText $endText", zone)
+            val start = Format.toFormattedDate("$dayText $startText", zone)
+            val end = Format.toFormattedDate("$dayText $endText", zone)
             if (start != null && end != null) {
                 sessions.add(EventSession(start, end))
             }
             day += ONE_DAY_MILLISECONDS
         }
         return sessions
-    }
-
-    /**
-     * Converts an event session into text for display
-     *
-     * @param session Session with a start and end time.
-     * @param zone Time zone used when formatting the times.
-     * @return The day once if the session starts and ends on the same day, otherwise both days.
-     */
-    fun formatSession(session: EventSession, zone: TimeZone = TimeZone.getDefault()): String {
-        val dayFormat = SimpleDateFormat("dd/MM/yyyy", Locale.US)
-        dayFormat.timeZone = zone
-
-        val timeFormat = SimpleDateFormat("HH:mm", Locale.US)
-        timeFormat.timeZone = zone
-
-        val startDay = dayFormat.format(Date(session.startTime))
-        val endDay = dayFormat.format(Date(session.endTime))
-        val start = timeFormat.format(Date(session.startTime))
-        val end = timeFormat.format(Date(session.endTime))
-
-        if (startDay == endDay) {
-            return "$startDay, $start - $end"
-        }
-
-        return "$startDay, $start - $endDay, $end"
     }
 
     /**
@@ -238,25 +171,12 @@ object EventForm {
         endMinutes: Int,
         zone: TimeZone = TimeZone.getDefault()
     ): EventSession? {
-        val start = toFormattedDate(formatDay(startDayUtc, "yyyy-MM-dd") + " " + minutesToTime(startMinutes), zone)
-        val end = toFormattedDate(formatDay(endDayUtc, "yyyy-MM-dd") + " " + minutesToTime(endMinutes), zone)
+        val start = Format.toFormattedDate(Format.formatDay(startDayUtc, "yyyy-MM-dd") + " " + minutesToTime(startMinutes), zone)
+        val end = Format.toFormattedDate(Format.formatDay(endDayUtc, "yyyy-MM-dd") + " " + minutesToTime(endMinutes), zone)
         if (start == null || end == null) {
             return null
         }
         return EventSession(start, end)
-    }
-
-    /**
-     * Converts a day in milliseconds into text
-     *
-     * @param dayUtc Day in UTC milliseconds.
-     * @param pattern Date format of the text, dd/MM/yyyy if not given.
-     * @return The day written in the pattern.
-     */
-    fun formatDay(dayUtc: Long, pattern: String = "dd/MM/yyyy"): String {
-        val dayFormat = SimpleDateFormat(pattern, Locale.US)
-        dayFormat.timeZone = TimeZone.getTimeZone("UTC")
-        return dayFormat.format(Date(dayUtc))
     }
 
     /**
@@ -305,8 +225,6 @@ object EventForm {
             sessions = sessions,
             capacity = numberToText(event.capacity),
             points = numberToText(event.pointsRequested),
-            memberPrice = formatPrice(event.memberPrice),
-            nonMemberPrice = formatPrice(event.nonMemberPrice),
             targetParticipants = numberToText(event.targetParticipants),
             category = event.category,
             activityType = event.activityType
@@ -324,35 +242,5 @@ object EventForm {
             return ""
         }
         return number.toString()
-    }
-
-    /**
-     * Converts a price into form text
-     *
-     * @param price Saved price.
-     * @return Blank if free, "12" for 12.0 and "12.50" for 12.5, all of which parsePrice reads back.
-     */
-    fun formatPrice(price: Double): String {
-        if (price <= 0.0) {
-            return ""
-        }
-        if (price == floor(price)) {
-            return price.toLong().toString()
-        }
-        return String.format(Locale.US, "%.2f", price)
-    }
-
-    /**
-     * Converts price text into a number
-     *
-     * @param text Price typed in the form.
-     * @return The price, 0 if the text is blank, or null if the text is not a number.
-     */
-    fun parsePrice(text: String): Double? {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) {
-            return 0.0
-        }
-        return trimmed.toDoubleOrNull()
     }
 }

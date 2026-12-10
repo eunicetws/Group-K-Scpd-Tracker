@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.admin
 
+import com.example.myapplication.Filter
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -46,7 +47,7 @@ fun Courses(modifier: Modifier = Modifier) {
         scope.launch {
             try {
                 val list = SchoolManager.getSchools(activeFilter = activeFilter)
-                schools = list.sortedBy { school -> school.schoolID } // A to Z
+                schools = Filter.sortByText(list, true) { school -> school.schoolID } // A to Z
             } catch (e: Exception) {
                 message = "Could not load schools: " + e.message
             }
