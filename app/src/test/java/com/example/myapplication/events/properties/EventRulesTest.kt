@@ -1,8 +1,9 @@
-package com.example.myapplication
+package com.example.myapplication.events.properties
 
+import com.example.myapplication.Filter
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventField
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.NewEvent
@@ -26,8 +27,6 @@ class EventRulesTest {
         capacity = 50,
         pointsRequested = 2,
         sessions = listOf(EventSession(now + hour, now + 2 * hour)),
-        memberPrice = 12.50,
-        nonMemberPrice = 20.0,
         targetParticipants = 40,
         category = "Music",
         activityType = "Festive"
@@ -242,38 +241,38 @@ class EventRulesTest {
 
     @Test
     fun search_matchesTitle() {
-        assertEquals(listOf("chess"), ids(EventRules.search(allEvents, "Chess")))
+        assertEquals(listOf("chess"), ids(Filter.search(allEvents, "Chess") { event -> listOf(event.title, event.venue, event.description) }))
     }
 
     @Test
     fun search_matchesVenue() {
-        assertEquals(listOf("hack"), ids(EventRules.search(allEvents, "Lab")))
+        assertEquals(listOf("hack"), ids(Filter.search(allEvents, "Lab") { event -> listOf(event.title, event.venue, event.description) }))
     }
 
     @Test
     fun search_matchesDescription() {
-        assertEquals(listOf("chess"), ids(EventRules.search(allEvents, "board")))
+        assertEquals(listOf("chess"), ids(Filter.search(allEvents, "board") { event -> listOf(event.title, event.venue, event.description) }))
     }
 
     @Test
     fun search_ignoresUpperAndLowerCase() {
-        assertEquals(listOf("hack"), ids(EventRules.search(allEvents, "HACKATHON")))
+        assertEquals(listOf("hack"), ids(Filter.search(allEvents, "HACKATHON") { event -> listOf(event.title, event.venue, event.description) }))
     }
 
     @Test
     fun search_ignoresSpacesAroundTheQuery() {
-        assertEquals(listOf("hack"), ids(EventRules.search(allEvents, "  hackathon  ")))
+        assertEquals(listOf("hack"), ids(Filter.search(allEvents, "  hackathon  ") { event -> listOf(event.title, event.venue, event.description) }))
     }
 
     @Test
     fun blankSearch_keepsEveryEvent() {
-        assertEquals(listOf("chess", "hack"), ids(EventRules.search(allEvents, "")))
-        assertEquals(listOf("chess", "hack"), ids(EventRules.search(allEvents, "   ")))
+        assertEquals(listOf("chess", "hack"), ids(Filter.search(allEvents, "") { event -> listOf(event.title, event.venue, event.description) }))
+        assertEquals(listOf("chess", "hack"), ids(Filter.search(allEvents, "   ") { event -> listOf(event.title, event.venue, event.description) }))
     }
 
     @Test
     fun search_withNoMatch_givesNothing() {
-        assertTrue(EventRules.search(allEvents, "karaoke").isEmpty())
+        assertTrue(Filter.search(allEvents, "karaoke") { event -> listOf(event.title, event.venue, event.description) }.isEmpty())
     }
 
     // ---------- validate ----------
@@ -332,39 +331,6 @@ class EventRulesTest {
 
         assertTrue(zero.containsKey(EventField.TARGET_PARTICIPANTS))
         assertFalse(one.containsKey(EventField.TARGET_PARTICIPANTS))
-    }
-
-    @Test
-    fun freeAndTwoDecimalPrices_areAllowed() {
-        val errors = EventRules.validate(validEvent.copy(memberPrice = 0.0, nonMemberPrice = 12.50), now)
-
-        assertFalse(errors.containsKey(EventField.MEMBER_PRICE))
-        assertFalse(errors.containsKey(EventField.NON_MEMBER_PRICE))
-    }
-
-    // 12.345 has 3 decimal places, RM only has sen
-    @Test
-    fun threeDecimalPlacePrice_isNotAllowed() {
-        val errors = EventRules.validate(validEvent.copy(memberPrice = 12.345, nonMemberPrice = 12.345), now)
-
-        assertEquals("Member price can have at most 2 decimal places", errors[EventField.MEMBER_PRICE])
-        assertEquals("Non-member price can have at most 2 decimal places", errors[EventField.NON_MEMBER_PRICE])
-    }
-
-    @Test
-    fun negativePrice_isNotAllowed() {
-        val errors = EventRules.validate(validEvent.copy(memberPrice = -1.0), now)
-
-        assertTrue(errors.containsKey(EventField.MEMBER_PRICE))
-    }
-
-    @Test
-    fun priceOverMaximum_isNotAllowed() {
-        val atMax = EventRules.validate(validEvent.copy(nonMemberPrice = EventRules.MAX_PRICE), now)
-        val overMax = EventRules.validate(validEvent.copy(nonMemberPrice = EventRules.MAX_PRICE + 0.01), now)
-
-        assertFalse(atMax.containsKey(EventField.NON_MEMBER_PRICE))
-        assertTrue(overMax.containsKey(EventField.NON_MEMBER_PRICE))
     }
 
     @Test
@@ -473,16 +439,6 @@ class EventRulesTest {
         assertTrue(errors.containsKey(EventField.CAPACITY))
         assertTrue(errors.containsKey(EventField.POINTS))
         assertTrue(errors.containsKey(EventField.TARGET_PARTICIPANTS))
-    }
-
-    @Test
-    fun draftPrices_stillNeedToBeInRsAndSen() {
-        val errors = EventRules.validateDraft(
-            titleOnlyDraft.copy(memberPrice = 12.345, nonMemberPrice = -1.0)
-        )
-
-        assertTrue(errors.containsKey(EventField.MEMBER_PRICE))
-        assertTrue(errors.containsKey(EventField.NON_MEMBER_PRICE))
     }
 
     // Two things wrong with START, the first message is the one that stays
