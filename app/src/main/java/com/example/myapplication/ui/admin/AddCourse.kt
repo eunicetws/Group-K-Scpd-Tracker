@@ -92,14 +92,8 @@ fun AddCourse(modifier: Modifier = Modifier) {
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    text = "Add Course",
-                    style = SectionTitleStyle,
-                    color = Navy
-                )
-
-                // School
+        ) {
+            // School
             Box {
                 OutlinedTextField(
                     value = schoolSearch,
@@ -116,7 +110,6 @@ fun AddCourse(modifier: Modifier = Modifier) {
                         schoolSearch = newSearch
                     },
                     label = { Text("School") },
-                    color = boxColors(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                     placeholder = { Text("School") },
                     trailingIcon = { 
@@ -193,9 +186,7 @@ fun AddCourse(modifier: Modifier = Modifier) {
             )
 
             Button(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),   // stick to the right
+                modifier = Modifier.align(Alignment.End),   // stick to the right
                 onClick = {
                     val code = schoolCode
                     if (code == null) {
@@ -236,16 +227,10 @@ fun AddCourse(modifier: Modifier = Modifier) {
                 },
                 enabled = !saving
             ) {
-                Text(if (saving) "Adding..." else "Add Course")
+                Text("Add")
             }
 
             HorizontalDivider()
-
-            Text(
-                text = "Existing Courses",
-                style = SectionTitleStyle,
-                color = Navy
-            )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Show active only", modifier = Modifier.weight(1f))
@@ -270,27 +255,13 @@ fun AddCourse(modifier: Modifier = Modifier) {
                         // space inside the card
                         modifier = Modifier.padding(12.dp)
                     ) {
-                        Text(
-                            text = courseID,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Navy
-                        )
-
-                        Text(
-                            text = courseName1,
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = if (active) "Active" else "Inactive",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (active)
-                                Navy
-                            else
-                                MaterialTheme.colorScheme.error
-                        )
+                        Text(courseID)
+                        Text(courseName1)
+                        Spacer(modifier = Modifier.height(5.dp))
+                        if (active) {
+                            Text("Active")
+                        } else {
+                            Text("Inactive")
                         }
                     }
                 }
