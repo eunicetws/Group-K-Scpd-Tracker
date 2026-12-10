@@ -16,6 +16,9 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.courses.SchoolManager
 import com.example.myapplication.courses.School
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.ui.theme.boxColors
+import com.example.myapplication.ui.theme.Navy
+import com.example.myapplication.ui.theme.SectionTitleStyle
 import kotlinx.coroutines.launch
 
 /**
@@ -68,13 +71,27 @@ fun Courses(modifier: Modifier = Modifier) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Column() {
-                Row(modifier = Modifier.padding(vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = "Add School",
+                    style = SectionTitleStyle,
+                    color = Navy
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     OutlinedTextField(
                         value = schoolCode,
                         onValueChange = { newCode -> schoolCode = newCode.uppercase() }, // all caps
                         label = { Text("Code") },
+                        colors = boxColors(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Next),
                         modifier = Modifier.weight(1f)
@@ -83,13 +100,16 @@ fun Courses(modifier: Modifier = Modifier) {
                         value = schoolName,
                         onValueChange = { text -> schoolName = text },
                         label = { Text("School name") },
+                        colors = boxColors(),
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), // last box
                         modifier = Modifier.weight(2f)
                     )
                 }
                 Button(
-                    modifier = Modifier.align(Alignment.End),   // stick to the right
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp),   // stick to the right
                     onClick = {
                     if (schoolCode.isBlank() || schoolName.isBlank()) {
                         message = "Enter a school code and name"
@@ -134,11 +154,17 @@ fun Courses(modifier: Modifier = Modifier) {
                         }
                     }
                 }) {
-                    Text("Add")
+                    Text("Add School")
                 }
             }
 
-            HorizontalDivider()
+           HorizontalDivider()
+
+            Text(
+                text = "Existing Schools",
+                style = SectionTitleStyle,
+                color = Navy
+            )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Show active only", modifier = Modifier.weight(1f))
@@ -162,14 +188,27 @@ fun Courses(modifier: Modifier = Modifier) {
                     Column(
                         modifier = Modifier.padding(12.dp)   // space inside the card
                     ) {
-                        Text(schoolID)
-                        Text(schoolName1)
-                        Spacer(modifier = Modifier.height(5.dp))
-                        if (active) {
-                            Text("Active")
-                        } else {
-                            Text("Inactive")
-                        }
+                        Text(
+                            text = schoolID,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Navy
+                    )
+
+                        Text(
+                            text = schoolName1,
+                            style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = if (active) "Active" else "Inactive",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (active)
+                            Navy
+                        else
+                            MaterialTheme.colorScheme.error
+                    )
                     }
                 }
             }
