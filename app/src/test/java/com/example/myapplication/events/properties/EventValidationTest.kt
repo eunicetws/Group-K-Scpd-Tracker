@@ -1,10 +1,11 @@
-package com.example.myapplication
+package com.example.myapplication.events.properties
 
+import com.example.myapplication.Filter
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventField
-import com.example.myapplication.events.FileKind
-import com.example.myapplication.events.FileUpload
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.FileKind
+import com.example.myapplication.events.properties.FileUpload
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.NewEvent
@@ -15,7 +16,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class EventRulesTest {
+class EventValidationTest {
 
     private val now = 1_000_000L
 
@@ -29,9 +30,7 @@ class EventRulesTest {
         points: Int = 5,
         target: Int = 10,
         category: String = "Technology",
-        activityType: String = "Competition",
-        memberPrice: Double = 0.0,
-        nonMemberPrice: Double = 0.0
+        activityType: String = "Competition"
     ) = NewEvent(
         title = title,
         description = "",
@@ -41,8 +40,6 @@ class EventRulesTest {
         capacity = capacity,
         pointsRequested = points,
         sessions = sessions,
-        memberPrice = memberPrice,
-        nonMemberPrice = nonMemberPrice,
         targetParticipants = target,
         category = category,
         activityType = activityType
@@ -80,7 +77,10 @@ class EventRulesTest {
 
     @Test fun endEqualToStart_isRejected() = assertNotNull(validate(start = now + 1_000, end = now + 1_000))
 
-    @Test fun zeroCapacity_isRejected() = assertNotNull(validate(capacity = 0))
+    // 0 means no maximum sign up, so the event is never full
+    @Test fun zeroCapacity_meansNoLimit() = assertNull(validate(capacity = 0))
+
+    @Test fun negativeCapacity_isRejected() = assertNotNull(validate(capacity = -1))
 
     @Test fun overMaxCapacity_isRejected() = assertNotNull(validate(capacity = EventRules.MAX_CAPACITY + 1))
 
@@ -121,22 +121,6 @@ class EventRulesTest {
     @Test fun blankActivityType_isRejected() =
         assertEquals("Pick an activity type", errors(event(activityType = " "))[EventField.ACTIVITY_TYPE])
 
-    @Test fun negativePrice_isRejected() =
-        assertTrue(errors(event(memberPrice = -1.0)).containsKey(EventField.MEMBER_PRICE))
-
-    @Test fun overMaxPrice_isRejected() =
-        assertTrue(errors(event(nonMemberPrice = EventRules.MAX_PRICE + 1)).containsKey(EventField.NON_MEMBER_PRICE))
-
-    @Test fun threeDecimalPrice_isRejected() =
-        assertEquals(
-            "Member price can have at most 2 decimal places",
-            errors(event(memberPrice = 12.345))[EventField.MEMBER_PRICE]
-        )
-
-    @Test fun senPrice_isAllowed() = assertTrue(errors(event(memberPrice = 12.50, nonMemberPrice = 0.05)).isEmpty())
-
-    @Test fun freeEvent_isAllowed() = assertTrue(errors(event(memberPrice = 0.0, nonMemberPrice = 0.0)).isEmpty())
-
     @Test fun everyWrongField_isReportedAtOnce() {
         val errors = errors(event(title = "", venue = "", target = 0, category = ""))
         assertTrue(errors.containsKey(EventField.TITLE))
@@ -152,10 +136,12 @@ class EventRulesTest {
         assertTrue(EventRules.hasEpf(listOf(FileUpload(FileKind.EPF, "epf.pdf", "application/pdf", ""))))
     }
 
-    @Test fun onlyPendingEventsCanBeEdited() {
+    // a denied event can be changed and sent again, an approved or cancelled one can not
+    @Test fun draftPendingAndDeniedEventsCanBeEdited() {
+        assertTrue(EventRules.canEdit(EventStatus.DRAFT))
         assertTrue(EventRules.canEdit(EventStatus.PENDING))
+        assertTrue(EventRules.canEdit(EventStatus.REJECTED))
         assertFalse(EventRules.canEdit(EventStatus.APPROVED))
-        assertFalse(EventRules.canEdit(EventStatus.REJECTED))
         assertFalse(EventRules.canEdit(EventStatus.CANCELLED))
     }
 
@@ -171,10 +157,10 @@ class EventRulesTest {
             Event(id = "1", title = "Chess Night", venue = "Hall A"),
             Event(id = "2", title = "Hackathon", venue = "Lab 3")
         )
-        assertEquals(listOf("1"), EventRules.search(events, "chess").map { it.id })
-        assertEquals(listOf("2"), EventRules.search(events, "LAB").map { it.id })
-        assertEquals(2, EventRules.search(events, "  ").size)
-        assertTrue(EventRules.search(events, "zzz").isEmpty())
+        assertEquals(listOf("1"), Filter.search(events, "chess") { event -> listOf(event.title, event.venue, event.description) }.map { it.id })
+        assertEquals(listOf("2"), Filter.search(events, "LAB") { event -> listOf(event.title, event.venue, event.description) }.map { it.id })
+        assertEquals(2, Filter.search(events, "  ") { event -> listOf(event.title, event.venue, event.description) }.size)
+        assertTrue(Filter.search(events, "zzz") { event -> listOf(event.title, event.venue, event.description) }.isEmpty())
     }
 
     @Test fun isFull_whenBookedReachesCapacity() {
