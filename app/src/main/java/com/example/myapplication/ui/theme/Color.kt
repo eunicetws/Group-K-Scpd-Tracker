@@ -22,17 +22,21 @@ val Grey = Color(0xFF888888)
 val LightGrey = Color(0xFFCCCCCC)
 val Red = Color(0xFFB3261E)
 
+
 @Composable
 fun boxColors(): TextFieldColors {
     return OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Black,
-        unfocusedBorderColor = Black,
+        focusedBorderColor = Navy,
+        unfocusedBorderColor = Grey,
         focusedTextColor = Black,
         unfocusedTextColor = Black,
-        focusedLabelColor = Black,
-        unfocusedLabelColor = Black,
+        focusedLabelColor = Navy,
+        unfocusedLabelColor = Grey,
         focusedPlaceholderColor = Grey,
         unfocusedPlaceholderColor = Grey,
-        cursorColor = Black
+        cursorColor = Navy,
+        errorBorderColor = Red,
+        errorLabelColor = Red,
+        errorCursorColor = Red
     )
 }
