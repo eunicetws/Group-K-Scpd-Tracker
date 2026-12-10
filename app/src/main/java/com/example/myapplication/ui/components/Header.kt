@@ -23,7 +23,7 @@ fun Header(modifier: Modifier = Modifier, title: String? = null) {
             .fillMaxWidth()
             .background(Navy)
             .statusBarsPadding()
-            .fillMaxHeight(0.08f)
+            .height(64.dp)
             .padding(horizontal = 20.dp)
     ) {
         Image(
@@ -31,7 +31,7 @@ fun Header(modifier: Modifier = Modifier, title: String? = null) {
             contentDescription = "University of Nottingham Malaysia",
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .fillMaxHeight(0.6f)
+                .height(38.dp)
         )
 
         if (title != null) {
@@ -47,7 +47,7 @@ fun Header(modifier: Modifier = Modifier, title: String? = null) {
             contentDescription = "sCPD logo",
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .fillMaxHeight(0.5f)
+                .height(32.dp)
         )
     }
 }
@@ -63,7 +63,7 @@ fun HeaderLogin(
             .fillMaxWidth()
             .background(Navy)
             .statusBarsPadding()
-            .fillMaxHeight(0.08f)
+            .height(64.dp)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -71,8 +71,7 @@ fun HeaderLogin(
         Image(
             painter = painterResource(R.drawable.logo_unm_02),
             contentDescription = "University of Nottingham Malaysia",
-            modifier = Modifier.fillMaxHeight(0.6f)
-        )
+            modifier = Modifier.height(38.dp)
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -91,14 +90,14 @@ fun HeaderBack(
             .fillMaxWidth()
             .background(Navy)
             .statusBarsPadding()
-            .fillMaxHeight(0.08f)
+            .height(64.dp)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(48.dp)
                 .clickable {
                     onBackClick()
                 },
@@ -117,7 +116,7 @@ fun HeaderBack(
         Image(
             painter = painterResource(R.drawable.logo_scpd_white),
             contentDescription = "sCPD logo",
-            modifier = Modifier.fillMaxHeight(0.5f)
+            modifier = Modifier.height(32.dp)
         )
     }
 }
@@ -133,7 +132,7 @@ fun HeaderDiscover(
             .fillMaxWidth()
             .background(Navy)
             .statusBarsPadding()
-            .fillMaxHeight(0.08f)
+            .height(64.dp)
             .padding(horizontal = 20.dp)
     ) {
         Image(
@@ -141,7 +140,7 @@ fun HeaderDiscover(
             contentDescription = "University of Nottingham Malaysia",
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .fillMaxHeight(0.6f)
+                .height(38.dp)
         )
 
         Image(
@@ -149,13 +148,13 @@ fun HeaderDiscover(
             contentDescription = "sCPD logo",
             modifier = Modifier
                 .align(Alignment.Center)
-                .fillMaxHeight(0.5f)
+                .height(32.dp)
         )
 
         Box(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .size(30.dp)
+                .size(48.dp)
                 .clickable {
                     onBellClick()
                 },
