@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.events
 
+import com.example.myapplication.Filter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -28,18 +29,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.Format
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.EventPeopleManager
-import com.example.myapplication.events.EventPeopleRules
-import com.example.myapplication.events.EventPerson
-import com.example.myapplication.participations.ParticipationManager
+import com.example.myapplication.events.ParticipationManager
+import com.example.myapplication.events.properties.SignUps
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.components.SearchBar
@@ -68,13 +70,13 @@ import com.example.myapplication.ui.theme.White
 @Composable
 fun EventPeoplePage(
     eventTitle: String,
-    people: List<EventPerson>,
+    people: List<SignUps>,
     modifier: Modifier = Modifier,
     message: String? = null,
     onBack: () -> Unit = {},
-    onRemove: (EventPerson, (Boolean, String?) -> Unit) -> Unit = { _, _ -> },
+    onRemove: (SignUps, (Boolean, String?) -> Unit) -> Unit = { _, _ -> },
     onAdd: (String, (Boolean, String?) -> Unit) -> Unit = { _, _ -> },
-    onSaveTimes: (EventPerson, String, String, (Boolean, String?) -> Unit) -> Unit = { _, _, _, _ -> }
+    onSaveTimes: (SignUps, String, String, (Boolean, String?) -> Unit) -> Unit = { _, _, _, _ -> }
 ) {
     var showSignUps by remember { mutableStateOf(true) }
     var query by remember { mutableStateOf("") }
@@ -83,18 +85,18 @@ fun EventPeoplePage(
     var addText by remember { mutableStateOf("") }
     var addError by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf(false) }
-    var askToRemove by remember { mutableStateOf<EventPerson?>(null) }
-    var editing by remember { mutableStateOf<EventPerson?>(null) }
+    var askToRemove by remember { mutableStateOf<SignUps?>(null) }
+    var editing by remember { mutableStateOf<SignUps?>(null) }
     var checkInText by remember { mutableStateOf("") }
     var checkOutText by remember { mutableStateOf("") }
     var editError by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
 
-    val participants = EventPeopleRules.participants(people)
-    var shown = EventPeopleRules.search(participants, query)
+    val participants = ParticipationManager.participants(people)
+    var shown = Filter.search(participants, query) { person -> listOf(person.name, person.studentId) }
     if (showSignUps) {
-        shown = EventPeopleRules.search(people, query)
+        shown = Filter.search(people, query) { person -> listOf(person.name, person.studentId) }
     }
 
     Column(
@@ -186,8 +188,8 @@ fun EventPeoplePage(
                             Text(person.name, style = BodyStyle, modifier = Modifier.weight(1.3f))
                             Text(person.studentId, style = BodyStyle, modifier = Modifier.weight(1.1f))
                             if (!showSignUps) {
-                                Text(EventPeopleRules.formatTime(person.checkIn), style = HintStyle, modifier = Modifier.weight(1f))
-                                Text(EventPeopleRules.formatTime(person.checkOut), style = HintStyle, modifier = Modifier.weight(1f))
+                                Text(Format.formatTime(person.checkIn), style = HintStyle, modifier = Modifier.weight(1f))
+                                Text(Format.formatTime(person.checkOut), style = HintStyle, modifier = Modifier.weight(1f))
                                 Text(
                                     "Edit",
                                     style = BodyStyle,
@@ -195,8 +197,8 @@ fun EventPeoplePage(
                                         .width(36.dp)
                                         .clickable {
                                             editing = person
-                                            checkInText = EventPeopleRules.formatForInput(person.checkIn)
-                                            checkOutText = EventPeopleRules.formatForInput(person.checkOut)
+                                            checkInText = Format.formatForInput(person.checkIn)
+                                            checkOutText = Format.formatForInput(person.checkOut)
                                             editError = null
                                         }
                                 )
@@ -438,21 +440,25 @@ private fun SwitchOption(text: String, isSelected: Boolean, onClick: () -> Unit,
 @Composable
 fun EventPeoplePageFirebase(event: Event, clubId: String?, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
     val inPreviewPane = LocalInspectionMode.current
-    var people by remember { mutableStateOf<List<EventPerson>>(emptyList()) }
+    var people by remember { mutableStateOf<List<SignUps>>(emptyList()) }
     var message by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
     var refreshKey by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(event.id, refreshKey) {
         if (inPreviewPane) {
             loading = false
             return@LaunchedEffect
         }
-        EventPeopleManager.loadPeople(event.id, event.clubId) { loadedPeople, error ->
-            people = loadedPeople
-            message = error
-            loading = false
+        try {
+            people = ParticipationManager.loadParticipants(event.id, event.clubId)
+            message = null
+        } catch (e: Exception) {
+            print("Error: $e")
+            message = e.message
         }
+        loading = false
     }
 
     Box(modifier.fillMaxSize()) {
@@ -470,15 +476,19 @@ fun EventPeoplePageFirebase(event: Event, clubId: String?, modifier: Modifier = 
                 }
             },
             onAdd = { studentId, done ->
-                EventPeopleManager.addParticipantByStudentId(event.id, studentId, people, System.currentTimeMillis()) { success, error ->
-                    if (success) {
+                scope.launch {
+                    try {
+                        ParticipationManager.addParticipantByStudentId(event.id, studentId, people, System.currentTimeMillis())
                         refreshKey = refreshKey + 1
+                        done(true, null)
+                    } catch (e: Exception) {
+                        print("Error: $e")
+                        done(false, e.message)
                     }
-                    done(success, error)
                 }
             },
             onSaveTimes = { person, checkInText, checkOutText, done ->
-                val times = EventPeopleRules.readTimes(checkInText, checkOutText)
+                val times = ParticipationManager.readTimes(checkInText, checkOutText)
                 val timesError = times.third
                 if (timesError != null) {
                     done(false, timesError)
@@ -496,12 +506,12 @@ fun EventPeoplePageFirebase(event: Event, clubId: String?, modifier: Modifier = 
     }
 }
 
-private fun samplePeople(): List<EventPerson> {
+private fun samplePeople(): List<SignUps> {
     val now = System.currentTimeMillis()
     return listOf(
-        EventPerson("1", "Jason Todd", "20119033", "MCOMP", false, true, now - 3_600_000L, null),
-        EventPerson("2", "Terry Olsen", "20119033", "MSCI", true, true, now - 3_000_000L, now - 600_000L),
-        EventPerson("3", "Henrik Ingas", "20119033", "MCOMP", false, false, null, null)
+        SignUps("1", "Jason Todd", "20119033", "MCOMP", false, true, now - 3_600_000L, null),
+        SignUps("2", "Terry Olsen", "20119033", "MSCI", true, true, now - 3_000_000L, now - 600_000L),
+        SignUps("3", "Henrik Ingas", "20119033", "MCOMP", false, false, null, null)
     )
 }
 

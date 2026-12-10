@@ -6,12 +6,21 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
+
+
+// How often the network is checked again, 1 second (1000 milliseconds).
+// Short enough that the pages come back almost as soon as the phone is online,
+// and checking only asks Android about the network (no internet is used), so doing it every second costs almost nothing
+private const val CHECK_EVERY_MILLIS = 1000L
 
 /**
  * Params: manager (Android's ConnectivityManager)
@@ -66,6 +75,14 @@ fun rememberIsOnline(): Boolean {
         manager.registerDefaultNetworkCallback(callback)
         onDispose {
             manager.unregisterNetworkCallback(callback)
+        }
+    }
+
+    // Also check again every 1 second while the screen is open
+    LaunchedEffect(manager) {
+        while (true) {
+            online = isOnline(manager)
+            delay(CHECK_EVERY_MILLIS.milliseconds)
         }
     }
 

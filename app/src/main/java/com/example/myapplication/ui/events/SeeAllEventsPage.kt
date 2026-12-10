@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.events
 
+import com.example.myapplication.Filter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,9 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
 import com.example.myapplication.R
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.EventRules
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.clubs.Club
 import com.example.myapplication.ui.clubs.ClubLogo
 import com.example.myapplication.ui.components.HeaderBack
@@ -128,7 +129,8 @@ fun SeeAllEventsPage(
 
     // Keep the section's events, then apply search and filters
     var shown = mutableListOf<Event>()
-    for (event in EventRules.search(events, query)) {
+    val matching = Filter.search(events, query) { event -> listOf(event.title, event.venue, event.description) }
+    for (event in matching) {
         if (!filter(event)) {
             continue
         }
@@ -146,7 +148,7 @@ fun SeeAllEventsPage(
 
     // Sort
     if (sort == EventSort.POPULARITY) {
-        shown = EventRules.sortByPopularity(shown, highestFirst).toMutableList()
+        shown = Filter.sortByNumber(shown, highestFirst) { event -> event.bookedCount }.toMutableList()
     } else if (sort == EventSort.RECENT) {
         shown = EventRules.sortByRecent(shown, highestFirst).toMutableList()
     }

@@ -1,5 +1,6 @@
 package com.example.myapplication.memberships
 
+import com.example.myapplication.Filter
 import com.google.firebase.firestore.FirebaseFirestore
 
 // One person in a club with one of their roles. A person who is committee and member is two of these.
@@ -43,35 +44,6 @@ object ClubPeopleRules {
             }
         }
         return result
-    }
-
-    /**
-     * Params: people, query
-     *
-     * The people whose name or student ID contains the search text, ignoring capital letters.
-     * Empty text keeps everyone.
-     */
-    fun search(people: List<ClubPerson>, query: String): List<ClubPerson> {
-        val text = query.trim()
-        if (text.isEmpty()) {
-            return people
-        }
-        val result = mutableListOf<ClubPerson>()
-        for (person in people) {
-            if (person.name.contains(text, ignoreCase = true) || person.studentId.contains(text, ignoreCase = true)) {
-                result.add(person)
-            }
-        }
-        return result
-    }
-
-    /**
-     * Params: people
-     *
-     * The people sorted by name, ignoring capital letters.
-     */
-    fun sortedByName(people: List<ClubPerson>): List<ClubPerson> {
-        return people.sortedBy { person -> person.name.lowercase() }
     }
 
     /**
@@ -188,7 +160,7 @@ object ClubPeopleManager {
                         }
                         people.add(ClubPerson(membership.uid, name, studentId, membership.role, membership.position))
                     }
-                    result(ClubPeopleRules.sortedByName(ClubPeopleRules.withoutDuplicates(people)), shownError)
+                    result(Filter.sortByText(ClubPeopleRules.withoutDuplicates(people), true) { person -> person.name }, shownError)
                 }
             }
 

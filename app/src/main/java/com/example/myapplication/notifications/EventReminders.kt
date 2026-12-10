@@ -9,7 +9,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.participations.ParticipationManager
+import com.example.myapplication.events.ParticipationManager
 import com.google.firebase.auth.FirebaseAuth
 import java.util.concurrent.TimeUnit
 
@@ -68,21 +68,23 @@ object EventReminders {
      * Params: context, uid
      *
      * Sets the reminders again for every event the user signed up for that has not started,
-     * in case the phone restarted.
+     * in case the phone restarted. If loading fails, the reminders already set are kept.
      */
-    fun scheduleAll(context: Context, uid: String) {
-        ParticipationManager.getParticipations(uid) { participations, _ ->
+    suspend fun scheduleAll(context: Context, uid: String) {
+        try {
+            val participations = ParticipationManager.getSignUps(uid)
             val eventIds = mutableListOf<String>()
             for (participation in participations) {
                 if (!participation.attended) {
                     eventIds.add(participation.eventId)
                 }
             }
-            EventManager.getEventsByIds(eventIds) { events, _ ->
-                for (event in events) {
-                    schedule(context, event)
-                }
+            val events = EventManager.getEventsByIds(eventIds)
+            for (event in events) {
+                schedule(context, event)
             }
+        } catch (e: Exception) {
+            print("Error: $e")
         }
     }
 }
