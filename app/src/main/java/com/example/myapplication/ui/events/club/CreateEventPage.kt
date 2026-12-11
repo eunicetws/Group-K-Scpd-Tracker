@@ -61,6 +61,7 @@ import com.example.myapplication.ui.events.component.ClubViewRow
 import com.example.myapplication.ui.events.component.ClubRow
 import com.example.myapplication.ui.events.component.CrossButton
 import com.example.myapplication.ui.events.component.RemoveButton
+import com.example.myapplication.ui.events.component.AddButton
 import com.example.myapplication.ui.events.component.labelText
 import com.example.myapplication.ui.events.component.PillButton
 import com.example.myapplication.ui.events.component.PosterCarousel
@@ -960,36 +961,6 @@ private fun SessionList(sessions: List<EventSession>, onRemove: (Int) -> Unit) {
                 CrossButton(description = "Remove date", onClick = { onRemove(index) })
             }
         }
-    }
-}
-
-// A rounded button with an icon, for Add poster, Add date and the uploads
-@Composable
-private fun AddButton(text: String, icon: Int, onClick: () -> Unit, enabled: Boolean = true) {
-    var borderColor = Navy
-    if (!enabled) {
-        borderColor = LightGrey
-    }
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(1.5.dp, borderColor),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = White,
-            contentColor = Black,
-            disabledContainerColor = White,
-            disabledContentColor = Grey
-        ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
-    ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = null,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(text, style = ButtonTextStyle)
     }
 }
 

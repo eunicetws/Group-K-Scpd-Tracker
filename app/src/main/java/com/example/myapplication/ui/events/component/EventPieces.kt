@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.R
 import com.example.myapplication.ui.theme.Black
+import com.example.myapplication.ui.theme.Grey
+import com.example.myapplication.ui.theme.LightGrey
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.Red
@@ -253,6 +255,43 @@ internal fun RemoveButton(text: String, onClick: () -> Unit) {
             painter = painterResource(R.drawable.icon_cross),
             contentDescription = null,
             modifier = Modifier.size(12.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = ButtonTextStyle)
+    }
+}
+
+/**
+ * A white rounded button with an icon, for Add Poster, Add Date, the uploads and Change Image.
+ *
+ * @param text The button's text.
+ * @param icon The icon shown before the text.
+ * @param onClick Called when tapped.
+ * @param enabled Whether it can be tapped, it turns grey when it can not.
+ */
+@Composable
+internal fun AddButton(text: String, icon: Int, onClick: () -> Unit, enabled: Boolean = true) {
+    var borderColor = Navy
+    if (!enabled) {
+        borderColor = LightGrey
+    }
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.5.dp, borderColor),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = White,
+            contentColor = Black,
+            disabledContainerColor = White,
+            disabledContentColor = Grey
+        ),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.width(8.dp))
         Text(text, style = ButtonTextStyle)

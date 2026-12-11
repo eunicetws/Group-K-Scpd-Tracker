@@ -1,9 +1,12 @@
 package com.example.myapplication.ui.clubs
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,13 +20,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.R
+import com.example.myapplication.events.EventMedia
 import com.example.myapplication.ui.components.HeaderBack
+import com.example.myapplication.ui.events.component.AddButton
 import com.example.myapplication.ui.events.component.PillButton
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.ErrorStyle
@@ -31,12 +40,16 @@ import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.White
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Params: club (the club being edited), modifier, onBack, onSaved
  *
- * The page where a committee member of the club edits its description and its logo link. The club name
- * cannot be changed here. Save checks the details, saves them and then calls onSaved.
+ * The page where a committee member of the club changes its image and its description, laid out like
+ * Add Poster on the create event page. The club name cannot be changed here. Save checks the details,
+ * saves them and then calls onSaved.
  */
 @Composable
 fun ClubEditPage(
@@ -46,11 +59,40 @@ fun ClubEditPage(
     onSaved: () -> Unit = {}
 ) {
     var description by remember { mutableStateOf(club.description) }
-    var logoUrl by remember { mutableStateOf(club.logoUrl) }
+    // A picked image is kept as base64, older clubs may still have a web link
+    var logo by remember { mutableStateOf(club.logoUrl) }
     var message by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
 
     BackHandler { onBack() }
+
+    // Pick an image from the phone, made smaller and turned into base64 the same way as posters
+    var pickImage: () -> Unit = {}
+    val inPreviewPane = LocalInspectionMode.current
+    if (!inPreviewPane) {
+        val context = LocalContext.current
+        val scope = rememberCoroutineScope()
+        val imageLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    val result = withContext(Dispatchers.Default) { EventMedia.posterFromUri(context, uri) }
+                    val image = result.poster
+                    val error = result.error
+                    if (image != null) {
+                        logo = image.image
+                        message = null
+                    } else if (error != null) {
+                        message = error
+                    } else {
+                        message = "Could not use this image, try another one"
+                    }
+                }
+            }
+        }
+        pickImage = {
+            imageLauncher.launch(arrayOf("image/*"))
+        }
+    }
 
     Column(
         modifier = modifier
@@ -71,6 +113,32 @@ fun ClubEditPage(
             Text(club.name, style = SectionTitleStyle, textAlign = TextAlign.Center)
             Spacer(Modifier.height(20.dp))
 
+            // The image as it will look, the first letter of the club name when there is none
+            ClubLogo(club = club.copy(logoUrl = logo), size = 160)
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AddButton(
+                    text = "Change Image",
+                    icon = R.drawable.icon_document_edit,
+                    onClick = pickImage,
+                    enabled = !saving
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Image only, ${EventMedia.MAXIMUM_POSTER_KB} KB at most",
+                style = HintStyle,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(Modifier.height(20.dp))
+
             Text("Description", style = BodyStyle, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(6.dp))
             OutlinedTextField(
@@ -86,26 +154,6 @@ fun ClubEditPage(
                 description.trim().length.toString() + " / " + ClubRules.MAX_DESCRIPTION_LENGTH,
                 style = HintStyle,
                 textAlign = TextAlign.End,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(Modifier.height(16.dp))
-
-            Text("Logo link", style = BodyStyle, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(6.dp))
-            OutlinedTextField(
-                value = logoUrl,
-                onValueChange = { text ->
-                    logoUrl = text
-                    message = null
-                },
-                singleLine = true,
-                placeholder = { Text("https://...", style = HintStyle) },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Text(
-                "Leave blank to show the first letter of the club name",
-                style = HintStyle,
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -125,12 +173,12 @@ fun ClubEditPage(
                 text = saveText,
                 enabled = !saving,
                 onClick = {
-                    val error = ClubRules.detailsError(description, logoUrl)
+                    val error = ClubRules.detailsError(description, logo)
                     if (error != null) {
                         message = error
                     } else {
                         saving = true
-                        ClubDetailsManager.updateDetails(club.id, description, logoUrl) { success, saveError ->
+                        ClubDetailsManager.updateDetails(club.id, description, logo) { success, saveError ->
                             saving = false
                             if (success) {
                                 onSaved()

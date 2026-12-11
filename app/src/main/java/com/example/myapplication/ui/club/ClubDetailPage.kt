@@ -213,8 +213,12 @@ fun ClubDetailPage(
                 ClubButton(text = "Leave", fillColor = Pink, onClick = onLeave)
             }
 
-            //The end of the page, for committee the View As switch
+            //The end of the page, for committee the View As switch with a divider above it
             Spacer(Modifier.height(16.dp))
+            if (canEdit) {
+                SectionDivider()
+                Spacer(Modifier.height(12.dp))
+            }
             footer()
             Spacer(Modifier.height(24.dp))
         }
