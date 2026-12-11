@@ -13,6 +13,13 @@ data class EventOptions(
 
         private var loadedOptions: EventOptions? = null
 
+        /**
+         * Reads the venues, categories and activity types from event_options.json in the app's assets.
+         * The file is only read once, later calls give back the same options.
+         *
+         * @param context Used to open the app's assets.
+         * @return The options, or empty lists if the file can't be read.
+         */
         fun load(context: Context): EventOptions {
             val alreadyLoaded = loadedOptions
             if (alreadyLoaded != null) {
@@ -33,6 +40,12 @@ data class EventOptions(
             }
         }
 
+        /**
+         * Turns the text of event_options.json into options.
+         *
+         * @param text The JSON text, with venues, categories and activityTypes lists.
+         * @return The options, with an empty list for any list that is missing.
+         */
         fun fromJson(text: String): EventOptions {
             val json = JSONObject(text)
             return EventOptions(
@@ -42,6 +55,7 @@ data class EventOptions(
             )
         }
 
+        // One list of text from the JSON, or an empty list if it is not there
         private fun readList(json: JSONObject, name: String): List<String> {
             val list = mutableListOf<String>()
             val array = json.optJSONArray(name) ?: return list

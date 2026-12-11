@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.clubs
 
+import com.example.myapplication.ui.events.component.SectionDivider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -18,8 +19,8 @@ import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.ui.events.EventRow
-import com.example.myapplication.ui.events.SeeAllSection
+import com.example.myapplication.ui.events.component.EventRow
+import com.example.myapplication.ui.events.component.SeeAllSection
 import com.example.myapplication.ui.AppTab
 import com.example.myapplication.ui.NavigationBar
 import com.example.myapplication.ui.components.Header
@@ -27,9 +28,9 @@ import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.LightBlue
+import com.example.myapplication.ui.theme.Pink
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.Pink80
 import com.example.myapplication.ui.theme.PillButtonStyle
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
@@ -209,7 +210,7 @@ fun ClubDetailPage(
                 Spacer(Modifier.height(16.dp))
                 SectionDivider()
                 Spacer(Modifier.height(12.dp))
-                ClubButton(text = "Leave", fillColor = Pink80, onClick = onLeave)
+                ClubButton(text = "Leave", fillColor = Pink, onClick = onLeave)
             }
 
             //The end of the page, for committee the View As switch

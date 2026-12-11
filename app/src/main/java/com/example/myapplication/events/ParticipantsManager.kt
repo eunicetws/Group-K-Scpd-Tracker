@@ -1,5 +1,6 @@
 package com.example.myapplication.events
 
+import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.Filter
 import com.example.myapplication.events.properties.SignUps
 import com.example.myapplication.events.properties.Participants
@@ -460,7 +461,7 @@ object ParticipationManager {
     /**
      * Loads everyone who signed up for the event, from the participants' collection.
      *
-     * Each person's name, student ID and school are read from their user, found by the user id in the participation.
+     * Each person's name, student ID and course full name are read from their user, found by the user id in the participation.
      * Whether they are in the club is read from the club's memberships.
      * A user that can not be read only leaves a dash.
      *
@@ -477,11 +478,21 @@ object ParticipationManager {
         var failed = 0
         var userError: String? = null
 
+        // Each course's full name by its id, so the pies show names. If they can't be loaded the id is shown
+        val courseNames = mutableMapOf<String, String>()
+        try {
+            for (course in CourseManager.getCourse()) {
+                courseNames[course.courseID] = course.courseName
+            }
+        } catch (e: Exception) {
+            print("Error: $e")
+        }
+
         // One read for each person, so a user that can not be read only leaves a dash
         for ((uid, _, _, attended, checkIn1, checkOut1) in participants) {
             var name = "-"
             var studentId = "-"
-            var school = ""
+            var course = ""
             try {
                 val doc = db.collection(USERS).document(uid).get().await()
                 val docName = doc.getString("name")
@@ -492,9 +503,14 @@ object ParticipationManager {
                 if (docStudentId != null) {
                     studentId = docStudentId.toString()
                 }
-                val docSchool = doc.getString("school")
-                if (docSchool != null) {
-                    school = docSchool
+                val docCourse = doc.getString("course")
+                if (docCourse != null) {
+                    val courseName = courseNames[docCourse]
+                    if (courseName != null) {
+                        course = courseName
+                    } else {
+                        course = docCourse
+                    }
                 }
             } catch (e: Exception) {
                 failed += 1
@@ -514,7 +530,7 @@ object ParticipationManager {
                     uid = uid,
                     name = name,
                     studentId = studentId,
-                    school = school,
+                    course = course,
                     isClubMember = clubUids.contains(uid),
                     attended = attended,
                     checkIn = checkIn,
@@ -557,6 +573,7 @@ object ParticipationManager {
      *
      * @param eventId id of the event.
      * @param studentId Student ID typed by the committee.
+     * @param signUps The event's sign-ups, to check the student is not already a participant.
      * @param checkIn Check in time in milliseconds.
      * @throws IllegalArgumentException If the student ID is blank.
      * @throws IllegalStateException If the student is already a participant.

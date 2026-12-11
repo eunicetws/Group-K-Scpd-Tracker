@@ -1,5 +1,13 @@
-package com.example.myapplication.ui.events
+/*
+ * Student: the Discover tab, rows of Ongoing, Popular, Your Club's and New events to browse.
+ * Used by mainApp for the student Discover tab.
+ */
+package com.example.myapplication.ui.events.student
 
+import com.example.myapplication.ui.events.component.EventRow
+import com.example.myapplication.ui.events.component.EventSort
+import com.example.myapplication.ui.events.component.SeeAllEventsPage
+import com.example.myapplication.ui.events.component.SeeAllSection
 import kotlinx.coroutines.launch
 import com.example.myapplication.Filter
 import androidx.activity.compose.BackHandler
@@ -52,7 +60,7 @@ import com.example.myapplication.ui.clubs.Club
 import com.example.myapplication.ui.clubs.ClubLogo
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderDiscover
-import com.example.myapplication.ui.events.component.PosterImage
+import com.example.myapplication.ui.events.component.EventPoster
 import com.example.myapplication.ui.events.component.samplePoster
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.ErrorStyle
@@ -67,6 +75,21 @@ import com.example.myapplication.ui.theme.White
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
+/**
+ * The student Discover tab: rows of Ongoing, Popular, Your Club's and New events.
+ * Ended events are left out, and each row opens its See all page.
+ *
+ * @param events Every approved event.
+ * @param clubs Every club by id, for logos and names.
+ * @param posters The first poster of each event, by event id.
+ * @param modifier Layout changes from the caller.
+ * @param joinedClubIds The clubs the user is a member of, for Your Club's Events.
+ * @param now The current time, in milliseconds.
+ * @param message Error to show, or null for none.
+ * @param onBellClick Called when the bell is tapped.
+ * @param onSeeAll Called with the row to open as See all.
+ * @param onEventClick Called with the event that was tapped.
+ */
 @Composable
 fun DiscoverPage(
     events: List<Event>,
@@ -157,105 +180,14 @@ fun DiscoverPage(
     }
 }
 
-@Composable
-fun EventRow(
-    title: String,
-    events: List<Event>,
-    filter: (Event) -> Boolean,
-    clubs: Map<String, Club>,
-    posters: Map<String, PosterUpload>,
-    modifier: Modifier = Modifier,
-    emptyText: String = "No events yet",
-    onSeeAll: () -> Unit = {},
-    onEventClick: (Event) -> Unit = {}
-) {
-    val shown = mutableListOf<Event>()
-    for (event in events) {
-        if (filter(event)) {
-            shown.add(event)
-        }
-    }
-
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 20.dp)
-                .clickable { onSeeAll() },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(title, style = SectionTitleStyle, modifier = Modifier.weight(1f))
-            Icon(
-                painter = painterResource(R.drawable.icon_arrowdown),
-                contentDescription = "See all " + title,
-                modifier = Modifier
-                    .size(18.dp)
-                    .rotate(-90f),
-                tint = Black
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        if (shown.isEmpty()) {
-            Text(emptyText, style = HintStyle)
-        } else {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                for (event in shown) {
-                    EventPosterCard(
-                        event = event,
-                        club = clubs[event.clubId],
-                        poster = posters[event.id],
-                        onClick = { onEventClick(event) }
-                    )
-                }
-                Spacer(Modifier.width(6.dp))
-            }
-        }
-    }
-}
-
-@Composable
-private fun EventPosterCard(event: Event, club: Club?, poster: PosterUpload?, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(130.dp)
-            .clickable { onClick() }
-    ) {
-        val posterShape = Modifier
-            .size(width = 130.dp, height = 180.dp)
-            .clip(RoundedCornerShape(4.dp))
-        if (poster == null) {
-            Box(
-                modifier = posterShape.background(LightBlue),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    event.title,
-                    style = SmallTitleStyle,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(8.dp)
-                )
-            }
-        } else {
-            PosterImage(poster = poster, modifier = posterShape)
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        if (club != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ClubLogo(club = club, size = 24)
-                Spacer(Modifier.width(6.dp))
-                Text(club.name, style = TagStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
+/**
+ * Loads the approved events, their clubs and first posters, and the user's joined clubs,
+ * then shows Discover, with a row's See all page on top when it is opened.
+ *
+ * @param modifier Layout changes from the caller.
+ * @param onEventClick Called with the event that was tapped and its club.
+ * @param onBellClick Called when the bell is tapped.
+ */
 @Composable
 fun DiscoverPageFirebase(
     modifier: Modifier = Modifier,
@@ -365,6 +297,7 @@ fun DiscoverPageFirebase(
 
 private const val HOUR = 60 * 60 * 1000L
 
+// Sample events at different times, so every row has some, for the previews
 private fun sampleEvents(now: Long): List<Event> {
     return listOf(
         Event(id = "1", clubId = "conspiracy", title = "Career Conspiracies Forum", startTime = now - HOUR, endTime = now + HOUR, status = EventStatus.APPROVED),
@@ -376,6 +309,7 @@ private fun sampleEvents(now: Long): List<Event> {
     )
 }
 
+// Sample clubs for the previews
 private fun sampleClubs(): Map<String, Club> {
     return mapOf(
         "conspiracy" to Club(id = "conspiracy", name = "Conspiracy Society"),

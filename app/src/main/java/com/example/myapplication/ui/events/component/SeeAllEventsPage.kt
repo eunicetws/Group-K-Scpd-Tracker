@@ -1,4 +1,8 @@
-package com.example.myapplication.ui.events
+/*
+ * Shared: every event in one row, as large cards, with filter, sort and search by club.
+ * Opened by See all on DiscoverPage, DraftPage, the club page and the profile.
+ */
+package com.example.myapplication.ui.events.component
 
 import com.example.myapplication.Filter
 import androidx.compose.foundation.background
@@ -57,7 +61,7 @@ import com.example.myapplication.ui.clubs.Club
 import com.example.myapplication.ui.clubs.ClubLogo
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.components.SearchBar
-import com.example.myapplication.ui.events.component.PosterImage
+import com.example.myapplication.ui.events.component.EventPoster
 import com.example.myapplication.ui.events.component.samplePoster
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.HintStyle
@@ -77,9 +81,14 @@ val CLUB_CATEGORIES = listOf("Academic", "Sports", "Art and Wellness", "Religion
 enum class EventSort { NONE, POPULARITY, RECENT }
 
 /**
- * Params: title, events (in the row's order), filter (the row's filter), startJoinedOnly, startSort, startPickedClubs
- *
  * What a Discover row hands to its See all page.
+ *
+ * @param title The row's name, shown at the top.
+ * @param events In the row's order.
+ * @param filter The row's filter.
+ * @param startJoinedOnly Whether Joined Clubs only is ticked at first.
+ * @param startSort The sort chosen at first.
+ * @param startPickedClubs The clubs ticked at first.
  */
 data class SeeAllSection(
     val title: String,
@@ -91,11 +100,20 @@ data class SeeAllSection(
 )
 
 /**
- * Params: title (section name), events, filter (the section's filter from Discover), clubs, posters,
- * joinedClubIds (clubs the user is a member of), modifier, startJoinedOnly (Joined Clubs only ticked at first),
- * startSort (sort chosen at first), startPickedClubs (clubs ticked at first), onBack, onEventClick
- *
  * Shows every event of one Discover section going down, with search, a filter panel and sorting.
+ *
+ * @param title Section name.
+ * @param events The events to show.
+ * @param filter The section's filter from Discover.
+ * @param clubs Every club by id, for logos and names.
+ * @param posters The first poster of each event, by event id.
+ * @param joinedClubIds The clubs the user is a member of.
+ * @param modifier Layout changes from the caller.
+ * @param startJoinedOnly Whether Joined Clubs only is ticked at first.
+ * @param startSort The sort chosen at first.
+ * @param startPickedClubs The clubs ticked at first.
+ * @param onBack Called when Back is tapped.
+ * @param onEventClick Called with the event that was tapped.
  */
 @Composable
 fun SeeAllEventsPage(
@@ -237,11 +255,7 @@ fun SeeAllEventsPage(
     }
 }
 
-/**
- * Params: items, item
- *
- * Returns a new set with the item added, or removed if it was already there.
- */
+// A new set with the item added, or taken out if it was already there
 private fun toggle(items: Set<String>, item: String): Set<String> {
     val updated = items.toMutableSet()
     if (updated.contains(item)) {
@@ -252,11 +266,7 @@ private fun toggle(items: Set<String>, item: String): Set<String> {
     return updated
 }
 
-/**
- * Params: event, club, poster, onClick
- *
- * One large poster with the club's logo and name under it.
- */
+// One large poster with the event's name, club, Scpd and sign-ups under it
 @Composable
 private fun EventListCard(event: Event, club: Club?, poster: PosterUpload?, onClick: () -> Unit) {
     Column(
@@ -268,16 +278,7 @@ private fun EventListCard(event: Event, club: Club?, poster: PosterUpload?, onCl
             .fillMaxWidth()
             .aspectRatio(707f / 1000f)
             .clip(RoundedCornerShape(4.dp))
-        if (poster == null) {
-            Box(
-                modifier = posterShape.background(LightBlue),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(event.title, style = SmallTitleStyle, textAlign = TextAlign.Center, modifier = Modifier.padding(12.dp))
-            }
-        } else {
-            PosterImage(poster = poster, modifier = posterShape)
-        }
+        EventPoster(title = event.title, poster = poster, modifier = posterShape, titlePadding = 12.dp)
 
         Spacer(Modifier.height(10.dp))
 
@@ -306,10 +307,21 @@ private fun EventListCard(event: Event, club: Club?, poster: PosterUpload?, onCl
 }
 
 /**
- * Params: clubs, joinedOnly, onJoinedOnlyChange, sort, onSortChange, highestFirst, onFlipOrder,
- * clubQuery, onClubQueryChange, pickedCategories, onCategoryToggle, pickedClubs, onClubToggle
- *
  * The panel opened by the filter button: Filter by, Sort by and Search by clubs.
+ *
+ * @param clubs Every club by id, for logos and names.
+ * @param joinedOnly Whether only joined clubs' events are shown.
+ * @param onJoinedOnlyChange Called with the new Joined Clubs only choice.
+ * @param sort The chosen sort.
+ * @param onSortChange Called with the new sort.
+ * @param highestFirst Whether the sort goes highest first.
+ * @param onFlipOrder Called when the order arrow is tapped.
+ * @param clubQuery The text typed in the club search.
+ * @param onClubQueryChange Called with the new club search text.
+ * @param pickedCategories The categories ticked.
+ * @param onCategoryToggle Called with a category to tick or untick.
+ * @param pickedClubs The clubs ticked.
+ * @param onClubToggle Called with a club id to tick or untick.
  */
 @Composable
 private fun FilterPanel(
@@ -456,9 +468,12 @@ private fun FilterPanel(
 }
 
 /**
- * Params: text, checked, onToggle, modifier
- *
  * A small navy checkbox with its label. Tapping either one toggles it.
+ *
+ * @param text The text shown.
+ * @param checked Whether it is ticked.
+ * @param onToggle Called when the box or its label is tapped.
+ * @param modifier Layout changes from the caller.
  */
 @Composable
 internal fun CheckRow(text: String, checked: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
@@ -484,9 +499,11 @@ internal fun CheckRow(text: String, checked: Boolean, onToggle: () -> Unit, modi
 }
 
 /**
- * Params: text, selected, onClick
- *
  * One sort choice. The chosen one is bold.
+ *
+ * @param text The text shown.
+ * @param selected Whether this is the chosen sort.
+ * @param onClick Called when tapped.
  */
 @Composable
 internal fun SortOption(text: String, selected: Boolean, onClick: () -> Unit) {
@@ -503,6 +520,7 @@ internal fun SortOption(text: String, selected: Boolean, onClick: () -> Unit) {
     )
 }
 
+// Sample events for the preview
 private fun sampleSeeAllEvents(now: Long): List<Event> {
     val hour = 60 * 60 * 1000L
     return listOf(
@@ -512,6 +530,7 @@ private fun sampleSeeAllEvents(now: Long): List<Event> {
     )
 }
 
+// Sample clubs for the preview
 private fun sampleSeeAllClubs(): Map<String, Club> {
     val names = listOf(
         "music" to "Music Society",

@@ -24,13 +24,13 @@ class EventStatisticsTest {
         uid: String,
         name: String = "Person $uid",
         studentId: String = "2000$uid",
-        school: String = "MCOMP",
+        course: String = "Computer Science",
         isClubMember: Boolean = false,
         attended: Boolean = false,
         checkIn: Long? = null,
         checkOut: Long? = null
     ): SignUps {
-        return SignUps(uid, name, studentId, school, isClubMember, attended, checkIn, checkOut)
+        return SignUps(uid, name, studentId, course, isClubMember, attended, checkIn, checkOut)
     }
 
     private fun uids(people: List<SignUps>): List<String> {
@@ -156,7 +156,7 @@ class EventStatisticsTest {
         assertEquals(0, stats.participants)
         assertEquals(0, stats.signUpsParticipatedPercent)
         assertEquals(0, stats.targetReachedPercent)
-        assertTrue(stats.signUpsBySchool.isEmpty())
+        assertTrue(stats.signUpsByCourse.isEmpty())
         assertEquals("-", stats.averageCheckIn)
         assertEquals("-", stats.averageCheckOut)
     }
@@ -212,30 +212,30 @@ class EventStatisticsTest {
     }
 
     @Test
-    fun summarize_pieBySchool() {
+    fun summarize_pieByCourse() {
         val people = listOf(
-            person("1", school = "MCOMP"),
-            person("2", school = "MCOMP"),
-            person("3", school = "MSCI"),
-            person("4", school = " ")
+            person("1", course = "Computer Science"),
+            person("2", course = "Computer Science"),
+            person("3", course = "Mathematics"),
+            person("4", course = " ")
         )
 
         val stats = EventStatistics.summarize(people, 0, utc)
 
-        assertEquals(2, stats.signUpsBySchool["MCOMP"])
-        assertEquals(1, stats.signUpsBySchool["MSCI"])
-        assertEquals(1, stats.signUpsBySchool[EventStatistics.OTHER_SCHOOL])
+        assertEquals(2, stats.signUpsByCourse["Computer Science"])
+        assertEquals(1, stats.signUpsByCourse["Mathematics"])
+        assertEquals(1, stats.signUpsByCourse[EventStatistics.OTHER_COURSE])
     }
 
     @Test
     fun summarize_participantPieLeavesOutThoseWhoDidNotAttend() {
-        val people = listOf(person("1", school = "MCOMP", attended = true), person("2", school = "MSCI"))
+        val people = listOf(person("1", course = "Computer Science", attended = true), person("2", course = "Mathematics"))
 
         val stats = EventStatistics.summarize(people, 0, utc)
 
-        assertEquals(1, stats.participantsBySchool.size)
-        assertEquals(1, stats.participantsBySchool["MCOMP"])
-        assertFalse(stats.participantsBySchool.containsKey("MSCI"))
+        assertEquals(1, stats.participantsByCourse.size)
+        assertEquals(1, stats.participantsByCourse["Computer Science"])
+        assertFalse(stats.participantsByCourse.containsKey("Mathematics"))
     }
 
     @Test

@@ -15,8 +15,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.ui.events.SeeAllEventsPage
-import com.example.myapplication.ui.events.SeeAllSection
+import com.example.myapplication.ui.events.component.SeeAllEventsPage
+import com.example.myapplication.ui.events.component.SeeAllSection
 
 /**
  * Params: clubId, modifier, onBack, onEventClick (event and its club)

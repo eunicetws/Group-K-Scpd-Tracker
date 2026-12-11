@@ -1,3 +1,8 @@
+/*
+ * Shared: showing posters.
+ * One poster from a link or base64 text, the poster carousel with arrows, the full screen poster,
+ * and EventPoster (the poster, or a light blue box with the title, for event cards).
+ */
 package com.example.myapplication.ui.events.component
 
 import android.annotation.SuppressLint
@@ -31,7 +36,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.myapplication.ui.theme.SmallTitleStyle
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.SubcomposeAsyncImage
@@ -49,6 +56,14 @@ import com.example.myapplication.ui.theme.White
 import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 
+/**
+ * Shows one poster, from a link or from base64 text. A spinner shows while a link loads,
+ * and "Poster unavailable" if it can't be shown.
+ *
+ * @param poster The poster and its alternative text.
+ * @param modifier The poster's size and shape.
+ * @param contentScale How the poster fills its space, cropped by default.
+ */
 @Composable
 fun PosterImage(
     poster: PosterUpload,
@@ -84,6 +99,12 @@ fun PosterImage(
     }
 }
 
+/**
+ * A grey box saying "Poster unavailable", for a poster that can't be shown.
+ *
+ * @param alternativeText The poster's description, still read out by screen readers.
+ * @param modifier The box's size and shape.
+ */
 @Composable
 fun PosterUnavailable(alternativeText: String, modifier: Modifier = Modifier) {
     Box(
@@ -97,6 +118,15 @@ fun PosterUnavailable(alternativeText: String, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * One poster at a time with arrows to go to the previous and next one. Shows "No poster yet" if there are none.
+ *
+ * @param posters The event's posters.
+ * @param index Which poster is shown.
+ * @param onIndexChange Called with the new poster when an arrow is tapped.
+ * @param onPosterClick Called when the shown poster is tapped.
+ * @param modifier Layout changes from the caller.
+ */
 @Composable
 fun PosterCarousel(
     posters: List<PosterUpload>,
@@ -145,6 +175,7 @@ fun PosterCarousel(
     }
 }
 
+// One of the carousel's arrows, grey and not tappable at the first or last poster
 @Composable
 private fun CarouselArrow(description: String, rotation: Float, enabled: Boolean, onClick: () -> Unit) {
     var tint = Black
@@ -169,6 +200,12 @@ private fun CarouselArrow(description: String, rotation: Float, enabled: Boolean
     }
 }
 
+/**
+ * The poster over the whole screen on black. It can be pinched to zoom up to 4 times and moved while zoomed in.
+ *
+ * @param poster The poster to show.
+ * @param onClose Called when Close or Back is tapped.
+ */
 @Composable
 fun PosterFullScreen(poster: PosterUpload, onClose: () -> Unit) {
     Dialog(
@@ -229,6 +266,15 @@ fun PosterFullScreen(poster: PosterUpload, onClose: () -> Unit) {
     }
 }
 
+/**
+ * Draws a simple poster with a title, for previews and tests.
+ *
+ * @param title The text on the poster.
+ * @param backgroundColor The poster's colour.
+ * @param textColor The title's colour.
+ * @param font The title's font, or null for the default.
+ * @return The poster as base64 JPEG text, with "<title> poster" as its alternative text.
+ */
 @SuppressLint("UseKtx")
 fun samplePoster(
     title: String,
@@ -312,4 +358,26 @@ fun PosterImageBrokenPreview() {
             modifier = Modifier.fillMaxSize()
         )
     }
+}/**
+ * An event's first poster for the event cards, or a light blue box with the event's title if it has none.
+ *
+ * @param title The event's title, shown when there is no poster.
+ * @param poster The first poster, or null if the event has none.
+ * @param modifier The poster's size and shape.
+ * @param titlePadding Space around the title in the light blue box.
+ */
+@Composable
+fun EventPoster(title: String, poster: PosterUpload?, modifier: Modifier, titlePadding: Dp = 8.dp) {
+    if (poster == null) {
+        Box(
+            modifier = modifier.background(LightBlue),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(title, style = SmallTitleStyle, textAlign = TextAlign.Center, modifier = Modifier.padding(titlePadding))
+        }
+    } else {
+        PosterImage(poster = poster, modifier = modifier)
+    }
 }
+
+

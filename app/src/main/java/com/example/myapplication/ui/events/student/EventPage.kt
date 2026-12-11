@@ -1,4 +1,8 @@
-package com.example.myapplication.ui.events
+/*
+ * Student: a simple searchable list of events as cards.
+ * Only used by EventsTestActivity for trying things out.
+ */
+package com.example.myapplication.ui.events.student
 
 import com.example.myapplication.Filter
 import androidx.compose.foundation.layout.*
@@ -43,6 +47,7 @@ fun EventsPage(events: List<Event>, modifier: Modifier = Modifier) {
     }
 }
 
+// One event as a card: title, venue, Scpd, sign-ups and whether it is full
 @Composable
 private fun EventCard(event: Event) {
     Card(Modifier.fillMaxWidth()) {
@@ -66,6 +71,11 @@ private val sampleEvents = listOf(
     )
 )
 
+/**
+ * Loads the approved events from Firestore and shows them in EventsPage, with an error if they can't be loaded.
+ *
+ * @param modifier Layout changes from the caller.
+ */
 @Composable
 fun EventsPageFirebase(modifier: Modifier = Modifier) {
     val inPreviewPane = LocalInspectionMode.current

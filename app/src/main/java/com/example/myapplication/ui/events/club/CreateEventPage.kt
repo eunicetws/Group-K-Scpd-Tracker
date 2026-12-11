@@ -1,4 +1,10 @@
-package com.example.myapplication.ui.events
+/*
+ * Committee: the form for creating an event, or editing a draft, pending or denied event.
+ * The top part is CreateEventViewModel, which keeps what is typed, checks the rules and saves the event.
+ * The rest is the page that draws the form, plus its popups for dates, posters and files.
+ * Used by mainApp (the + button) and ClubEventDetailsPage (Edit, or opening a draft).
+ */
+package com.example.myapplication.ui.events.club
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -48,8 +54,6 @@ import com.example.myapplication.events.properties.FileUpload
 import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderBack
-import com.example.myapplication.ui.events.component.CreateEventUiState
-import com.example.myapplication.ui.events.component.CreateEventViewModel
 import com.example.myapplication.ui.events.component.SectionDivider
 import com.example.myapplication.ui.events.component.ErrorText
 import com.example.myapplication.ui.events.component.DetailRow
@@ -83,7 +87,389 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlin.coroutines.CoroutineContext
+import com.example.myapplication.events.properties.NewEvent
+data class CreateEventUiState(
+    val form: EventFormInput = EventFormInput(),
+    val errors: Map<EventField, String> = emptyMap(),
+    val isSubmitting: Boolean = false,
+    val message: String? = null,
+    val submitted: Boolean = false,
+    val draftSaved: Boolean = false,
+    val posters: List<PosterUpload> = emptyList(),
+    val epf: FileUpload? = null,
+    val attachments: List<FileUpload> = emptyList(),
+    // The id of the saved event being edited, null while creating a new one
+    val eventId: String? = null
+)
 
+// Saves changes to an event and gives back its id, or throws with the message to show
+typealias SaveChangesCall = suspend (
+    eventId: String,
+    clubId: String,
+    event: NewEvent,
+    posters: List<PosterUpload>,
+    files: List<FileUpload>,
+    status: EventStatus
+) -> String
+
+// Saves a new event and gives back its id, or throws with the message to show
+typealias CreateEventCall = suspend (
+    clubId: String,
+    event: NewEvent,
+    posters: List<PosterUpload>,
+    files: List<FileUpload>
+) -> String
+
+class CreateEventViewModel(
+    private val create: CreateEventCall = EventManager::createEvent
+) : ViewModel() {
+
+    // Not a constructor parameter, so CreateEventViewModel { ... } still means the create call. Tests replace it.
+    var saveDraftCall: CreateEventCall = EventManager::saveDraft
+
+    // Used instead of create and saveDraftCall when a saved event is being edited
+    var saveChangesCall: SaveChangesCall = EventManager::saveChanges
+
+    // Where saving runs. The app uses the main thread. Tests use Dispatchers.Unconfined, which runs it straight away
+    var dispatcher: CoroutineContext = Dispatchers.Main.immediate
+
+    /**
+     * Fills the form with a saved event so it can be edited. The EPF is the file of kind EPF, the rest are attachments.
+     *
+     * @param event The saved event.
+     * @param posters The event's posters.
+     * @param files The event's EPF and attachments.
+     */
+    fun loadEvent(event: Event, posters: List<PosterUpload>, files: List<FileUpload>) {
+        var epf: FileUpload? = null
+        val attachments = mutableListOf<FileUpload>()
+        for (file in files) {
+            if (file.kind == FileKind.EPF && epf == null) {
+                epf = file
+            } else {
+                attachments.add(file)
+            }
+        }
+        ui = CreateEventUiState(
+            form = EventForm.fromEvent(event),
+            posters = posters,
+            epf = epf,
+            attachments = attachments,
+            eventId = event.id
+        )
+    }
+
+    var ui by mutableStateOf(CreateEventUiState())
+        private set
+
+    /**
+     * Saves what was typed into one box, and clears that box's error.
+     *
+     * @param field The box that changed.
+     * @param value The new text.
+     */
+    fun onFieldChange(field: EventField, value: String) {
+        val form = ui.form
+        val newForm = when (field) {
+            EventField.TITLE -> form.copy(title = value)
+            EventField.DESCRIPTION -> form.copy(description = value)
+            EventField.VENUE -> form.copy(venue = value)
+            EventField.START -> form.copy(start = value)
+            EventField.END -> form.copy(end = value)
+            EventField.CAPACITY -> form.copy(capacity = value)
+            EventField.POINTS -> form.copy(points = value)
+            EventField.TARGET_PARTICIPANTS -> form.copy(targetParticipants = value)
+            EventField.CATEGORY -> form.copy(category = value)
+            EventField.ACTIVITY_TYPE -> form.copy(activityType = value)
+            EventField.EPF -> form
+        }
+        // Editing a field clears its own error and any old status message.
+        ui = ui.copy(form = newForm, errors = ui.errors - field, message = null, submitted = false)
+    }
+
+    /**
+     * Shows a message on the form, such as a file that could not be read.
+     *
+     * @param message The message to show.
+     */
+    fun showMessage(message: String) {
+        ui = ui.copy(message = message, submitted = false)
+    }
+
+    /**
+     * Adds dates to the event, kept in order of start time. A date already added is skipped.
+     *
+     * @param newSessions The dates picked.
+     */
+    fun addSessions(newSessions: List<EventSession>) { //date
+        val sessions = ui.form.sessions.toMutableList()
+        for (newSession in newSessions) {
+            if (sessions.contains(newSession)) {
+                continue
+            }
+            var position = 0
+            while (position < sessions.size && sessions[position].startTime <= newSession.startTime) {
+                position += 1
+            }
+            sessions.add(position, newSession)
+        }
+        val errors = ui.errors - EventField.START - EventField.END
+        ui = ui.copy(form = ui.form.copy(sessions = sessions), errors = errors, message = null, submitted = false)
+    }
+
+    /**
+     * Takes a date off the event.
+     *
+     * @param index The date's place in the list.
+     */
+    fun removeSession(index: Int) { //date
+        if (index < 0 || index >= ui.form.sessions.size) {
+            return
+        }
+        val sessions = ui.form.sessions.toMutableList()
+        sessions.removeAt(index)
+        ui = ui.copy(form = ui.form.copy(sessions = sessions))
+    }
+
+    /**
+     * Adds a poster, or shows a message if there are already as many as allowed.
+     *
+     * @param poster The poster to add.
+     */
+    fun addPoster(poster: PosterUpload) {
+        if (ui.posters.size >= EventMedia.MAXIMUM_POSTERS) {
+            showMessage("You can add up to ${EventMedia.MAXIMUM_POSTERS} posters")
+            return
+        }
+        val posters = ui.posters.toMutableList()
+        posters.add(poster)
+        ui = ui.copy(posters = posters, message = null, submitted = false)
+    }
+
+    /**
+     * Takes a poster off the event.
+     *
+     * @param index The poster's place in the list.
+     */
+    fun removePoster(index: Int) {
+        if (index < 0 || index >= ui.posters.size) {
+            return
+        }
+        val posters = ui.posters.toMutableList()
+        posters.removeAt(index)
+        ui = ui.copy(posters = posters)
+    }
+
+    /**
+     * Sets the text read out for a poster by screen readers.
+     *
+     * @param index The poster's place in the list.
+     * @param alternativeText The text describing the poster.
+     */
+    fun setPosterAlternativeText(index: Int, alternativeText: String) {
+        if (index < 0 || index >= ui.posters.size) {
+            return
+        }
+        val posters = ui.posters.toMutableList()
+        posters[index] = posters[index].copy(alternativeText = alternativeText)
+        ui = ui.copy(posters = posters)
+    }
+
+    /**
+     * Sets or clears the EPF, and clears the EPF error.
+     *
+     * @param file The EPF, or null to take it off.
+     */
+    fun setEpf(file: FileUpload?) {
+        ui = ui.copy(epf = file, errors = ui.errors - EventField.EPF, message = null, submitted = false)
+    }
+
+    /**
+     * Adds an attachment to the event.
+     *
+     * @param file The file to add.
+     */
+    fun addAttachment(file: FileUpload) {
+        val attachments = ui.attachments.toMutableList()
+        attachments.add(file)
+        ui = ui.copy(attachments = attachments, message = null, submitted = false)
+    }
+
+    /**
+     * Takes an attachment off the event.
+     *
+     * @param index The attachment's place in the list.
+     */
+    fun removeAttachment(index: Int) {
+        if (index < 0 || index >= ui.attachments.size) {
+            return
+        }
+        val attachments = ui.attachments.toMutableList()
+        attachments.removeAt(index)
+        ui = ui.copy(attachments = attachments)
+    }
+
+    /**
+     * Checks every rule and the EPF, then sends the event for approval.
+     * If anything is wrong the errors are shown and nothing is saved. A saved event being edited is saved as pending.
+     *
+     * @param clubId The club holding the event.
+     */
+    fun submit(clubId: String) {
+        if (ui.isSubmitting) return
+
+        val result = EventForm.readEventFromInput(ui.form)
+        val event = result.event
+        val errors = linkedMapOf<EventField, String>()
+        errors.putAll(result.errors)
+        val ruleErrors = EventRules.validate(event)
+        for (field in ruleErrors.keys) {
+            val message = ruleErrors[field]
+            if (message != null && !errors.containsKey(field)) {
+                errors[field] = message
+            }
+        }
+        if (ui.epf == null) {
+            errors[EventField.EPF] = "Upload the EPF"
+        }
+        if (errors.isNotEmpty()) {
+            ui = ui.copy(errors = errors, message = null, submitted = false)
+            return
+        }
+
+        val posters = postersWithAlternativeText(event.title)
+        val files = filesToSave()
+
+        ui = ui.copy(errors = emptyMap(), isSubmitting = true, message = null, submitted = false)
+        val editingId = ui.eventId
+        viewModelScope.launch(dispatcher) {
+            try {
+                if (editingId == null) {
+                    create(clubId, event, posters, files)
+                } else {
+                    saveChangesCall(editingId, clubId, event, posters, files, EventStatus.PENDING)
+                }
+                ui = CreateEventUiState(submitted = true)
+            } catch (e: Exception) {
+                print("Error: $e")
+                var message = e.message
+                if (message == null) {
+                    message = "Could not submit the event"
+                }
+                ui = ui.copy(isSubmitting = false, message = message)
+            }
+        }
+    }
+
+    /**
+     * Saves what is filled in so far as a DRAFT. Only the title is needed, the EPF and dates can come later.
+     *
+     * @param clubId The club the committee member is acting for.
+     */
+    fun saveDraft(clubId: String) {
+        if (ui.isSubmitting) return
+
+        val result = EventForm.readEventFromInput(ui.form)
+        val event = result.event
+        val errors = linkedMapOf<EventField, String>()
+        errors.putAll(result.errors)
+        val draftErrors = EventRules.validateDraft(event)
+        for (field in draftErrors.keys) {
+            val message = draftErrors[field]
+            if (message != null && !errors.containsKey(field)) {
+                errors[field] = message
+            }
+        }
+        if (errors.isNotEmpty()) {
+            ui = ui.copy(errors = errors, message = null, submitted = false, draftSaved = false)
+            return
+        }
+
+        val posters = postersWithAlternativeText(event.title)
+        val files = filesToSave()
+
+        ui = ui.copy(errors = emptyMap(), isSubmitting = true, message = null, submitted = false, draftSaved = false)
+        val editingId = ui.eventId
+        viewModelScope.launch(dispatcher) {
+            try {
+                if (editingId == null) {
+                    saveDraftCall(clubId, event, posters, files)
+                } else {
+                    saveChangesCall(editingId, clubId, event, posters, files, EventStatus.DRAFT)
+                }
+                ui = CreateEventUiState(draftSaved = true)
+            } catch (e: Exception) {
+                print("Error: $e")
+                var message = e.message
+                if (message == null) {
+                    message = "Could not save the draft"
+                }
+                ui = ui.copy(isSubmitting = false, message = message)
+            }
+        }
+    }
+
+    // Posters with no alternative text get the default one
+    private fun postersWithAlternativeText(eventTitle: String): List<PosterUpload> {
+        val posters = mutableListOf<PosterUpload>()
+        for (index in ui.posters.indices) {
+            val poster = ui.posters[index]
+            var alternativeText = poster.alternativeText.trim()
+            if (alternativeText.isEmpty()) {
+                alternativeText = EventMedia.defaultAlternativeText(eventTitle, index + 1)
+            }
+            posters.add(poster.copy(alternativeText = alternativeText))
+        }
+        return posters
+    }
+
+    // The EPF first, if there is one, then the attachments
+    private fun filesToSave(): List<FileUpload> {
+        val files = mutableListOf<FileUpload>()
+        val epf = ui.epf
+        if (epf != null) {
+            files.add(epf)
+        }
+        files.addAll(ui.attachments)
+        return files
+    }
+}
+
+// ---------- Page ----------
+
+
+/**
+ * The Create Event form: posters, title, dates, venue, Scpd, description, sign-up numbers, category,
+ * activity type, EPF and attachments, with Submit and Save Draft. It only draws the form, CreateEventViewModel keeps it.
+ *
+ * @param state What is filled in, the errors and whether it is saving.
+ * @param onChange Called with the box that changed and its new text.
+ * @param onSubmit Called when Submit is tapped.
+ * @param modifier Layout changes from the caller.
+ * @param onSaveDraft Called when Save Draft is tapped.
+ * @param status The saved event's status, or null for a new event.
+ * @param adminComment The admin's comment on a denied event, shown if there is one.
+ * @param canCancelEvent Whether Cancel event is shown.
+ * @param onCancelEvent Called when Cancel event is tapped.
+ * @param onDeleteDraft Called when Delete draft is tapped.
+ * @param clubName The club's name, shown under the title.
+ * @param onBack Called when Back is tapped.
+ * @param onAddPoster Called when Add poster is tapped.
+ * @param onRemovePoster Called with the place of the poster to take off.
+ * @param onPosterAlternativeTextChange Called with a poster's place and its new alternative text.
+ * @param onPickEpf Called when the EPF upload is tapped.
+ * @param onRemoveEpf Called when the EPF is taken off.
+ * @param onAddAttachment Called when Add attachment is tapped.
+ * @param onRemoveAttachment Called with the place of the attachment to take off.
+ * @param onAddSessions Called with the dates picked in the date popup.
+ * @param onRemoveSession Called with the place of the date to take off.
+ */
 @Composable
 fun CreateEventPage(
     state: CreateEventUiState,
@@ -423,6 +809,7 @@ fun CreateEventPage(
     }
 }
 
+// A text box with only a line under it, used for most of the form's boxes
 @Composable
 private fun UnderlineField(
     value: String,
@@ -473,6 +860,7 @@ private fun UnderlineField(
 
 private const val OTHER = "Other"
 
+// A box that shows a list to pick from, narrowed down by what is typed (venue, category, activity type)
 @Composable
 private fun SearchableDropdown(
     value: String,
@@ -552,6 +940,7 @@ private fun SearchableDropdown(
     }
 }
 
+// The event's dates, each with a cross to take it off
 @Composable
 private fun SessionList(sessions: List<EventSession>, onRemove: (Int) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -574,6 +963,7 @@ private fun SessionList(sessions: List<EventSession>, onRemove: (Int) -> Unit) {
     }
 }
 
+// A rounded button with an icon, for Add poster, Add date and the uploads
 @Composable
 private fun AddButton(text: String, icon: Int, onClick: () -> Unit, enabled: Boolean = true) {
     var borderColor = Navy
@@ -603,6 +993,7 @@ private fun AddButton(text: String, icon: Int, onClick: () -> Unit, enabled: Boo
     }
 }
 
+// The popup for adding a date: a day, a start time and an end time
 @Composable
 private fun AddDatePopup(onPicked: (EventSession) -> Unit, onDismiss: () -> Unit) {
     var startDay by remember { mutableStateOf<Long?>(null) }
@@ -708,6 +1099,7 @@ private fun AddDatePopup(onPicked: (EventSession) -> Unit, onDismiss: () -> Unit
     }
 }
 
+// One row of the date popup: its label, the day, and the hour and minute to pick
 @Composable
 private fun DateTimeRow(
     label: String,
@@ -744,6 +1136,7 @@ private fun DateTimeRow(
 
 private val DATE_BOX_WIDTH = 120.dp
 
+// A box showing a picked value that opens a picker when tapped
 @Composable
 private fun PickerBox(text: String, style: TextStyle, width: Dp, onClick: () -> Unit) {
     Box(
@@ -758,6 +1151,7 @@ private fun PickerBox(text: String, style: TextStyle, width: Dp, onClick: () -> 
     }
 }
 
+// A list of numbers from 0 to count - 1, for picking the hour or minute
 @Composable
 private fun NumberDropdown(value: Int, count: Int, onPick: (Int) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
@@ -787,6 +1181,7 @@ private fun NumberDropdown(value: Int, count: Int, onPick: (Int) -> Unit) {
     }
 }
 
+// The calendar popup for picking the day of a date
 @Composable
 private fun DayPickerDialog(onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
     val dayState = rememberDatePickerState()
@@ -826,6 +1221,7 @@ private fun DayPickerDialog(onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
     }
 }
 
+// A titled part of the form for uploads (EPF, attachments), with its error under it
 @Composable
 private fun FileSection(
     title: String,
@@ -844,6 +1240,7 @@ private fun FileSection(
     }
 }
 
+// One uploaded file's name with a cross to take it off
 @Composable
 private fun Documents(file: FileUpload, onRemove: () -> Unit) {
     Row(
@@ -864,6 +1261,7 @@ private fun Documents(file: FileUpload, onRemove: () -> Unit) {
     }
 }
 
+// Shows why a file could not be added, or a general message if there is no reason
 private fun showFileError(viewModel: CreateEventViewModel, error: String?) {
     if (error == null) {
         viewModel.showMessage("Could not read the file")
@@ -872,6 +1270,19 @@ private fun showFileError(viewModel: CreateEventViewModel, error: String?) {
     }
 }
 
+/**
+ * Opens the form for a new event, or loads a saved event's posters and files into it for editing.
+ * Picks posters and files from the phone, and saves Submit, Save Draft, Cancel event and Delete draft to Firestore.
+ *
+ * @param modifier Layout changes from the caller.
+ * @param clubId The club the committee member is acting for.
+ * @param onBack Called when Back is tapped.
+ * @param onSubmitted Called after the event is sent for approval.
+ * @param onDraftSaved Called after the draft is saved.
+ * @param event The saved event to edit, or null for a new event.
+ * @param onCancelled Called after the event is cancelled.
+ * @param onDeleted Called after the draft is deleted.
+ */
 @Composable
 fun CreateEventPageFirebase(
     modifier: Modifier = Modifier,

@@ -16,6 +16,8 @@ import com.example.myapplication.R
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.delay
 import com.example.myapplication.ui.theme.PageTitleStyle
+import com.example.myapplication.ui.theme.White
+import com.example.myapplication.ui.theme.Black
 
 object LoadingAnimation {
     const val ANIMAL_COUNT = 3
@@ -84,7 +86,7 @@ fun Loading(modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(White)
             .testTag(LOADING_TEST_TAG),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -122,7 +124,7 @@ private fun LoadingText(text: String, shown: Boolean) {
         text = text,
         modifier = Modifier.alpha(alpha),
         style = PageTitleStyle.copy(fontSize = 36.sp),
-        color = Color.Black
+        color = Black
     )
 }
 

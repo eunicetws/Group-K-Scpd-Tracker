@@ -1,6 +1,12 @@
-package com.example.myapplication.ui.events
+/*
+ * Committee: the club's events, in rows for Drafts, Pending Approval, Approved and Denied, with + to create one.
+ * Each row opens its See all page. Used by mainApp for the committee Events tab.
+ */
+package com.example.myapplication.ui.events.club
 
-import kotlinx.coroutines.launch
+import com.example.myapplication.ui.events.component.EventRow
+import com.example.myapplication.ui.events.component.SeeAllEventsPage
+import com.example.myapplication.ui.events.component.SeeAllSection
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -43,14 +49,20 @@ import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.White
 
 /**
- * Params: events (every event of the club), posters, modifier, message (error to show),
- * onBellClick, onSeeAll, onEventClick, onCreateClick
- *
  * The club's Events page for committee. Shows the club's events in four rows by status:
  * Drafts, Pending Approval, Approved and Denied.
+ *
+ * @param events Every event of the club.
+ * @param posters The first poster of each event, by event id.
+ * @param modifier Layout changes from the caller.
+ * @param message Error to show.
+ * @param onBellClick Called when the bell is tapped.
+ * @param onSeeAll Called with the row to open as See all.
+ * @param onEventClick Called with the event that was tapped.
+ * @param onCreateClick Called when + is tapped.
  */
 @Composable
-fun ClubEventsPage(
+fun DraftPage(
     events: List<Event>,
     posters: Map<String, PosterUpload>,
     modifier: Modifier = Modifier,
@@ -150,10 +162,14 @@ fun ClubEventsPage(
 }
 
 /**
- * Params: clubId (the club the committee member is acting for), refreshKey (change it to load again),
- * modifier, onBellClick, onEventClick, onCreateClick
- *
  * Loads the club's events and first posters from Firestore, and shows a row's See all page on top.
+ *
+ * @param clubId The club the committee member is acting for.
+ * @param refreshKey Change it to load again.
+ * @param modifier Layout changes from the caller.
+ * @param onBellClick Called when the bell is tapped.
+ * @param onEventClick Called with the event that was tapped.
+ * @param onCreateClick Called when + is tapped.
  */
 @Composable
 fun ClubEventsPageFirebase(
@@ -226,7 +242,7 @@ fun ClubEventsPageFirebase(
                 onEventClick = onEventClick
             )
         } else {
-            ClubEventsPage(
+            DraftPage(
                 events = events,
                 posters = posters,
                 message = message,
@@ -241,6 +257,7 @@ fun ClubEventsPageFirebase(
     }
 }
 
+// Sample events with every status, for the previews
 private fun sampleClubEvents(): List<Event> {
     return listOf(
         Event(id = "1", clubId = "music", title = "Jazz Night", status = EventStatus.DRAFT),
@@ -254,16 +271,16 @@ private fun sampleClubEvents(): List<Event> {
 
 @Preview(name = "Club events", showBackground = true, heightDp = 800)
 @Composable
-fun ClubEventsPagePreview() {
+fun DraftPagePreview() {
     MyApplicationTheme {
-        ClubEventsPage(events = sampleClubEvents(), posters = emptyMap())
+        DraftPage(events = sampleClubEvents(), posters = emptyMap())
     }
 }
 
 @Preview(name = "Club events - empty", showBackground = true, heightDp = 800)
 @Composable
-fun ClubEventsPageEmptyPreview() {
+fun DraftPageEmptyPreview() {
     MyApplicationTheme {
-        ClubEventsPage(events = emptyList(), posters = emptyMap())
+        DraftPage(events = emptyList(), posters = emptyMap())
     }
 }
