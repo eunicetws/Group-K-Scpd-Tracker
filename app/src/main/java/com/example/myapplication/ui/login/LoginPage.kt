@@ -27,6 +27,10 @@ import com.example.myapplication.ui.components.HeaderLogin
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.Roboto
+import com.example.myapplication.ui.theme.LightGrey
+import com.example.myapplication.ui.theme.DarkGrey
+import com.example.myapplication.ui.theme.White
+import com.example.myapplication.ui.theme.Black
 
 // Email: hfysj7@notts.edu.my
 // Password: A1234567890.
@@ -46,7 +50,7 @@ fun LoginPage(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.White),
+            .background(White),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         HeaderLogin()
@@ -119,21 +123,21 @@ fun LoginPage(
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = LightBlue,
-                        contentColor = Color.Black,
-                        disabledContainerColor = Color.LightGray.copy(alpha = 0.6f),
-                        disabledContentColor = Color.Black.copy(alpha = 0.5f)
+                        contentColor = Black,
+                        disabledContainerColor = LightGrey.copy(alpha = 0.6f),
+                        disabledContentColor = Black.copy(alpha = 0.5f)
                     ),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
-                    border = BorderStroke(1.5.dp, Color(0xFF555555))
+                    border = BorderStroke(1.5.dp, DarkGrey)
                 ) {
                     if (loading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = Color.Black,
+                            color = Black,
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Text("Login", fontFamily = Roboto, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Black)
+                        Text("Login", fontFamily = Roboto, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Black)
                     }
                 }
 
@@ -154,7 +158,7 @@ fun LoginPage(
 private fun Label(text: String) {
     Text(
         text = text,
-        color = Color.Black,
+        color = Black,
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold,
         fontFamily = Roboto
@@ -171,7 +175,7 @@ private fun TextBox(
     imeAction: ImeAction = ImeAction.Default
 ) {
     val textStyle = TextStyle(
-        color = Color.Black,
+        color = Black,
         fontSize = 15.sp,
         fontFamily = Roboto,
         textAlign = TextAlign.Center

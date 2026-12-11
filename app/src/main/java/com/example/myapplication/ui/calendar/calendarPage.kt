@@ -37,21 +37,17 @@ import java.text.DateFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import com.example.myapplication.ui.theme.CalendarCellBlue
+import com.example.myapplication.ui.theme.CalendarCardBlue
+import com.example.myapplication.ui.theme.CalendarEventColors
+import com.example.myapplication.ui.theme.White
+import com.example.myapplication.ui.theme.Black
 
 private val WEEKDAY_LETTERS = listOf("S", "M", "T", "W", "T", "F", "S")   // Sunday first, like the design
-private val CELL_COLOR = Color(0xFFC8D9EE)
-private val CARD_COLOR = Color(0xFFE9F1FB)
 
-// Event strips are coloured per club, so one club's events always look alike
-private val EVENT_COLORS = listOf(
-    Color(0xFFCDA4FF), // purple
-    Color(0xFF9EEBD9), // green
-    Color(0xFFFFD08A), // orange
-    Color(0xFFA9C7FF)  // blue
-)
 
 private fun eventColor(event: Event): Color =
-    EVENT_COLORS[(event.clubId.hashCode() and Int.MAX_VALUE) % EVENT_COLORS.size]
+    CalendarEventColors[(event.clubId.hashCode() and Int.MAX_VALUE) % CalendarEventColors.size]
 
 // Helpers
 // One event can have several dates (sessions). Older events have none, so fall back
@@ -120,7 +116,7 @@ fun CalendarPage(
     val daysInMonth = firstOfMonth.getActualMaximum(Calendar.DAY_OF_MONTH)
     val rows = (offset + daysInMonth + 6) / 7
 
-    Column(modifier.fillMaxSize().background(Color.White)) {
+    Column(modifier.fillMaxSize().background(White)) {
         Header()
 
         Column(
@@ -152,7 +148,7 @@ fun CalendarPage(
                 for (letter in WEEKDAY_LETTERS) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Box(
-                            modifier = Modifier.size(30.dp).clip(CircleShape).background(CELL_COLOR),
+                            modifier = Modifier.size(30.dp).clip(CircleShape).background(CalendarCellBlue),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(letter, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -213,7 +209,7 @@ private fun PillDropdown(
                 .fillMaxWidth()
                 .shadow(4.dp, RoundedCornerShape(50))
                 .clip(RoundedCornerShape(50))
-                .background(CELL_COLOR)
+                .background(CalendarCellBlue)
                 .clickable { expanded = true }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -225,7 +221,7 @@ private fun PillDropdown(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = CELL_COLOR,
+            containerColor = CalendarCellBlue,
             modifier = Modifier.heightIn(max = 280.dp)
         ) {
             options.forEachIndexed { index, option ->
@@ -255,7 +251,7 @@ private fun DayCell(
         .padding(2.dp)
         .height(84.dp)
         .clip(shape)
-        .background(CELL_COLOR)
+        .background(CalendarCellBlue)
     if (isToday) {
         cellModifier = cellModifier.border(1.5.dp, Navy, shape)
     }
@@ -285,7 +281,7 @@ private fun DayCell(
                     fontSize = 8.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Clip,
-                    color = Color.Black
+                    color = Black
                 )
             }
         }
@@ -318,7 +314,7 @@ private fun EventDetailCard(entry: DayEntry, poster: PosterUpload?) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(CARD_COLOR)
+            .background(CalendarCardBlue)
             .border(2.dp, Navy, shape)
             .padding(12.dp)
     ) {
@@ -361,7 +357,7 @@ private fun PosterPlaceholder(event: Event) {
         modifier = Modifier.fillMaxSize().background(Navy).padding(8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(event.title, color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Text(event.title, color = White, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
 }
 

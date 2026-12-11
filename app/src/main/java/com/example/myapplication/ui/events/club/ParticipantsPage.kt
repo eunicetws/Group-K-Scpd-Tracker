@@ -1,4 +1,9 @@
-package com.example.myapplication.ui.events
+/*
+ * Committee: an approved event's sign-ups and participants.
+ * Lets the committee add people by student ID, remove sign-ups and edit check in and check out times.
+ * Used by ApprovedEventPages for the Sign-ups and participants tab.
+ */
+package com.example.myapplication.ui.events.club
 
 import com.example.myapplication.Filter
 import androidx.compose.foundation.background
@@ -58,17 +63,21 @@ import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.White
 
 /**
- * Params: eventTitle, people (everyone who signed up for the event), modifier, message (error to show), onBack,
- * onRemove (the person to take off the sign-ups, and what to call with the result),
- * onAdd (a student ID to add as a participant, and what to call with the result),
- * onSaveTimes (the participant, the typed check in and check out, and what to call with the result)
- *
  * The Sign Ups and Participants pages of an approved event, with a switch at the bottom. Sign Ups lists
  * the people who signed up and has Remove. Participants lists the people who took part with when they
  * checked in and out, has Add for a student who did not sign up, and Edit to change the times.
+ *
+ * @param eventTitle The event's title, shown at the top.
+ * @param people Everyone who signed up for the event.
+ * @param modifier Layout changes from the caller.
+ * @param message Error to show.
+ * @param onBack Called when Back is tapped.
+ * @param onRemove Called with the person to take off the sign-ups, and what to call with the result.
+ * @param onAdd Called with a student ID to add as a participant, and what to call with the result.
+ * @param onSaveTimes Called with the participant, the typed check in and check out, and what to call with the result.
  */
 @Composable
-fun EventPeoplePage(
+fun ParticipantsPage(
     eventTitle: String,
     people: List<SignUps>,
     modifier: Modifier = Modifier,
@@ -395,11 +404,7 @@ fun EventPeoplePage(
     }
 }
 
-/**
- * Params: text, onClick
- *
- * A small rounded button as tall as the search box beside it.
- */
+// A small rounded button as tall as the search box beside it
 @Composable
 private fun SmallButton(text: String, onClick: () -> Unit) {
     Button(
@@ -415,6 +420,7 @@ private fun SmallButton(text: String, onClick: () -> Unit) {
     }
 }
 
+// One side of the Sign Ups / Participants switch, light blue when it is the one showing
 @Composable
 private fun SwitchOption(text: String, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     var background = White
@@ -433,9 +439,12 @@ private fun SwitchOption(text: String, isSelected: Boolean, onClick: () -> Unit,
 }
 
 /**
- * Params: event, clubId (the club that holds the event), modifier, onBack
- *
  * Loads the event's sign-ups and saves Remove, Add and Edit to Firestore, then loads the people again.
+ *
+ * @param event The event shown.
+ * @param clubId The club that holds the event.
+ * @param modifier Layout changes from the caller.
+ * @param onBack Called when Back is tapped.
  */
 @Composable
 fun EventPeoplePageFirebase(event: Event, clubId: String?, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
@@ -462,7 +471,7 @@ fun EventPeoplePageFirebase(event: Event, clubId: String?, modifier: Modifier = 
     }
 
     Box(modifier.fillMaxSize()) {
-        EventPeoplePage(
+        ParticipantsPage(
             eventTitle = event.title,
             people = people,
             message = message,
@@ -506,19 +515,20 @@ fun EventPeoplePageFirebase(event: Event, clubId: String?, modifier: Modifier = 
     }
 }
 
+// Sample sign-ups, some who attended and some who did not, for the preview
 private fun samplePeople(): List<SignUps> {
     val now = System.currentTimeMillis()
     return listOf(
-        SignUps("1", "Jason Todd", "20119033", "MCOMP", false, true, now - 3_600_000L, null),
-        SignUps("2", "Terry Olsen", "20119033", "MSCI", true, true, now - 3_000_000L, now - 600_000L),
-        SignUps("3", "Henrik Ingas", "20119033", "MCOMP", false, false, null, null)
+        SignUps("1", "Jason Todd", "20119033", "Computer Science", false, true, now - 3_600_000L, null),
+        SignUps("2", "Terry Olsen", "20119033", "Mathematics", true, true, now - 3_000_000L, now - 600_000L),
+        SignUps("3", "Henrik Ingas", "20119033", "Computer Science", false, false, null, null)
     )
 }
 
 @Preview(name = "Event people", showBackground = true, heightDp = 700)
 @Composable
-fun EventPeoplePagePreview() {
+fun ParticipantsPagePreview() {
     MyApplicationTheme {
-        EventPeoplePage(eventTitle = "Music Festival", people = samplePeople())
+        ParticipantsPage(eventTitle = "Music Festival", people = samplePeople())
     }
 }

@@ -1,5 +1,9 @@
-package com.example.myapplication.ui.events
+/*
+ * Debug builds only: opens EventsPage on its own with a sample event, for trying it out.
+ */
+package com.example.myapplication.ui.events.test
 
+import com.example.myapplication.ui.events.student.EventsPage
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent

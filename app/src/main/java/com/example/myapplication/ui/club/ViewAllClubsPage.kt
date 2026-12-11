@@ -25,9 +25,9 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.ui.draw.shadow
 import com.example.myapplication.ui.components.Header
-import com.example.myapplication.ui.events.CLUB_CATEGORIES
-import com.example.myapplication.ui.events.CheckRow
-import com.example.myapplication.ui.events.SortOption
+import com.example.myapplication.ui.events.component.CLUB_CATEGORIES
+import com.example.myapplication.ui.events.component.CheckRow
+import com.example.myapplication.ui.events.component.SortOption
 import com.example.myapplication.ui.components.SearchBar
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.SmallTitleStyle
