@@ -49,17 +49,49 @@ async function checkCommittee(uid, clubId) {
     const committee = await db.collection("memberships")
       .where("uid", "==", uid)
       .where("role", "==", "COMMITTEE")
-      .limit(1)
       .get();
     if (committee.empty) {
       throw new HttpsError("permission-denied", "You are not a committee of any club");
     }
-    chosenClubId = committee.docs[0].get("clubId");
+
+    // Takes the first club that is active. The club id is the clubId field, or, if that is missing,
+    // the start of the document id (clubId_uid_COMMITTEE), the same as the app reads it.
+    chosenClubId = null;
+    const idEnding = "_" + uid + "_COMMITTEE";
+    for (const doc of committee.docs) {
+      let candidate = doc.get("clubId");
+      if (typeof candidate !== "string" || candidate.trim().length === 0) {
+        candidate = doc.id.endsWith(idEnding) ? doc.id.slice(0, doc.id.length - idEnding.length) : null;
+      }
+      if (typeof candidate !== "string" || candidate.length === 0) {
+        continue;
+      }
+      const candidateClub = await db.collection("clubs").doc(candidate).get();
+      if (candidateClub.exists && candidateClub.get("isActive") === true) {
+        chosenClubId = candidate;
+        break;
+      }
+    }
+    if (chosenClubId === null) {
+      throw new HttpsError("permission-denied", "You are not a committee of any active club");
+    }
   }
 
-  const membership = await db.collection("memberships").doc(chosenClubId + "_" + uid + "_COMMITTEE").get();
-  if (!membership.exists) {
-    throw new HttpsError("permission-denied", "You are not a committee of this club");
+  // The membership is found by its uid, clubId and role fields, not by its document id
+  const membership = await db.collection("memberships")
+    .where("uid", "==", uid)
+    .where("clubId", "==", chosenClubId)
+    .where("role", "==", "COMMITTEE")
+    .limit(1)
+    .get();
+  if (membership.empty) {
+    // The app also finds memberships by document id (clubId_uid_COMMITTEE) when the clubId field is
+    // missing or different, so the server accepts the same ones, otherwise the club shows in the
+    // picker but the switch is refused
+    const byId = await db.collection("memberships").doc(chosenClubId + "_" + uid + "_COMMITTEE").get();
+    if (!byId.exists) {
+      throw new HttpsError("permission-denied", "You are not a committee of this club");
+    }
   }
 
   const club = await db.collection("clubs").doc(chosenClubId).get();

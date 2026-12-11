@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import android.util.Log
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
@@ -30,6 +31,8 @@ class MainActivity : ComponentActivity() {
                     var role by remember { mutableStateOf<Role?>(null) }
                     var clubId by remember { mutableStateOf<String?>(null) }
                     var showLogin by remember { mutableStateOf(false) }
+                    // True after switching to Committee, so the committee app opens on the Club tab
+                    var openClubTab by remember { mutableStateOf(false) }
                     var checking by remember { mutableStateOf(AuthManager.hasSavedSession()) }
 
                     LaunchedEffect(Unit) {
@@ -49,12 +52,16 @@ class MainActivity : ComponentActivity() {
                         MainApp(
                             role = loggedInRole,
                             clubId = clubId,
+                            startOnClubTab = openClubTab,
                             onSignOut = {
                                 showLogin = false
+                                openClubTab = false
                                 clubId = null
                                 role = null
                             },
                             onRoleChange = { newRole, newClubId ->
+                                Log.d("SwitchClub", "4. App club set to " + newClubId)
+                                openClubTab = newRole == Role.COMMITTEE
                                 clubId = newClubId
                                 role = newRole
                             }

@@ -1,5 +1,11 @@
 package com.example.myapplication.ui
 
+import android.util.Log
+import com.example.myapplication.ui.components.DelayedLoading
+import androidx.compose.runtime.DisposableEffect
+import com.example.myapplication.clubs.ClubManager
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
@@ -12,8 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.myapplication.ui.clubs.ClubsViewModel
-import com.example.myapplication.ui.clubs.ViewAllClubsPage
+import com.example.myapplication.ui.club.student.ViewAllClubsPage
 import com.example.myapplication.Role
 import com.example.myapplication.ui.components.ComingSoon
 import com.example.myapplication.ui.components.LoginRequired
@@ -21,22 +26,21 @@ import com.example.myapplication.ui.components.Offline
 import com.example.myapplication.login.rememberIsOnline
 import com.example.myapplication.ui.events.club.CreateEventPageFirebase
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.ui.clubs.Club
+import com.example.myapplication.clubs.properties.Club
 import androidx.compose.ui.platform.LocalContext
 import com.example.myapplication.login.AuthManager
-import com.example.myapplication.memberships.MembershipManager
+import com.example.myapplication.clubs.MembershipManager
 import com.example.myapplication.notifications.AppNotificationManager
 import com.example.myapplication.notifications.EventReminders
 import com.example.myapplication.notifications.PhoneNotifications
 import com.example.myapplication.notifications.ReminderRules
 import com.example.myapplication.ui.components.MessagePopup
 import com.example.myapplication.ui.notifications.NotificationsPageFirebase
-import com.google.firebase.firestore.ListenerRegistration
 import com.example.myapplication.ui.events.student.DiscoverPageFirebase
-import com.example.myapplication.ui.clubs.ClubPageFirebase
-import com.example.myapplication.ui.clubs.ClubEditPage
-import com.example.myapplication.ui.clubs.ClubMembersPageFirebase
-import com.example.myapplication.ui.clubs.ClubStatisticsPageFirebase
+import com.example.myapplication.ui.club.student.ClubPageFirebase
+import com.example.myapplication.ui.club.committee.ClubEditPage
+import com.example.myapplication.ui.club.committee.ClubMembersPageFirebase
+import com.example.myapplication.ui.club.committee.ClubStatisticsPageFirebase
 import com.example.myapplication.ui.user.ViewAsSection
 import com.example.myapplication.ui.events.student.EventDetailsPageFirebase
 import com.example.myapplication.ui.user.Profile
@@ -48,6 +52,7 @@ import com.example.myapplication.ui.calendar.CalendarViewModel
 fun MainApp(
     role: Role,
     clubId: String? = null,
+    startOnClubTab: Boolean = false,
     onSignOut: () -> Unit = {},
     onRoleChange: (Role, String?) -> Unit = { _, _ -> }
 ) {
@@ -64,16 +69,16 @@ fun MainApp(
     }
     DisposableEffect(Unit) {
         val user = AuthManager.currentUser
-        var listener: ListenerRegistration? = null
+        var stopListening: () -> Unit = {}
         if (user != null) {
-            listener = AppNotificationManager.listenForNew(user.uid) { notification ->
+            stopListening = AppNotificationManager.listenForNew(user.uid) { notification ->
                 if (!ReminderRules.isError(notification)) {
                     popup = notification
                 }
             }
         }
         onDispose {
-            listener?.remove()
+            stopListening()
         }
     }
 
@@ -92,6 +97,7 @@ fun MainApp(
         CommitteeApp(
             role = role,
             clubId = clubId,
+            startOnClubTab = startOnClubTab,
             online = online,
             popup = popup,
             onClosePopup = { popup = null },
@@ -152,13 +158,17 @@ private fun StudentApp(
 private fun CommitteeApp(
     role: Role,
     clubId: String?,
+    startOnClubTab: Boolean,
     online: Boolean,
     popup: String?,
     onClosePopup: () -> Unit,
     onSignOut: () -> Unit,
     onRoleChange: (Role, String?) -> Unit
 ) {
-    var tab by rememberSaveable { mutableStateOf(CommitteeTab.Events) }
+    // After switching to Committee the user lands on the club's page
+    var tab by rememberSaveable {
+        mutableStateOf(if (startOnClubTab) CommitteeTab.Club else CommitteeTab.Events)
+    }
 
     // Offline, Scan Attendance opens the attendance page. Back, or coming online, returns to the committee pages
     var scanningOffline by remember { mutableStateOf(false) }
@@ -203,7 +213,7 @@ private fun CommitteeApp(
 }
 
 /**
- * Club tab is the club's own page, the same as the page students see, with Edit for its committee and
+ * Club tab is the club's own page, the same as the page students see, with Edit for the club's president and
  * the View As switch at the end. Edit opens the edit page on top, and an event opens its committee page.
  *
  * @param role Role in the club.
@@ -214,6 +224,23 @@ private fun CommitteeApp(
 private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, String?) -> Unit) {
     var editingClub by remember { mutableStateOf<Club?>(null) }
     var openedEvent by remember { mutableStateOf<Event?>(null) }
+    // Only the club's president (isPresident on their committee membership) can edit the club's details
+    var isPresident by remember { mutableStateOf(false) }
+    // True while View As asks the server to switch role or club, which shows the loading screen
+    var switching by remember { mutableStateOf(false) }
+
+    LaunchedEffect(clubId) {
+        Log.d("SwitchClub", "5. Club tab is showing " + clubId)
+        isPresident = false
+        val uid = AuthManager.currentUserId()
+        if (uid != null && clubId != null) {
+            try {
+                isPresident = MembershipManager.isPresidentOf(uid, clubId)
+            } catch (e: Exception) {
+                print("Error: $e")
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         if (clubId == null) {
@@ -224,9 +251,17 @@ private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, S
                     clubId = clubId,
                     showBack = false,
                     canEdit = true,
+                    showEdit = isPresident,
                     onEdit = { club -> editingClub = club },
                     onEventClick = { event, _ -> openedEvent = event },
-                    footer = { ViewAsSection(role = role, clubId = clubId, onRoleChange = onRoleChange) }
+                    footer = {
+                        ViewAsSection(
+                            role = role,
+                            clubId = clubId,
+                            onRoleChange = onRoleChange,
+                            onSwitchingChange = { isSwitching -> switching = isSwitching }
+                        )
+                    }
                 )
             }
         }
@@ -255,6 +290,9 @@ private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, S
                 }
             }
         }
+
+        // The loading screen while switching, the same as every other page that is loading
+        DelayedLoading(isLoading = switching)
     }
 }
 
@@ -500,21 +538,43 @@ private fun ProfileTab(
 //Clubs tab shows the list, with clubs and events opened on top
 @Composable
 private fun ClubsTab() {
-    val vm: ClubsViewModel = viewModel()
-    val clubs by vm.clubs.collectAsState()
-    val isLoading by vm.isLoading.collectAsState()
+    var clubs by remember { mutableStateOf<List<Club>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
     var pages by remember { mutableStateOf<List<OpenPage>>(emptyList()) }
     var joinedClubIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var memberCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+
+    //Listen to every club while the Clubs tab is open, so a new or changed club shows straight away
+    DisposableEffect(Unit) {
+        val stopListening = ClubManager.listenToClubs { loadedClubs, error ->
+            isLoading = false
+            if (error == null) {
+                clubs = loadedClubs
+            }
+        }
+        onDispose { stopListening() }
+    }
 
     //Joined clubs and member counts, for the clubs filter, loaded again when back on the list
     LaunchedEffect(pages.isEmpty()) {
         if (pages.isEmpty()) {
             val user = AuthManager.currentUser
             if (user != null) {
-                MembershipManager.getJoinedClubIds(user.uid) { joined -> joinedClubIds = joined }
+                launch {
+                    try {
+                        joinedClubIds = MembershipManager.getJoinedClubIds(user.uid)
+                    } catch (e: Exception) {
+                        print("Error: $e")
+                    }
+                }
             }
-            MembershipManager.getMemberCounts { counts -> memberCounts = counts }
+            launch {
+                try {
+                    memberCounts = MembershipManager.getMemberCounts()
+                } catch (e: Exception) {
+                    print("Error: $e")
+                }
+            }
         }
     }
 
