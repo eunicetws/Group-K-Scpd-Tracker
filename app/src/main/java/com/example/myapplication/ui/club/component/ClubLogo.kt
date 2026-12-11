@@ -1,5 +1,14 @@
-package com.example.myapplication.ui.clubs
+/*
+ * Shared: the club's image in a circle, or the first letter of its name when there is no image.
+ * Used by the club pages and the event pages.
+ */
+package com.example.myapplication.ui.club.component
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.tooling.preview.Preview
+import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.clubs.properties.Club
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,10 +28,12 @@ import com.example.myapplication.ui.theme.LabelWhiteStyle
 import com.example.myapplication.ui.theme.Navy
 
 /**
- * Params: club, size, modifier
- *
  * The club's picture cropped into a circle. Works with a link or base64 text in logoUrl.
- * Shows the club's first letter when there is no picture, while it loads, or if it cannot load.
+ * Shows the club's first letter when there is no picture, while it loads, or if it can not load.
+ *
+ * @param club The club.
+ * @param size Width and height of the circle, in dp.
+ * @param modifier Modifier for the circle's layout.
  */
 @Composable
 fun ClubLogo(club: Club, size: Int, modifier: Modifier = Modifier) {
@@ -63,9 +74,10 @@ fun ClubLogo(club: Club, size: Int, modifier: Modifier = Modifier) {
 }
 
 /**
- * Params: club, modifier
+ * A navy circle with the club's first letter, or ? when the club has no name.
  *
- * A navy circle with the club's first letter.
+ * @param club The club.
+ * @param modifier Modifier for the circle's size and layout.
  */
 @Composable
 private fun ClubInitial(club: Club, modifier: Modifier) {
@@ -78,5 +90,29 @@ private fun ClubInitial(club: Club, modifier: Modifier) {
             initial = club.name.substring(0, 1).uppercase()
         }
         Text(text = initial, style = LabelWhiteStyle)
+    }
+}
+
+@Preview(name = "No image", showBackground = true)
+@Composable
+fun ClubLogoPreview() {
+    MyApplicationTheme {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ClubLogo(club = Club(id = "music", name = "Music Society"), size = 40)
+            ClubLogo(club = Club(id = "chess", name = "Chess Club"), size = 80)
+            ClubLogo(club = Club(id = "film", name = "Film Society"), size = 160)
+        }
+    }
+}
+
+// Text that is not a link and not a picture shows the first letter instead
+@Preview(name = "Image that cannot load", showBackground = true)
+@Composable
+fun ClubLogoBrokenPreview() {
+    MyApplicationTheme {
+        ClubLogo(club = Club(id = "music", name = "Music Society", logoUrl = "not an image"), size = 80)
     }
 }

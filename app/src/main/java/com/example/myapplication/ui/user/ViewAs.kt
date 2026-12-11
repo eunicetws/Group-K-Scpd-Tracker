@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.user
 
+import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,8 +20,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.Role
 import com.example.myapplication.login.AuthManager
-import com.example.myapplication.memberships.Membership
-import com.example.myapplication.memberships.MembershipManager
+import com.example.myapplication.clubs.Membership
+import com.example.myapplication.clubs.MembershipManager
 import com.example.myapplication.ui.components.Dropdown
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.ErrorStyle
@@ -34,13 +35,15 @@ import com.example.myapplication.ui.theme.SectionTitleStyle
  * The View As switch, Student or Committee, and the club picker for a committee member of more than one club.
  * It finds the clubs the user is committee of by itself and shows nothing if there are none, so a plain
  * student never sees it. Switching asks the server for a new session, the same as on the Profile page.
+ * The page holding it shows its loading screen while onSwitchingChange says a switch is running.
  */
 @Composable
 fun ViewAsSection(
     role: Role,
     clubId: String?,
     onRoleChange: (Role, String?) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSwitchingChange: (Boolean) -> Unit = {}
 ) {
     val inPreviewPane = LocalInspectionMode.current
     var committeeClubs by remember { mutableStateOf<List<Membership>>(emptyList()) }
@@ -54,23 +57,29 @@ fun ViewAsSection(
         if (inPreviewPane || user == null) {
             return@LaunchedEffect
         }
-        MembershipManager.getCommitteeClubs(user.uid) { clubs, _ ->
+        try {
+            val clubs = MembershipManager.getCommitteeClubs(user.uid)
             committeeClubs = clubs
             val clubIds = mutableListOf<String>()
             for (membership in clubs) {
                 clubIds.add(membership.clubId)
             }
-            MembershipManager.getClubNames(clubIds) { names -> clubNames = names }
+            clubNames = MembershipManager.getClubNames(clubIds)
+        } catch (e: Exception) {
+            print("Error: $e")
         }
     }
 
     // Ask the server for a new session with the role and club
     val switchTo: (Role, String?) -> Unit = { newRole, newClubId ->
         switching = true
+        onSwitchingChange(true)
         message = ""
         AuthManager.switchRole(newRole, newClubId) { success, error ->
             switching = false
+            onSwitchingChange(false)
             if (success) {
+                Log.d("SwitchClub", "3. Saved club is " + AuthManager.currentClubId())
                 onRoleChange(newRole, AuthManager.currentClubId())
             } else if (error != null) {
                 message = error
@@ -120,6 +129,7 @@ fun ViewAsSection(
                     options = names,
                     onSelect = { index ->
                         val pickedClubId = committeeClubs[index].clubId
+                        Log.d("SwitchClub", "1. Picked " + pickedClubId + " while on " + clubId)
                         if (pickedClubId != clubId && !switching) {
                             switchTo(Role.COMMITTEE, pickedClubId)
                         }
@@ -128,10 +138,6 @@ fun ViewAsSection(
                 )
             }
 
-            if (switching) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Text("Switching...", style = BodyStyle, textAlign = TextAlign.Center)
-            }
             if (message.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(message, style = ErrorStyle, textAlign = TextAlign.Center)

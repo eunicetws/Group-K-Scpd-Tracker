@@ -97,10 +97,7 @@ object EventManager {
      * @throws Exception If nobody is logged in.
      */
     private fun requireLogin(): String {
-        val user = FirebaseAuth.getInstance().currentUser
-        if (user == null) {
-            throw Exception("Please log in first")
-        }
+        val user = FirebaseAuth.getInstance().currentUser ?: throw Exception("Please log in first")
         return user.uid
     }
 
@@ -586,47 +583,6 @@ object EventManager {
             }
         }
         return files
-    }
-
-    /**
-     * Changes an event's details, only while it is still a draft or pending.
-     *
-     * @param eventId id of the event.
-     * @param event New details of the event.
-     * @throws Exception If a detail is wrong, the event can no longer be edited or the save fails.
-     */
-    suspend fun updateEvent(eventId: String, event: NewEvent) {
-        // Check the details
-        val errors = EventRules.validate(event)
-        for (message in errors.values) {
-            throw Exception(message)
-        }
-
-        // Save only if the event is still pending
-        val ref = db.collection(EVENTS).document(eventId)
-        db.runTransaction { tx ->
-            val status = readStatus(tx.get(ref))
-            if (!EventRules.canEdit(status)) {
-                throw IllegalStateException("This event is ${status.name.lowercase()} and can no longer be edited")
-            }
-            tx.update(
-                ref,
-                mapOf(
-                    "title" to event.title.trim(),
-                    "description" to event.description.trim(),
-                    "venue" to event.venue.trim(),
-                    "startTime" to event.startTime,
-                    "endTime" to event.endTime,
-                    "sessions" to sessionData(event),
-                    "capacity" to event.capacity,
-                    "pointsRequested" to event.pointsRequested,
-                    "targetParticipants" to event.targetParticipants,
-                    "category" to event.category,
-                    "activityType" to event.activityType
-                )
-            )
-            null
-        }.await()
     }
 
     /**

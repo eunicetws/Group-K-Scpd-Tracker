@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.admin
 
+import com.example.myapplication.clubs.MemberRules
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -28,6 +29,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Admin page for creating a user with a name, email, password, school, course, year, library number and club.
+ * A user given a club is on its committee and needs a position. Only here can someone be made President,
+ * the club's president is the only committee member who can change its members and positions.
  *
  * The school, course and club fields are searchable dropdowns.
  * The courses are loaded only for the chosen school.
@@ -53,6 +56,8 @@ fun AddUser(modifier: Modifier = Modifier) {
     var clubId by rememberSaveable { mutableStateOf<String?>(null) }
     var clubSearch by rememberSaveable { mutableStateOf("") }
     var clubDropdown by remember { mutableStateOf(false) }
+    // The committee position in the club, only the admin can make someone President
+    var position by rememberSaveable { mutableStateOf("") }
     val noneChosen = clubSearch.trim().equals("None", ignoreCase = true)
     var searchText = clubSearch.trim()
     if (noneChosen) {
@@ -398,6 +403,18 @@ fun AddUser(modifier: Modifier = Modifier) {
                 }
             }
 
+            // A committee member needs a position, and President makes them the club's president
+            if (clubId != null) {
+                OutlinedTextField(
+                    value = position,
+                    onValueChange = { text -> position = text },
+                    label = { Text("Position") },
+                    placeholder = { Text("For example President or Treasurer") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             Button(
                 onClick = {
                     if (name.isBlank() || email.isBlank() || password.isEmpty()) {
@@ -420,6 +437,15 @@ fun AddUser(modifier: Modifier = Modifier) {
                         message = "Library number is too long"
                         return@Button
                     }
+                    var committeePosition = ""
+                    if (clubId != null) {
+                        val positionError = MemberRules.positionError(position)
+                        if (positionError != null) {
+                            message = positionError
+                            return@Button
+                        }
+                        committeePosition = position.trim()
+                    }
                     saving = true
                     message = "Creating user..."
 
@@ -432,7 +458,8 @@ fun AddUser(modifier: Modifier = Modifier) {
                         school = schoolCode,
                         course = courseId,
                         year = year.toIntOrNull(),
-                        libNum = libNum.toIntOrNull()
+                        libNum = libNum.toIntOrNull(),
+                        position = committeePosition
                     ) { success, result ->
                         saving = false
                         if (success) {
@@ -448,6 +475,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                             libNum = ""
                             clubId = null
                             clubSearch = ""
+                            position = ""
                         } else {
                             message = "Failed: $result"
                         }

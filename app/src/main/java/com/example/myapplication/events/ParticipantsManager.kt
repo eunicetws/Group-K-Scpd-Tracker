@@ -5,9 +5,10 @@ import com.example.myapplication.Filter
 import com.example.myapplication.events.properties.SignUps
 import com.example.myapplication.events.properties.Participants
 import com.example.myapplication.Format
-import com.example.myapplication.memberships.ClubPeopleManager
-import com.example.myapplication.memberships.MembershipManager
-import com.example.myapplication.memberships.MembershipRole
+import com.example.myapplication.clubs.MemberManager
+import com.example.myapplication.clubs.Membership
+import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.clubs.MembershipRole
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldPath
@@ -30,6 +31,40 @@ object ParticipationManager {
 
     private val db: FirebaseFirestore
         get() = FirebaseFirestore.getInstance()
+
+    /**
+     * Listens to the events a user signed up for, so the calendar updates when they sign up or leave.
+     *
+     * @param uid id of the user.
+     * @param onChange Gets the ids of the events, each once, and an error message or null.
+     * @return A function that stops listening, call it when the page is closed.
+     */
+    fun listenToSignUpEventIds(uid: String, onChange: (List<String>, String?) -> Unit): () -> Unit {
+        val listener = db.collection(PARTICIPANTS)
+            .whereEqualTo("uid", uid)
+            .addSnapshotListener { snapshot, e ->
+                if (e != null) {
+                    print("Error: $e")
+                    onChange(emptyList(), e.message)
+                    return@addSnapshotListener
+                }
+                val eventIds = mutableListOf<String>()
+                if (snapshot != null) {
+                    for (doc in snapshot.documents) {
+                        // The event id is a field, and also the part of the document id before the underscore
+                        var eventId = doc.getString("eventId")
+                        if (eventId == null) {
+                            eventId = doc.id.substringBefore("_")
+                        }
+                        if (!eventIds.contains(eventId)) {
+                            eventIds.add(eventId)
+                        }
+                    }
+                }
+                onChange(eventIds, null)
+            }
+        return { listener.remove() }
+    }
 
     /**
      * Makes the document id of a sign-up, one per user per event.
@@ -481,8 +516,8 @@ object ParticipationManager {
         // Each course's full name by its id, so the pies show names. If they can't be loaded the id is shown
         val courseNames = mutableMapOf<String, String>()
         try {
-            for (course in CourseManager.getCourse()) {
-                courseNames[course.courseID] = course.courseName
+            for ((courseID, courseName) in CourseManager.getCourse()) {
+                courseNames[courseID] = courseName
             }
         } catch (e: Exception) {
             print("Error: $e")
@@ -506,10 +541,10 @@ object ParticipationManager {
                 val docCourse = doc.getString("course")
                 if (docCourse != null) {
                     val courseName = courseNames[docCourse]
-                    if (courseName != null) {
-                        course = courseName
+                    course = if (courseName != null) {
+                        courseName
                     } else {
-                        course = docCourse
+                        docCourse
                     }
                 }
             } catch (e: Exception) {
@@ -552,10 +587,11 @@ object ParticipationManager {
      * @return The user ids. It is empty if the memberships can not be loaded.
      */
     private suspend fun getClubUids(clubId: String): Set<String> {
-        val memberships = suspendCancellableCoroutine { continuation ->
-            MembershipManager.getClubMembers(clubId) { list, _ ->
-                continuation.resume(list)
-            }
+        var memberships = emptyList<Membership>()
+        try {
+            memberships = MembershipManager.getClubMembers(clubId)
+        } catch (e: Exception) {
+            print("Error: $e")
         }
         val clubUids = mutableSetOf<String>()
         for ((uid, _, role) in memberships) {
@@ -621,18 +657,6 @@ object ParticipationManager {
      * @throws Exception If there is no such student or the search fails.
      */
     private suspend fun findUidByStudentId(studentId: String): String {
-        return suspendCancellableCoroutine { continuation ->
-            ClubPeopleManager.findUserByStudentId(studentId) { uid, error ->
-                if (uid == null) {
-                    var message = error
-                    if (message == null) {
-                        message = "No student with this ID"
-                    }
-                    continuation.resumeWithException(Exception(message))
-                } else {
-                    continuation.resume(uid)
-                }
-            }
-        }
+        return MemberManager.findUserByStudentId(studentId)
     }
 }

@@ -1,46 +1,38 @@
-package com.example.myapplication.ui.clubs
+package com.example.myapplication.clubs
 
+import com.example.myapplication.clubs.properties.EventStat
+import com.example.myapplication.clubs.properties.PeriodStats
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.Participants
 import java.util.Calendar
 import java.util.TimeZone
+import kotlin.math.floor
+import kotlin.math.roundToInt
 
-// One event with the people who signed up for it, for the statistics page
-data class EventStat(
-    val event: Event,
-    val participants: Int,
-    val memberParticipants: Int
-)
-
-// The numbers shown for a month or a year
-data class PeriodStats(
-    val totalEvents: Int,
-    val totalParticipants: Int,
-    val averageParticipants: Double,
-    val averageTarget: Double,
-    val memberPercent: Int,
-    val nonMemberPercent: Int,
-    val best: EventStat?,
-    val worst: EventStat?
-)
-
+/**
+ * Works out the numbers for the club Statistics page from the club's events and their sign-ups:
+ * totals and averages for a month or a year, the best and worst event, and the activity types for the pie.
+ * It does not use Firebase, so it can be unit tested.
+ *
+ * @property OTHER_TYPE Name shown in the pie for an event with no activity type.
+ */
 object ClubStatistics {
 
-    // Shown in the pie for an event with no activity type
     const val OTHER_TYPE = "Other"
 
     /**
-     * Params: events (the club's events), participations (their sign-ups), memberUids (the club's members), now
+     * Makes one EventStat for each approved event that has ended.
      *
-     * One EventStat for each approved event that has ended. Everyone who has a sign-up in the participations
-     * for the event is counted, whether or not their attendance was marked, because attendance is not taken
-     * in the app yet. A participant who is in memberUids counts as a member. Events that are pending, denied,
-     * cancelled or not over yet are left out because they have no result.
+     * @param events The club's events.
+     * @param signUps The sign-ups for those events.
+     * @param memberUids Ids of the club's members, a participant in this set counts as a member.
+     * @param now The current time in milliseconds.
+     * @return One EventStat for each finished approved event.
      */
     fun buildEventStats(
         events: List<Event>,
-        participations: List<Participants>,
+        signUps: List<Participants>,
         memberUids: Set<String>,
         now: Long
     ): List<EventStat> {
@@ -51,10 +43,10 @@ object ClubStatistics {
             }
             var participants = 0
             var memberParticipants = 0
-            for (participation in participations) {
-                if (participation.eventId == event.id) {
+            for ((uid, eventId) in signUps) {
+                if (eventId == event.id) {
                     participants += 1
-                    if (memberUids.contains(participation.uid)) {
+                    if (memberUids.contains(uid)) {
                         memberParticipants += 1
                     }
                 }
@@ -65,9 +57,13 @@ object ClubStatistics {
     }
 
     /**
-     * Params: stats, year, month (1 to 12), zone
+     * Keeps the events that started in one month.
      *
-     * The events that started in that month, soonest first.
+     * @param stats The events to look through.
+     * @param year The year, for example 2026.
+     * @param month The month, 1 for January to 12 for December.
+     * @param zone Time zone used to work out the month an event started in.
+     * @return The events that started in that month, soonest first.
      */
     fun inMonth(stats: List<EventStat>, year: Int, month: Int, zone: TimeZone = TimeZone.getDefault()): List<EventStat> {
         val result = mutableListOf<EventStat>()
@@ -82,9 +78,12 @@ object ClubStatistics {
     }
 
     /**
-     * Params: stats, year, zone
+     * Keeps the events that started in one year.
      *
-     * The events that started in that year, soonest first.
+     * @param stats The events to look through.
+     * @param year The year, for example 2026.
+     * @param zone Time zone used to work out the year an event started in.
+     * @return The events that started in that year, soonest first.
      */
     fun inYear(stats: List<EventStat>, year: Int, zone: TimeZone = TimeZone.getDefault()): List<EventStat> {
         val result = mutableListOf<EventStat>()
@@ -99,23 +98,25 @@ object ClubStatistics {
     }
 
     /**
-     * Params: part, whole
+     * Works out a part as a percent of the whole.
      *
-     * part as a whole-number percent of whole. 0 if there is no whole.
+     * @param part The part.
+     * @param whole The whole.
+     * @return The percent rounded to a whole number, or 0 if there is no whole.
      */
     fun percent(part: Int, whole: Int): Int {
         if (whole <= 0) {
             return 0
         }
-        return Math.round(part * 100.0 / whole).toInt()
+        return (part * 100.0 / whole).roundToInt()
     }
 
     /**
-     * Params: stats (the events of one month or one year)
+     * Adds up the totals, averages and percentages for the events of one month or one year.
      *
-     * The totals, averages and percentages for those events. Best is the event with the most participants
-     * and worst the one with the fewest, both null with no events. With no participants at all both
-     * percentages are 0.
+     * @param stats The events of one month or one year.
+     * @return The numbers for those events. Best is the event with the most participants and worst the one
+     * with the fewest, both null with no events. With no participants at all both percentages are 0.
      */
     fun summarize(stats: List<EventStat>): PeriodStats {
         if (stats.isEmpty()) {
@@ -157,15 +158,16 @@ object ClubStatistics {
     }
 
     /**
-     * Params: stats
+     * Counts the participants for each activity type, for the pie chart.
      *
-     * The number of participants for each activity type, for the pie chart. An event with no activity
-     * type is counted as Other. Types with no participants are left out.
+     * @param stats The events to count.
+     * @return The number of participants for each activity type. An event with no activity type is counted as
+     * Other, and types with no participants are left out.
      */
     fun participantsByActivityType(stats: List<EventStat>): Map<String, Int> {
         val totals = linkedMapOf<String, Int>()
-        for (stat in stats) {
-            var type = stat.event.activityType.trim()
+        for ((event, participants) in stats) {
+            var type = event.activityType.trim()
             if (type.isEmpty()) {
                 type = OTHER_TYPE
             }
@@ -173,7 +175,7 @@ object ClubStatistics {
             if (total == null) {
                 total = 0
             }
-            totals[type] = total + stat.participants
+            totals[type] = total + participants
         }
         val result = linkedMapOf<String, Int>()
         for (type in totals.keys) {
@@ -186,13 +188,14 @@ object ClubStatistics {
     }
 
     /**
-     * Params: average
+     * Writes an average with one decimal place, with no ".0" for a whole number.
      *
-     * An average with one decimal place, with no ".0" for a whole number, for example 12 or 12.5.
+     * @param average The average.
+     * @return The average as text, for example 12 or 12.5.
      */
     fun formatAverage(average: Double): String {
-        val rounded = Math.round(average * 10.0) / 10.0
-        if (rounded == Math.floor(rounded)) {
+        val rounded = (average * 10.0).roundToInt() / 10.0
+        if (rounded == floor(rounded)) {
             return rounded.toLong().toString()
         }
         return rounded.toString()

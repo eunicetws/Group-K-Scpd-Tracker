@@ -1,7 +1,6 @@
-package com.example.myapplication
+package com.example.myapplication.clubs.properties
 
-import com.example.myapplication.ui.clubs.Club
-import com.example.myapplication.ui.clubs.ClubRules
+import com.example.myapplication.Filter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

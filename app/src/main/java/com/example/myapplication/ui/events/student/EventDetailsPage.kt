@@ -54,8 +54,8 @@ import com.example.myapplication.notifications.EventReminders
 import com.example.myapplication.notifications.PhoneNotifications
 import com.example.myapplication.notifications.ReminderRules
 import com.example.myapplication.events.ParticipationManager
-import com.example.myapplication.ui.clubs.Club
-import com.example.myapplication.ui.clubs.ClubLogo
+import com.example.myapplication.clubs.properties.Club
+import com.example.myapplication.ui.club.component.ClubLogo
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.components.MessagePopup

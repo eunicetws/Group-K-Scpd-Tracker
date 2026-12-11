@@ -1,5 +1,14 @@
-package com.example.myapplication.ui.clubs
+/*
+ * Shared: one club's page, with Join or Leave for students and Edit and View As for committee.
+ * Used by ClubPageFirebase, which mainApp opens for both roles.
+ */
+package com.example.myapplication.ui.club.component
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.myapplication.Role
+import com.example.myapplication.ui.user.ViewAsSection
+import com.example.myapplication.clubs.properties.Club
 import com.example.myapplication.ui.events.component.SectionDivider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -27,6 +36,7 @@ import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.ErrorStyle
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.Pink
 import com.example.myapplication.ui.theme.MyApplicationTheme
@@ -35,15 +45,25 @@ import com.example.myapplication.ui.theme.PillButtonStyle
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
 import com.example.myapplication.login.AuthManager
-import com.example.myapplication.memberships.MembershipManager
-import com.example.myapplication.memberships.MembershipRole
+import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.clubs.MembershipRole
 
 /**
- * Params: club, events, onBack, posters, onSeeAll, onEventClick, showBack (false when the page is a tab),
- * canEdit (committee of this club: shows Edit instead of Join and Leave), onEdit, footer (shown at the end)
+ * Club detail screen: logo, name, description, Join or Leave, and the club's upcoming and previous events.
+ * A committee member of the club sees the same page without Join and Leave, the president also sees Edit,
+ * and the footer holds the View As switch.
  *
- * Club detail screen shows logo, description, join/leave button, and upcoming/previous events.
- * A committee member of the club sees the same page with Edit, and the View As switch at the end.
+ * @param club The club, or null while it loads.
+ * @param events The club's approved events.
+ * @param onBack Called when the back arrow is tapped.
+ * @param posters Each event's first poster, by event id.
+ * @param onSeeAll Called with the row whose See all was tapped.
+ * @param onEventClick Called with the event that was tapped.
+ * @param showBack False when the page is a tab and has nowhere to go back to.
+ * @param canEdit True for a committee member of this club, which hides Join and Leave.
+ * @param showEdit True for the club's president, which shows the Edit button.
+ * @param onEdit Called when Edit is tapped.
+ * @param footer Shown at the end of the page.
  */
 @Composable
 fun ClubDetailPage(
@@ -55,11 +75,13 @@ fun ClubDetailPage(
     onEventClick: (Event) -> Unit = {},
     showBack: Boolean = true,
     canEdit: Boolean = false,
+    showEdit: Boolean = canEdit,
     onEdit: () -> Unit = {},
     footer: @Composable () -> Unit = {}
 ) {
     val inPreviewPane = LocalInspectionMode.current
     var roles by remember { mutableStateOf<Set<MembershipRole>>(emptySet()) }
+    var joinError by remember { mutableStateOf<String?>(null) }
 
     var clubId: String? = null
     if (club != null) {
@@ -71,19 +93,31 @@ fun ClubDetailPage(
         roles = emptySet()
         val user = AuthManager.currentUser
         if (!inPreviewPane && clubId != null && user != null) {
-            MembershipManager.getRoles(user.uid, clubId) { loadedRoles -> roles = loadedRoles }
+            try {
+                roles = MembershipManager.getRoles(user.uid, clubId)
+            } catch (e: Exception) {
+                print("Error: $e")
+            }
         }
     }
+
+    // Join and Leave save in the background
+    val scope = rememberCoroutineScope()
 
     //Join adds the user's MEMBER row
     val onJoin: () -> Unit = {
         val user = AuthManager.currentUser
         if (clubId != null && user != null) {
-            MembershipManager.joinClub(user.uid, clubId) { success, _ ->
-                if (success) {
+            scope.launch {
+                try {
+                    MembershipManager.joinClub(user.uid, clubId)
+                    joinError = null
                     val updated = roles.toMutableSet()
                     updated.add(MembershipRole.MEMBER)
                     roles = updated
+                } catch (e: Exception) {
+                    // For example a member the president removed, who can join again from 1 September
+                    joinError = e.message ?: "Could not join this club"
                 }
             }
         }
@@ -93,11 +127,14 @@ fun ClubDetailPage(
     val onLeave: () -> Unit = {
         val user = AuthManager.currentUser
         if (clubId != null && user != null) {
-            MembershipManager.leaveClub(user.uid, clubId) { success, _ ->
-                if (success) {
+            scope.launch {
+                try {
+                    MembershipManager.removeRole(user.uid, clubId, MembershipRole.MEMBER)
                     val updated = roles.toMutableSet()
                     updated.remove(MembershipRole.MEMBER)
                     roles = updated
+                } catch (e: Exception) {
+                    print("Error: $e")
                 }
             }
         }
@@ -161,6 +198,11 @@ fun ClubDetailPage(
             //Join button (shown if user hasn't joined yet)
             if (!joined && !canEdit) {
                 ClubButton(text = "Join", fillColor = LightBlue, onClick = onJoin)
+                val shownJoinError = joinError
+                if (shownJoinError != null) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(shownJoinError, style = ErrorStyle, textAlign = TextAlign.Center)
+                }
                 Spacer(Modifier.height(12.dp))
             }
 
@@ -175,8 +217,8 @@ fun ClubDetailPage(
                     .padding(vertical = 12.dp)
             )
 
-            //Edit button (shown to the club's committee)
-            if (canEdit) {
+            //Edit button (shown only to the club's president)
+            if (canEdit && showEdit) {
                 ClubButton(text = "Edit", fillColor = LightBlue, onClick = onEdit)
                 Spacer(Modifier.height(12.dp))
             }
@@ -213,14 +255,25 @@ fun ClubDetailPage(
                 ClubButton(text = "Leave", fillColor = Pink, onClick = onLeave)
             }
 
-            //The end of the page, for committee the View As switch
+            //The end of the page, for committee the View As switch with a divider above it
             Spacer(Modifier.height(16.dp))
+            if (canEdit) {
+                SectionDivider()
+                Spacer(Modifier.height(12.dp))
+            }
             footer()
             Spacer(Modifier.height(24.dp))
         }
     }
 }
 
+/**
+ * A rounded button with a navy border, for Join, Edit and Leave on the club page.
+ *
+ * @param text The button's text.
+ * @param fillColor The button's colour.
+ * @param onClick Called when tapped.
+ */
 @Composable
 private fun ClubButton(text: String, fillColor: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     Button(
@@ -235,15 +288,14 @@ private fun ClubButton(text: String, fillColor: androidx.compose.ui.graphics.Col
     }
 }
 
-//Reusable horizontal divider line
+/**
+ * A light blue line between the sections of the club page.
+ */
 @Composable
 private fun SectionDivider() {
     HorizontalDivider(thickness = 2.dp, color = LightBlue)
 }
 
-//Section layout containing a title and a horizontal scrolling row of event cards
-//Card representing a single event (shows title, date, and venue)
-//Preview for testing the detail page UI easily with mock data
 @Preview(showBackground = true, heightDp = 800)
 @Composable
 fun ClubDetailPagePreview() {
@@ -274,5 +326,28 @@ fun ClubDetailPagePreview() {
                 )
             }
         }
+    }
+}
+
+@Preview(name = "Committee", showBackground = true, heightDp = 900)
+@Composable
+fun ClubDetailPageCommitteePreview() {
+    MyApplicationTheme {
+        ClubDetailPage(
+            club = Club("club1", "Computer Science Society", "We don't code, we build"),
+            events = emptyList(),
+            onBack = {},
+            showBack = false,
+            canEdit = true,
+            footer = { ViewAsSection(role = Role.COMMITTEE, clubId = "club1", onRoleChange = { _, _ -> }) }
+        )
+    }
+}
+
+@Preview(name = "Loading", showBackground = true, heightDp = 800)
+@Composable
+fun ClubDetailPageLoadingPreview() {
+    MyApplicationTheme {
+        ClubDetailPage(club = null, events = emptyList(), onBack = {})
     }
 }

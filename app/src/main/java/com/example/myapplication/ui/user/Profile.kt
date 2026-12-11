@@ -21,6 +21,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.Role
 import com.example.myapplication.courses.CourseManager
+import com.example.myapplication.courses.SchoolManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import com.example.myapplication.login.AuthManager
@@ -32,14 +33,14 @@ import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.events.properties.Participants
-import com.example.myapplication.ui.clubs.Club
+import com.example.myapplication.clubs.properties.Club
 import com.example.myapplication.ui.events.component.EventRow
 import com.example.myapplication.ui.events.component.SeeAllEventsPage
 import com.example.myapplication.ui.events.component.SeeAllSection
-import com.example.myapplication.memberships.Membership
+import com.example.myapplication.clubs.Membership
 import com.example.myapplication.events.ParticipationManager
-import com.example.myapplication.memberships.MembershipManager
-import com.example.myapplication.memberships.MembershipRole
+import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.clubs.MembershipRole
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.Dropdown
 import com.example.myapplication.ui.components.Loading
@@ -49,7 +50,7 @@ import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.BodyWhiteStyle
-import com.google.firebase.firestore.FirebaseFirestore
+import com.example.myapplication.clubs.ClubManager
 import com.example.myapplication.ui.theme.PageTitleStyle
 import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.White
@@ -62,7 +63,9 @@ data class ProfileInfo(
     val courseName: String,
     val year: String,
     val scpdPoints: Long,
-    val totalEvents: Long
+    val totalEvents: Long,
+    // The school's full name, for example School of Computer Science, not its id
+    val schoolName: String = "-"
 )
 
 //TODO: add event here
@@ -93,13 +96,18 @@ fun Profile(
             message = "You are not logged in"
         } else {
             // Clubs the user is committee of, for View As
-            MembershipManager.getCommitteeClubs(user.uid) { clubs, _ ->
-                committeeClubs = clubs
-                val clubIds = mutableListOf<String>()
-                for ((_, clubId1) in clubs) {
-                    clubIds.add(clubId1)
+            launch {
+                try {
+                    val clubs = MembershipManager.getCommitteeClubs(user.uid)
+                    committeeClubs = clubs
+                    val clubIds = mutableListOf<String>()
+                    for ((_, clubId1) in clubs) {
+                        clubIds.add(clubId1)
+                    }
+                    clubNames = MembershipManager.getClubNames(clubIds)
+                } catch (e: Exception) {
+                    print("Error: $e")
                 }
-                MembershipManager.getClubNames(clubIds) { names -> clubNames = names }
             }
 
             // Events the user signed up for and attended
@@ -118,37 +126,25 @@ fun Profile(
                 }
             )
 
-            FirebaseFirestore.getInstance()
-                .collection("users")
-                .document(user.uid)
-                .get()
-                .addOnSuccessListener { doc ->
-                    var name = doc.getString("name")
+            AuthManager.getUserDetails(user.uid) { details, error ->
+                if (details == null) {
+                    message = "Could not load profile: " + error
+                } else {
+                    var name = details.name
                     if (name == null) {
                         name = "-"
                     }
-                    var studentID = "-"
-                    if (doc.get("student_id") != null) {
-                        studentID = doc.get("student_id").toString()
+                    var studentID = details.studentId
+                    if (studentID == null) {
+                        studentID = "-"
                     }
-                    var libraryNumber = "-"
-                    if (doc.get("libNum") != null) {
-                        libraryNumber = doc.get("libNum").toString()
+                    var libraryNumber = details.libraryNumber
+                    if (libraryNumber == null) {
+                        libraryNumber = "-"
                     }
                     var year = "-"
-                    if (doc.getLong("year") != null) {
-                        year = doc.getLong("year").toString()
-                    }
-
-                    var scpdPoints: Long = 0
-                    val pointsValue = doc.getLong("scpd_points")
-                    if (pointsValue != null) {
-                        scpdPoints = pointsValue
-                    }
-                    var totalEvents: Long = 0
-                    val eventsValue = doc.getLong("total_events")
-                    if (eventsValue != null) {
-                        totalEvents = eventsValue
+                    if (details.year != null) {
+                        year = details.year.toString()
                     }
 
                     profile = ProfileInfo(
@@ -157,33 +153,44 @@ fun Profile(
                         libraryNumber = libraryNumber,
                         courseName = "-",
                         year = year,
-                        scpdPoints = scpdPoints,
-                        totalEvents = totalEvents
+                        scpdPoints = details.scpdPoints,
+                        totalEvents = details.totalEvents
                     )
 
-                    val courseID = doc.getString("course")
-                    val schoolID = doc.getString("school")
-                    if (courseID != null) {
-                        launch { // co-routine (lightweight task that pauses while it waits) and lets the UI keep running
-                            try {
+                    // The course and school are saved as ids, so look up their full names to show
+                    val courseID = details.courseId
+                    var schoolID = details.schoolId
+                    launch { // co-routine (lightweight task that pauses while it waits) and lets the UI keep running
+                        try {
+                            if (courseID != null) {
                                 val courses = CourseManager.getCourse(schoolID = schoolID, activeFilter = null)
-                                for ((courseID1, courseName) in courses) {
-                                    if (courseID1 == courseID) {
+                                for (course in courses) {
+                                    if (course.courseID == courseID) {
                                         val current = profile
                                         if (current != null) {
-                                            profile = current.copy(courseName = courseName)
+                                            profile = current.copy(courseName = course.courseName)
+                                        }
+                                        // A user with no school saved still gets the school of their course
+                                        if (schoolID == null) {
+                                            schoolID = course.schoolID
                                         }
                                     }
                                 }
-                            } catch (e: Exception) {
-                                message = "Could not load course: " + e.message
                             }
+                            val schoolToFind = schoolID
+                            if (schoolToFind != null) {
+                                val school = SchoolManager.getSchool(schoolToFind)
+                                val current = profile
+                                if (school != null && current != null) {
+                                    profile = current.copy(schoolName = school.schoolName)
+                                }
+                            }
+                        } catch (e: Exception) {
+                            message = "Could not load course: " + e.message
                         }
                     }
                 }
-                .addOnFailureListener { e ->
-                    message = "Could not load profile: " + e.message
-                }
+            }
         }
     }
 
@@ -214,11 +221,16 @@ fun Profile(
             clubNames = clubNames,
             onRoleChange = { picked ->
                 if (picked != role && !switching) {
-                    var pickedClubId: String? = null
-                    if (picked == Role.COMMITTEE) {
-                        pickedClubId = MembershipManager.pickClub(clubId, committeeClubs)
+                    if (picked == Role.COMMITTEE && committeeClubs.size > 1) {
+                        // More than one club, so the user must say which one from the dropdown
+                        message = "Pick a club from the dropdown"
+                    } else {
+                        var pickedClubId: String? = null
+                        if (picked == Role.COMMITTEE) {
+                            pickedClubId = MembershipManager.pickClub(clubId, committeeClubs)
+                        }
+                        switchTo(picked, pickedClubId)
                     }
-                    switchTo(picked, pickedClubId)
                 }
             },
             onClubChange = { pickedClubId ->
@@ -259,9 +271,12 @@ fun Profile(
 
 
 /**
- * Params: uid, onLoaded (sign-ups, their events, clubs), onPoster (event id, first poster)
- *
  * Loads the user's sign-ups, then their events and every club. Posters arrive afterwards through onPoster.
+ *
+ * @param scope Where the loading runs, the profile page's.
+ * @param uid Id of the user.
+ * @param onLoaded Called with the sign-ups, their events and every club by its id.
+ * @param onPoster Called with an event id and its first poster, once for each event that has one.
  */
 private fun loadProfileEvents(
     scope: CoroutineScope,
@@ -284,35 +299,28 @@ private fun loadProfileEvents(
             print("Error: $e")
         }
 
-        // Look up the clubs, for logos and names
-        FirebaseFirestore.getInstance().collection("clubs").get()
-            .addOnSuccessListener { snapshot ->
-                val clubs = mutableMapOf<String, Club>()
-                for (doc in snapshot.documents) {
-                    val club = doc.toObject(Club::class.java)
-                    if (club != null) {
-                        clubs[doc.id] = club
-                    }
-                }
-                onLoaded(participations, events, clubs)
+        // Look up the clubs, for logos and names. Without them the events still show, without club logos
+        var clubs = emptyMap<String, Club>()
+        try {
+            clubs = ClubManager.getAllClubs()
+        } catch (e: Exception) {
+            print("Error: $e")
+        }
+        onLoaded(participations, events, clubs)
 
-                // First posters, the same as Discover
-                scope.launch {
-                    for ((id) in events) {
-                        try {
-                            val poster = EventManager.getFirstPoster(id)
-                            if (poster != null) {
-                                onPoster(id, poster)
-                            }
-                        } catch (e: Exception) {
-                            print("Error: $e")
-                        }
+        // First posters, the same as Discover
+        scope.launch {
+            for ((id) in events) {
+                try {
+                    val poster = EventManager.getFirstPoster(id)
+                    if (poster != null) {
+                        onPoster(id, poster)
                     }
+                } catch (e: Exception) {
+                    print("Error: $e")
                 }
             }
-            .addOnFailureListener { e ->
-                print("Error: $e")
-            }
+        }
     }
 }
 
@@ -391,8 +399,9 @@ fun ProfileContent(
 
                     SectionDivider()
 
-                    TitleText("Course and Year:")
+                    TitleText("School, Course and Year:")
                     Spacer(modifier = Modifier.height(4.dp))
+                    InfoText(profile.schoolName)
                     InfoText(profile.courseName)
                     InfoText("Year " + profile.year)
 
@@ -410,17 +419,18 @@ fun ProfileContent(
                         Spacer(modifier = Modifier.height(10.dp))
                         RoleSwitch(role = role, onRoleChange = onRoleChange)
 
-                        // Pick the club, only when committee of more than one
-                        if (role == Role.COMMITTEE && committeeClubs.size > 1) {
+                        // Pick the club, only when committee of more than one. It shows as a student too, so the
+                        // club is chosen before switching to Committee, picking one switches to it
+                        if (committeeClubs.size > 1) {
                             val names = mutableListOf<String>()
-                            var selectedName = ""
+                            var selectedName = "Choose a club"
                             for ((_, clubId1) in committeeClubs) {
                                 var name = clubNames[clubId1]
                                 if (name == null) {
                                     name = clubId1
                                 }
                                 names.add(name)
-                                if (clubId1 == clubId) {
+                                if (role == Role.COMMITTEE && clubId1 == clubId) {
                                     selectedName = name
                                 }
                             }
@@ -431,6 +441,12 @@ fun ProfileContent(
                                 onSelect = { index -> onClubChange(committeeClubs[index].clubId) },
                                 modifier = Modifier.fillMaxWidth(0.85f)
                             )
+                        }
+
+                        // Shown here, under the dropdown, so a switch error or "Pick a club" is seen straight away
+                        if (message.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            InfoText(message, MaterialTheme.colorScheme.error)
                         }
 
                         SectionDivider()
@@ -472,7 +488,8 @@ fun ProfileContent(
                         TitleText("Sign Out")
                     }
 
-                    if (message.isNotEmpty()) {
+                    // Without View As the message has no dropdown to sit under, so it is at the bottom
+                    if (message.isNotEmpty() && committeeClubs.isEmpty()) {
                         Spacer(modifier = Modifier.height(10.dp))
                         InfoText(message, MaterialTheme.colorScheme.error)
                     }
@@ -578,6 +595,7 @@ fun ProfilePreview() {
                 studentID = "20853217",
                 libraryNumber = "116372189",
                 courseName = "Computer Science",
+                schoolName = "School of Computer Science",
                 year = "3",
                 scpdPoints = 20,
                 totalEvents = 10

@@ -4,31 +4,23 @@
  */
 package com.example.myapplication.ui.events.student
 
+import kotlinx.coroutines.launch
 import com.example.myapplication.ui.events.component.EventRow
-import com.example.myapplication.ui.events.component.EventSort
+import com.example.myapplication.SortType
 import com.example.myapplication.ui.events.component.SeeAllEventsPage
 import com.example.myapplication.ui.events.component.SeeAllSection
-import kotlinx.coroutines.launch
 import com.example.myapplication.Filter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,16 +28,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
@@ -55,25 +41,18 @@ import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.memberships.MembershipManager
-import com.example.myapplication.ui.clubs.Club
-import com.example.myapplication.ui.clubs.ClubLogo
+import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.clubs.properties.Club
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderDiscover
-import com.example.myapplication.ui.events.component.EventPoster
 import com.example.myapplication.ui.events.component.samplePoster
-import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.ErrorStyle
-import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.SectionTitleStyle
-import com.example.myapplication.ui.theme.SmallTitleStyle
-import com.example.myapplication.ui.theme.TagStyle
 import com.example.myapplication.ui.theme.White
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
+import com.example.myapplication.login.AuthManager
+import com.example.myapplication.clubs.ClubManager
 
 /**
  * The student Discover tab: rows of Ongoing, Popular, Your Club's and New events.
@@ -152,7 +131,7 @@ fun DiscoverPage(
                 filter = notEnded,
                 clubs = clubs,
                 posters = posters,
-                onSeeAll = { onSeeAll(SeeAllSection("Popular Events", mostPopular, notEnded, startSort = EventSort.POPULARITY)) },
+                onSeeAll = { onSeeAll(SeeAllSection("Popular Events", mostPopular, notEnded, startSort = SortType.POPULARITY)) },
                 onEventClick = onEventClick
             )
             Spacer(Modifier.height(28.dp))
@@ -173,7 +152,7 @@ fun DiscoverPage(
                 filter = notEnded,
                 clubs = clubs,
                 posters = posters,
-                onSeeAll = { onSeeAll(SeeAllSection("New Events", newestPosted, notEnded, startSort = EventSort.RECENT)) },
+                onSeeAll = { onSeeAll(SeeAllSection("New Events", newestPosted, notEnded, startSort = SortType.RECENT)) },
                 onEventClick = onEventClick
             )
         }
@@ -210,27 +189,24 @@ fun DiscoverPageFirebase(
         }
 
         // Clubs the user has joined, for Joined Clubs only
-        val user = FirebaseAuth.getInstance().currentUser
-        if (user != null) {
-            MembershipManager.getJoinedClubIds(user.uid) { joined ->
-                joinedClubIds = joined
+        // These load at the same time as the events below
+        val uid = AuthManager.currentUserId()
+        if (uid != null) {
+            launch {
+                try {
+                    joinedClubIds = MembershipManager.getJoinedClubIds(uid)
+                } catch (e: Exception) {
+                    print("Error: $e")
+                }
             }
         }
-
-        FirebaseFirestore.getInstance().collection("clubs").get()
-            .addOnSuccessListener { snapshot ->
-                val loadedClubs = mutableMapOf<String, Club>()
-                for (doc in snapshot.documents) {
-                    val club = doc.toObject(Club::class.java)
-                    if (club != null) {
-                        loadedClubs[doc.id] = club
-                    }
-                }
-                clubs = loadedClubs
-            }
-            .addOnFailureListener { e ->
+        launch {
+            try {
+                clubs = ClubManager.getAllClubs()
+            } catch (e: Exception) {
                 print("Error: $e")
             }
+        }
 
         // Load the approved events
         var loadedEvents = listOf<Event>()

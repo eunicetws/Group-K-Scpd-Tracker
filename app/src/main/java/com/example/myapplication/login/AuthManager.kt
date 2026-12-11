@@ -1,13 +1,17 @@
 package com.example.myapplication.login
 
 import android.content.Context
+import android.util.Log
+import com.example.myapplication.Role
+import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.clubs.MembershipRole
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
-import com.example.myapplication.Role
-import com.example.myapplication.memberships.MembershipManager
-import com.example.myapplication.memberships.MembershipRole
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 object AuthManager {
 
@@ -17,8 +21,14 @@ object AuthManager {
     val currentUser: FirebaseUser?
         get() = auth.currentUser
 
-    fun isLoggedIn(): Boolean {
-        return auth.currentUser != null
+    /**
+     * Params: none
+     *
+     * The id of the logged in user, or null when nobody is logged in.
+     * Pages use this so they do not need Firebase themselves.
+     */
+    fun currentUserId(): String? {
+        return auth.currentUser?.uid
     }
 
     fun signUp(email: String, password: String, name: String, result: (Boolean, String?) -> Unit) {
@@ -68,6 +78,7 @@ object AuthManager {
         course: String? = null,
         year: Int? = null,
         libNum: Int? = null,
+        position: String = "",
         result: (Boolean, String?) -> Unit
     ) {
         if (name.isBlank()) {
@@ -77,12 +88,12 @@ object AuthManager {
 
         val firebase = try {
             FirebaseApp.getInstance("NFirebase")
-        } catch (e: IllegalStateException) {
+        } catch (_: IllegalStateException) {
             FirebaseApp.initializeApp(context, FirebaseApp.getInstance().options, "NFirebase")
         }
-        val NFirebase = FirebaseAuth.getInstance(firebase)
+        val nFirebase = FirebaseAuth.getInstance(firebase)
 
-        NFirebase.createUserWithEmailAndPassword(email.trim(), password)
+        nFirebase.createUserWithEmailAndPassword(email.trim(), password)
             .addOnSuccessListener { authResult ->
                 val newUser = authResult.user
                 if (newUser == null) {
@@ -100,16 +111,17 @@ object AuthManager {
                     course = course,
                     year = year,
                     libNum = libNum,
+                    position = position,
                     scpdPoints = 0,
                     totalEvents = 0
                 ) { ok, error ->
                     if (ok) {
-                        NFirebase.signOut()   // admin is still logged in
+                        nFirebase.signOut()   // admin is still logged in
                         result(true, newUser.uid)
                     } else {
                         // If name isn't saved account deleted
                         newUser.delete().addOnCompleteListener {
-                            NFirebase.signOut()
+                            nFirebase.signOut()
                             result(false, error)
                         }
                     }
@@ -163,6 +175,7 @@ object AuthManager {
     fun switchRole(newRole: Role, clubId: String?, onResult: (Boolean, String?) -> Unit) {
         val oldSessionId = SecureSessionStore.load()
         SessionApi.create(newRole, clubId) { sessionId, sessionClubId, error ->
+            Log.d("SwitchClub", "2. Asked for $clubId, server gave $sessionClubId, error $error")
             if (sessionId == null) {
                 onResult(false, error)
             } else {
@@ -255,16 +268,54 @@ object AuthManager {
     }
 
     fun shouldSignOut(currentUid: String?, uidAtLogOut: String?): Boolean {
-        if (currentUid == null) {
-            return false
-        }
-        return currentUid == uidAtLogOut
+        return currentUid != null && currentUid == uidAtLogOut
     }
 
-    fun resetPassword(email: String, result: (Boolean, String?) -> Unit) {
-        auth.sendPasswordResetEmail(email.trim())
-            .addOnSuccessListener { result(true, null) }
-            .addOnFailureListener { e -> result(false, e.message) }
+    /**
+     * Params: uid, result (the user's details, or null and the error message)
+     *
+     * Reads one user's saved details from the users collection, for the profile page.
+     */
+    fun getUserDetails(uid: String, result: (UserDetails?, String?) -> Unit) {
+        FirebaseFirestore.getInstance()
+            .collection("users")
+            .document(uid)
+            .get()
+            .addOnSuccessListener { doc ->
+                var studentId: String? = null
+                if (doc.get("student_id") != null) {
+                    studentId = doc.get("student_id").toString()
+                }
+                var libraryNumber: String? = null
+                if (doc.get("libNum") != null) {
+                    libraryNumber = doc.get("libNum").toString()
+                }
+                var scpdPoints: Long = 0
+                val pointsValue = doc.getLong("scpd_points")
+                if (pointsValue != null) {
+                    scpdPoints = pointsValue
+                }
+                var totalEvents: Long = 0
+                val eventsValue = doc.getLong("total_events")
+                if (eventsValue != null) {
+                    totalEvents = eventsValue
+                }
+                val details = UserDetails(
+                    name = doc.getString("name"),
+                    studentId = studentId,
+                    libraryNumber = libraryNumber,
+                    year = doc.getLong("year"),
+                    scpdPoints = scpdPoints,
+                    totalEvents = totalEvents,
+                    courseId = doc.getString("course"),
+                    schoolId = doc.getString("school")
+                )
+                result(details, null)
+            }
+            .addOnFailureListener { e ->
+                print("Error: $e")
+                result(null, e.message)
+            }
     }
 
     fun getClubs(result: (List<Pair<String, String>>, String?) -> Unit) {
@@ -297,6 +348,7 @@ object AuthManager {
         course: String? = null,
         year: Int? = null,
         libNum: Int? = null,
+        position: String = "",
         scpdPoints: Int,
         totalEvents: Int,
         onDone: (Boolean, String?) -> Unit
@@ -329,32 +381,36 @@ object AuthManager {
         }
         db.collection("users").document(uid)
             .set(data)
-            .addOnSuccessListener { addMemberships(uid, memberships, 0, onDone) }
+            .addOnSuccessListener {
+                CoroutineScope(Dispatchers.Main).launch {
+                    try {
+                        // The position is only a label. Who is president is isPresident in Firebase
+                        addMemberships(uid, memberships, position)
+                        onDone(true, null)
+                    } catch (e: Exception) {
+                        print("Error: $e")
+                        onDone(false, e.message)
+                    }
+                }
+            }
             .addOnFailureListener { e -> onDone(false, e.message) }
     }
 
     /**
-     * Params: uid, memberships (club id and role), index (next to save, start at 0), onDone
+     * Saves a new user's club memberships one at a time.
      *
-     * Saves the memberships one at a time, then calls onDone.
+     * @param uid Id of the user.
+     * @param memberships Each club id and the role in it.
+     * @param position Saved on the committee membership, for example Treasurer.
+     * @throws Exception If a save fails.
      */
-    private fun addMemberships(
-        uid: String,
-        memberships: List<Pair<String, MembershipRole>>,
-        index: Int,
-        onDone: (Boolean, String?) -> Unit
-    ) {
-        if (index >= memberships.size) {
-            onDone(true, null)
-            return
-        }
-        val (clubId, role) = memberships[index]
-        MembershipManager.addMembership(uid, clubId, role) { success, error ->
-            if (success) {
-                addMemberships(uid, memberships, index + 1, onDone)
-            } else {
-                onDone(false, error)
+    private suspend fun addMemberships(uid: String, memberships: List<Pair<String, MembershipRole>>, position: String) {
+        for ((clubId, role) in memberships) {
+            var rolePosition = ""
+            if (role == MembershipRole.COMMITTEE) {
+                rolePosition = position
             }
+            MembershipManager.addMembership(uid, clubId, role, rolePosition)
         }
     }
 }

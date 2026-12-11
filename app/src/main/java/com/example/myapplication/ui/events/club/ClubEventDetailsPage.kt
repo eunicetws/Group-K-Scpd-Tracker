@@ -45,9 +45,10 @@ import com.example.myapplication.events.properties.FileKind
 import com.example.myapplication.events.properties.FileUpload
 import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.events.ParticipationManager
-import com.example.myapplication.ui.clubs.Club
+import com.example.myapplication.clubs.properties.Club
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.events.component.DetailRow
+import com.example.myapplication.ui.events.component.ClubViewRow
 import com.example.myapplication.ui.events.component.PillButton
 import com.example.myapplication.ui.events.component.EventSummary
 import com.example.myapplication.ui.events.component.PosterFullScreen
@@ -61,7 +62,7 @@ import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Red
 import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.White
-import com.google.firebase.firestore.FirebaseFirestore
+import com.example.myapplication.clubs.ClubManager
 import com.example.myapplication.ui.theme.DarkYellow
 import com.example.myapplication.ui.theme.Green
 
@@ -261,11 +262,11 @@ fun ClubEventReadOnlyPage(
 
             SectionDivider()
 
-            // Sign ups
-            DetailRow("Target Participants", null) {
+            // Sign ups. These rows use the wider label column of the create form so the labels are not cut off
+            ClubViewRow("Target Participants", null) {
                 Text(event.targetParticipants.toString(), style = BodyStyle)
             }
-            DetailRow("Maximum Sign Up", null) {
+            ClubViewRow("Maximum Sign Up", null) {
                 var maximumText = event.capacity.toString()
                 if (event.capacity <= 0) {
                     maximumText = "No limit"
@@ -273,10 +274,10 @@ fun ClubEventReadOnlyPage(
                 Text(maximumText, style = BodyStyle)
             }
             if (event.status == EventStatus.APPROVED) {
-                DetailRow("Actual Sign Ups", null) {
+                ClubViewRow("Actual Sign Ups", null) {
                     Text(event.bookedCount.toString(), style = BodyStyle)
                 }
-                DetailRow("Actual Participants", null) {
+                ClubViewRow("Actual Participants", null) {
                     var participantsText = "..."
                     if (actualParticipants != null) {
                         participantsText = actualParticipants.toString()
@@ -406,10 +407,11 @@ internal fun ClubEventReadOnlyPageFirebase(
         if (inPreviewPane) {
             return@LaunchedEffect
         }
-        FirebaseFirestore.getInstance().collection("clubs").document(event.clubId).get()
-            .addOnSuccessListener { clubDocument ->
-                club = clubDocument.toObject(Club::class.java)
-            }
+        try {
+            club = ClubManager.getClub(event.clubId)
+        } catch (e: Exception) {
+            print("Error: $e")
+        }
 
         // Posters, files and how many came, an error is shown and what did load is kept
         try {
