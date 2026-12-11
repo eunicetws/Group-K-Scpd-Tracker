@@ -23,6 +23,31 @@ object SchoolManager {
     private const val COLLECTION: String = "schools"
 
     /**
+     * Retrieves one school by its id, for showing its name instead of its id.
+     *
+     * @param schoolID Id of the school, for example MCOMP.
+     * @return The school, or null if there is no school with this id.
+     * @throws Exception If the Firestore request fails.
+     */
+    suspend fun getSchool(schoolID: String): School? {
+        val doc = FirebaseFirestore.getInstance()
+            .collection(COLLECTION)
+            .document(schoolID)
+            .get()
+            .await()
+
+        val schoolName = doc.getString("schoolName")
+        if (!doc.exists() || schoolName == null) {
+            return null
+        }
+        return School(
+            schoolID = doc.id,
+            schoolName = schoolName,
+            active = doc.getBoolean("active") != false
+        )
+    }
+
+    /**
      * Retrieves schools matching the specified active status filter.
      *
      * @param activeFilter School status filter:

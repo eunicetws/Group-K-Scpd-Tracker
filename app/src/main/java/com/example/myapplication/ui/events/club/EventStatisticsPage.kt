@@ -31,9 +31,9 @@ import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.events.EventStatistics
 import com.example.myapplication.events.properties.EventStats
-import com.example.myapplication.ui.clubs.Divider
-import com.example.myapplication.ui.clubs.PieChart
-import com.example.myapplication.ui.clubs.StatRow
+import com.example.myapplication.ui.club.committee.Divider
+import com.example.myapplication.ui.club.committee.PieChart
+import com.example.myapplication.ui.club.committee.StatRow
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.theme.ErrorStyle

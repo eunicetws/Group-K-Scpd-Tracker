@@ -1,8 +1,8 @@
 package com.example.myapplication
 
-import com.example.myapplication.memberships.Membership
-import com.example.myapplication.memberships.MembershipManager
-import com.example.myapplication.memberships.MembershipRole
+import com.example.myapplication.clubs.Membership
+import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.clubs.MembershipRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

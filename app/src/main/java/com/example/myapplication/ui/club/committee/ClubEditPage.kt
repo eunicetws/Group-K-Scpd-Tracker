@@ -1,5 +1,13 @@
-package com.example.myapplication.ui.clubs
+/*
+ * Committee: change the club's image and description, laid out like Add Poster.
+ * Used by mainApp when Edit is tapped on the club page.
+ */
+package com.example.myapplication.ui.club.committee
 
+import com.example.myapplication.clubs.ClubManager
+import com.example.myapplication.clubs.properties.Club
+import com.example.myapplication.clubs.properties.ClubRules
+import com.example.myapplication.ui.club.component.ClubLogo
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -45,11 +53,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Params: club (the club being edited), modifier, onBack, onSaved
+ * The page where the club's president changes its image and its description, laid out like Add Poster on
+ * the create event page. The club name can not be changed here. Save checks the details, saves them and
+ * then calls onSaved.
  *
- * The page where a committee member of the club changes its image and its description, laid out like
- * Add Poster on the create event page. The club name cannot be changed here. Save checks the details,
- * saves them and then calls onSaved.
+ * @param club The club being edited.
+ * @param modifier Modifier for the page's layout.
+ * @param onBack Called when the back arrow is tapped.
+ * @param onSaved Called after the details are saved.
  */
 @Composable
 fun ClubEditPage(
@@ -65,6 +76,9 @@ fun ClubEditPage(
     var saving by remember { mutableStateOf(false) }
 
     BackHandler { onBack() }
+
+    // Saving runs in the background, so the page keeps responding
+    val saveScope = rememberCoroutineScope()
 
     // Pick an image from the phone, made smaller and turned into base64 the same way as posters
     var pickImage: () -> Unit = {}
@@ -178,14 +192,14 @@ fun ClubEditPage(
                         message = error
                     } else {
                         saving = true
-                        ClubDetailsManager.updateDetails(club.id, description, logo) { success, saveError ->
-                            saving = false
-                            if (success) {
+                        saveScope.launch {
+                            try {
+                                ClubManager.updateDetails(club.id, description, logo)
+                                saving = false
                                 onSaved()
-                            } else if (saveError == null) {
-                                message = "Could not save the club details"
-                            } else {
-                                message = saveError
+                            } catch (e: Exception) {
+                                saving = false
+                                message = e.message ?: "Could not save the club details"
                             }
                         }
                     }
@@ -207,5 +221,13 @@ fun ClubEditPagePreview() {
                 description = "Music Society is the home for music lovers at UNM."
             )
         )
+    }
+}
+
+@Preview(name = "No description", showBackground = true, heightDp = 800)
+@Composable
+fun ClubEditPageEmptyPreview() {
+    MyApplicationTheme {
+        ClubEditPage(club = Club(id = "chess", name = "Chess Club"))
     }
 }

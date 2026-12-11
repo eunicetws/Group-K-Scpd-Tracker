@@ -1,5 +1,13 @@
-package com.example.myapplication.ui.clubs
+/*
+ * Committee: the club's statistics by month or year, with the pie chart pieces also used by EventStatisticsPage.
+ * Used by mainApp for the committee Statistics page.
+ */
+package com.example.myapplication.ui.club.committee
 
+import android.annotation.SuppressLint
+import com.example.myapplication.clubs.Membership
+import com.example.myapplication.clubs.ClubStatistics
+import com.example.myapplication.clubs.properties.EventStat
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -21,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -35,8 +44,8 @@ import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.Participants
-import com.example.myapplication.memberships.MembershipManager
-import com.example.myapplication.memberships.MembershipRole
+import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.clubs.MembershipRole
 import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.Header
@@ -57,12 +66,16 @@ import com.example.myapplication.ui.theme.PieChartColors
 
 
 /**
- * Params: stats (every event of the club that has ended, with its attendance), modifier, message (error to show),
- * year and month (the month to start on, 1 to 12)
- *
  * The Club Statistic page. It shows the club's numbers for a month, with arrows to change the month, the
  * numbers for that month's year, and the participants across the year's events.
+ *
+ * @param stats Every event of the club that has ended, with its sign-ups.
+ * @param modifier Modifier for the page's layout.
+ * @param message Error to show, or null for none.
+ * @param startYear The year to start on.
+ * @param startMonth The month to start on, 1 for January to 12 for December.
  */
+@SuppressLint("AutoboxingStateCreation")
 @Composable
 fun ClubStatisticsPage(
     stats: List<EventStat>,
@@ -71,8 +84,8 @@ fun ClubStatisticsPage(
     startYear: Int = Calendar.getInstance().get(Calendar.YEAR),
     startMonth: Int = Calendar.getInstance().get(Calendar.MONTH) + 1
 ) {
-    var year by remember { mutableStateOf(startYear) }
-    var month by remember { mutableStateOf(startMonth) }
+    var year by remember { mutableIntStateOf(startYear) }
+    var month by remember { mutableIntStateOf(startMonth) }
 
     val monthStats = ClubStatistics.inMonth(stats, year, month)
     val yearStats = ClubStatistics.inYear(stats, year)
@@ -120,9 +133,9 @@ fun ClubStatisticsPage(
                         .clickable {
                             if (month == 1) {
                                 month = 12
-                                year = year - 1
+                                year -= 1
                             } else {
-                                month = month - 1
+                                month -= 1
                             }
                         }
                         .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -202,9 +215,11 @@ fun ClubStatisticsPage(
 }
 
 /**
- * Params: year, month (1 to 12)
+ * Writes a month and year as text.
  *
- * The month and year as text, for example December 2026.
+ * @param year The year.
+ * @param month The month, 1 for January to 12 for December.
+ * @return The month and year, for example December 2026.
  */
 private fun monthName(year: Int, month: Int): String {
     val calendar = Calendar.getInstance()
@@ -213,9 +228,10 @@ private fun monthName(year: Int, month: Int): String {
 }
 
 /**
- * Params: stat
+ * Gets the title to show for the best or worst event.
  *
- * The title of the event, or a dash if there is no event.
+ * @param stat The event, or null if there is none.
+ * @return The title of the event, or a dash if there is no event.
  */
 private fun eventTitle(stat: EventStat?): String {
     if (stat == null) {
@@ -224,11 +240,21 @@ private fun eventTitle(stat: EventStat?): String {
     return stat.event.title
 }
 
+/**
+ * A light blue line between the sections of the statistics pages. Also used by EventStatisticsPage.
+ */
 @Composable
 internal fun Divider() {
     HorizontalDivider(modifier = Modifier.padding(vertical = 14.dp), thickness = 2.dp, color = LightBlue)
 }
 
+/**
+ * One line of the statistics pages, the label on the left and its number on the right.
+ * Also used by EventStatisticsPage.
+ *
+ * @param label The label.
+ * @param value The number, as text.
+ */
 @Composable
 internal fun StatRow(label: String, value: String) {
     Row(
@@ -245,9 +271,9 @@ internal fun StatRow(label: String, value: String) {
 }
 
 /**
- * Params: values (activity type and its number of participants)
+ * A pie with a key under it. Says so when there is nothing to show. Also used by EventStatisticsPage.
  *
- * A pie of the participants by activity type, with a key under it. Says so when there is nothing to show.
+ * @param values Each slice's name, for example an activity type, and its number.
  */
 @Composable
 internal fun PieChart(values: Map<String, Int>) {
@@ -295,9 +321,9 @@ internal fun PieChart(values: Map<String, Int>) {
 }
 
 /**
- * Params: stats (the events to show, one bar each)
- *
  * Bars going across, one for each event, as long as its number of participants compared with the biggest.
+ *
+ * @param stats The events to show, one bar each.
  */
 @Composable
 private fun BarChart(stats: List<EventStat>) {
@@ -342,10 +368,10 @@ private fun BarChart(stats: List<EventStat>) {
 }
 
 /**
- * Params: clubId (the club the committee member is acting for), modifier
+ * Loads the club's events, who signed up for them and who belongs to the club, and shows the statistics.
  *
- * Loads the club's events from the events collection, who signed up for them from the participations collection
- * and who belongs to the club from the memberships collection, and shows the statistics.
+ * @param clubId The club the committee member is acting for, or null if none is picked.
+ * @param modifier Modifier for the page's layout.
  */
 @Composable
 fun ClubStatisticsPageFirebase(clubId: String?, modifier: Modifier = Modifier) {
@@ -372,9 +398,9 @@ fun ClubStatisticsPageFirebase(clubId: String?, modifier: Modifier = Modifier) {
         try {
             events = EventManager.getClubEvents(clubId)
             val eventIds = mutableListOf<String>()
-            for (event in events) {
-                if (event.status == EventStatus.APPROVED) {
-                    eventIds.add(event.id)
+            for ((id, _, _, _, _, _, _, _, _, _, _, _, _, _, _, status) in events) {
+                if (status == EventStatus.APPROVED) {
+                    eventIds.add(id)
                 }
             }
             participants = ParticipationManager.getEventParticipants(eventIds)
@@ -383,24 +409,27 @@ fun ClubStatisticsPageFirebase(clubId: String?, modifier: Modifier = Modifier) {
             loadError = e.message
         }
 
-        MembershipManager.getClubMembers(clubId) { memberships, membersError ->
-            // Everyone with a MEMBER or COMMITTEE row in the memberships of this club belongs to the club
-            val memberUids = mutableSetOf<String>()
-            for ((uid, _, role) in memberships) {
-                if (role == MembershipRole.MEMBER || role == MembershipRole.COMMITTEE) {
-                    memberUids.add(uid)
-                }
-            }
-            stats = ClubStatistics.buildEventStats(events, participants, memberUids, System.currentTimeMillis())
-
-            // Show the first error
-            if (loadError != null) {
-                message = loadError
-            } else {
-                message = membersError
-            }
-            loading = false
+        var memberships = emptyList<Membership>()
+        var membersError: String? = null
+        try {
+            memberships = MembershipManager.getClubMembers(clubId)
+        } catch (e: Exception) {
+            print("Error: $e")
+            membersError = e.message
         }
+
+        // Everyone with a MEMBER or COMMITTEE row in the memberships of this club belongs to the club
+        val memberUids = mutableSetOf<String>()
+        for ((uid, _, role) in memberships) {
+            if (role == MembershipRole.MEMBER || role == MembershipRole.COMMITTEE) {
+                memberUids.add(uid)
+            }
+        }
+        stats = ClubStatistics.buildEventStats(events, participants, memberUids, System.currentTimeMillis())
+
+        // Show the first error
+        message = loadError ?: membersError
+        loading = false
     }
 
     Box(modifier.fillMaxSize()) {
@@ -409,6 +438,11 @@ fun ClubStatisticsPageFirebase(clubId: String?, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Made up events for the previews, not real data.
+ *
+ * @return The sample events.
+ */
 private fun sampleStats(): List<EventStat> {
     val calendar = Calendar.getInstance()
     val now = calendar.timeInMillis

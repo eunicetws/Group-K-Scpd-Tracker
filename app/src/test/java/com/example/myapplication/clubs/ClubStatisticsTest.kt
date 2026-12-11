@@ -1,10 +1,9 @@
-package com.example.myapplication
+package com.example.myapplication.clubs
 
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.Participants
-import com.example.myapplication.ui.clubs.ClubStatistics
-import com.example.myapplication.ui.clubs.EventStat
+import com.example.myapplication.clubs.properties.EventStat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

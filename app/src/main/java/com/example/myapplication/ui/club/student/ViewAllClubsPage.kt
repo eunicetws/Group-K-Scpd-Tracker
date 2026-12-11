@@ -1,45 +1,79 @@
-package com.example.myapplication.ui.clubs
+/*
+ * Student: the Clubs tab, every club with search, categories, Joined Clubs and sorting.
+ * Used by mainApp for the student Clubs tab.
+ */
+package com.example.myapplication.ui.club.student
 
-import com.example.myapplication.Filter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.FilterList
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.material.icons.filled.ArrowDownward
-import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.ui.draw.shadow
+import com.example.myapplication.Filter
+import com.example.myapplication.SortType
+import com.example.myapplication.clubs.properties.Club
+import com.example.myapplication.clubs.properties.ClubRules
+import com.example.myapplication.ui.club.component.ClubLogo
 import com.example.myapplication.ui.components.Header
+import com.example.myapplication.ui.components.SearchBar
 import com.example.myapplication.ui.events.component.CLUB_CATEGORIES
 import com.example.myapplication.ui.events.component.CheckRow
 import com.example.myapplication.ui.events.component.SortOption
-import com.example.myapplication.ui.components.SearchBar
 import com.example.myapplication.ui.theme.Black
-import com.example.myapplication.ui.theme.SmallTitleStyle
+import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.SectionTitleStyle
-import com.example.myapplication.ui.theme.HintStyle
-import com.example.myapplication.ui.theme.BodyStyle
+import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.White
 
-//View all clubs page
+/**
+ * The Clubs tab: every club in a grid, with a search box and a filter panel for Joined Clubs, sorting and
+ * categories. Tapping a club opens its page.
+ *
+ * @param clubs Every club.
+ * @param isLoading True while the clubs load, which shows a loading spinner instead of the grid.
+ * @param onClubClick Called with the club that was tapped.
+ * @param joinedClubIds Ids of the clubs the user joined, for Joined Clubs.
+ * @param memberCounts Number of members of each club, by club id, for sorting by popularity.
+ */
 @Composable
 fun ViewAllClubsPage(
     clubs: List<Club>,
@@ -52,7 +86,7 @@ fun ViewAllClubsPage(
     var query by remember { mutableStateOf("") }
     var showFilters by remember { mutableStateOf(false) }
     var joinedOnly by remember { mutableStateOf(false) }
-    var sort by remember { mutableStateOf(ClubSort.NONE) }
+    var sort by remember { mutableStateOf(SortType.NONE) }
     var highestFirst by remember { mutableStateOf(true) }
     var pickedCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
 
@@ -72,9 +106,9 @@ fun ViewAllClubsPage(
     }
 
     //Sort
-    if (sort == ClubSort.POPULARITY) {
+    if (sort == SortType.POPULARITY) {
         filtered = Filter.sortByNumber(filtered, highestFirst) { club -> memberCounts.getOrElse(club.id) { 0 } }.toMutableList()
-    } else if (sort == ClubSort.ALPHABETICAL) {
+    } else if (sort == SortType.ALPHABETICAL) {
         filtered = Filter.sortByText(filtered, highestFirst) { club -> club.name }.toMutableList()
     }
 
@@ -163,10 +197,10 @@ fun ViewAllClubsPage(
                     onJoinedOnlyChange = { checked -> joinedOnly = checked },
                     sort = sort,
                     onSortChange = { picked ->
-                        if (sort == picked) {
-                            sort = ClubSort.NONE
+                        sort = if (sort == picked) {
+                            SortType.NONE
                         } else {
-                            sort = picked
+                            picked
                         }
                     },
                     highestFirst = highestFirst,
@@ -188,17 +222,23 @@ fun ViewAllClubsPage(
 }
 
 /**
- * Params: joinedOnly, onJoinedOnlyChange, sort, onSortChange, highestFirst (most members or A to Z first),
- * onFlipOrder, pickedCategories, onCategoryToggle
- *
  * The panel opened by the filter button: Filter by, Sort by and Search by category.
+ *
+ * @param joinedOnly True when only the clubs the user joined are shown.
+ * @param onJoinedOnlyChange Called with the new Joined Clubs setting.
+ * @param sort How the clubs are sorted.
+ * @param onSortChange Called with the new sort.
+ * @param highestFirst True for most members first, or A to Z.
+ * @param onFlipOrder Called when the order button is tapped.
+ * @param pickedCategories The categories that are ticked.
+ * @param onCategoryToggle Called with a category that was ticked or unticked.
  */
 @Composable
 private fun ClubFilterPanel(
     joinedOnly: Boolean,
     onJoinedOnlyChange: (Boolean) -> Unit,
-    sort: ClubSort,
-    onSortChange: (ClubSort) -> Unit,
+    sort: SortType,
+    onSortChange: (SortType) -> Unit,
     highestFirst: Boolean,
     onFlipOrder: () -> Unit,
     pickedCategories: Set<String>,
@@ -225,8 +265,8 @@ private fun ClubFilterPanel(
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        SortOption(text = "Popularity", selected = sort == ClubSort.POPULARITY, onClick = { onSortChange(ClubSort.POPULARITY) })
-                        SortOption(text = "Alphabetical", selected = sort == ClubSort.ALPHABETICAL, onClick = { onSortChange(ClubSort.ALPHABETICAL) })
+                        SortOption(text = "Popularity", selected = sort == SortType.POPULARITY, onClick = { onSortChange(SortType.POPULARITY) })
+                        SortOption(text = "Alphabetical", selected = sort == SortType.ALPHABETICAL, onClick = { onSortChange(SortType.ALPHABETICAL) })
                     }
                     IconButton(onClick = onFlipOrder) {
                         var arrow = Icons.Default.ArrowDownward
@@ -259,7 +299,12 @@ private fun ClubFilterPanel(
     }
 }
 
-//Each club with logo and name, when clicked, it opens clubs details page
+/**
+ * One club in the grid, its logo with its name under it.
+ *
+ * @param club The club.
+ * @param onClick Called when the club is tapped, which opens its page.
+ */
 @Composable
 private fun ClubGridItem(club: Club, onClick: () -> Unit) {
     Column(
@@ -278,7 +323,6 @@ private fun ClubGridItem(club: Club, onClick: () -> Unit) {
     }
 }
 
-//Preview for testing the UI easily
 @Preview(showBackground = true, heightDp = 800)
 @Composable
 fun ViewAllClubsPreview() {
@@ -294,5 +338,21 @@ fun ViewAllClubsPreview() {
             ),
             onClubClick = {}
         )
+    }
+}
+
+@Preview(name = "No clubs", showBackground = true, heightDp = 800)
+@Composable
+fun ViewAllClubsEmptyPreview() {
+    MyApplicationTheme {
+        ViewAllClubsPage(clubs = emptyList(), onClubClick = {})
+    }
+}
+
+@Preview(name = "Loading", showBackground = true, heightDp = 800)
+@Composable
+fun ViewAllClubsLoadingPreview() {
+    MyApplicationTheme {
+        ViewAllClubsPage(clubs = emptyList(), isLoading = true, onClubClick = {})
     }
 }

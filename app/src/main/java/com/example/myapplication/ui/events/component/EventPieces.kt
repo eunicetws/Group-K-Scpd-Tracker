@@ -45,8 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import com.example.myapplication.Format
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.ui.clubs.Club
-import com.example.myapplication.ui.clubs.ClubLogo
+import com.example.myapplication.clubs.properties.Club
+import com.example.myapplication.ui.club.component.ClubLogo
 import com.example.myapplication.events.properties.EventSession
 
 internal val LABEL_WIDTH = 120.dp

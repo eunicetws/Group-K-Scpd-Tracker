@@ -23,7 +23,6 @@ data class Course(
 object CourseManager {
 
     private const val COLLECTION: String = "course"
-    private const val SCHOOL_COLLECTION: String = "schools"
 
     /**
      * Retrieves courses matching the specified filters.
@@ -70,33 +69,6 @@ object CourseManager {
         }
 
         return courses
-    }
-
-    /**
-     * Retrieves the school associated with the specified course.
-     *
-     * @param course Course whose school information is required.
-     * @return The corresponding School object.
-     * @throws Exception If the school does not exist or the Firestore request fails.
-     */
-    suspend fun getCourseSchool(course: Course): School {
-
-        val doc = FirebaseFirestore.getInstance()
-            .collection(SCHOOL_COLLECTION)
-            .document(course.schoolID)
-            .get()
-            .await()
-
-        val schoolName = doc.getString("schoolName")
-
-        if (!doc.exists() || schoolName == null) {
-            throw Exception("School ${course.schoolID} not found")
-        }
-
-        return School(
-            doc.id,
-            schoolName
-        )
     }
 
     /**

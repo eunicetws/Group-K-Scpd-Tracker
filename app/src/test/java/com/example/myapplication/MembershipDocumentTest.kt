@@ -1,8 +1,8 @@
 package com.example.myapplication
 
-import com.example.myapplication.memberships.Membership
-import com.example.myapplication.memberships.MembershipManager
-import com.example.myapplication.memberships.MembershipRole
+import com.example.myapplication.clubs.Membership
+import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.clubs.MembershipRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -161,5 +161,27 @@ class MembershipDocumentTest {
     fun roleFromName_ignoresCapitalLettersAndSpaces() {
         assertEquals(MembershipRole.COMMITTEE, MembershipManager.roleFromName("committee"))
         assertEquals(MembershipRole.MEMBER, MembershipManager.roleFromName(" Member "))
+    }
+
+    // isPresident true makes them president, a missing field means not president
+    @Test
+    fun isPresidentField_isRead() {
+        val president = MembershipManager.membershipFromDocument(
+            documentId = "club4_u1_COMMITTEE",
+            uidField = "u1",
+            clubIdField = "club4",
+            roleField = "COMMITTEE",
+            positionField = "President",
+            presidentField = true
+        )
+        val notSaved = MembershipManager.membershipFromDocument(
+            documentId = "club4_u2_COMMITTEE",
+            uidField = "u2",
+            clubIdField = "club4",
+            roleField = "COMMITTEE"
+        )
+
+        assertEquals(true, president?.isPresident)
+        assertEquals(false, notSaved?.isPresident)
     }
 }

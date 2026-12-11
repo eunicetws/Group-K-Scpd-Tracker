@@ -3,7 +3,6 @@ package com.example.myapplication.notifications
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import java.util.Date
 
 data class AppNotification(
@@ -67,11 +66,11 @@ object AppNotificationManager {
     /**
      * Params: uid, onNew (each notification added after listening starts)
      *
-     * Listens for new notifications while the app is open, for the pop-up. Call remove() on the result to stop.
+     * Listens for new notifications while the app is open, for the pop-up. Returns a function that stops listening.
      */
-    fun listenForNew(uid: String, onNew: (String) -> Unit): ListenerRegistration {
+    fun listenForNew(uid: String, onNew: (String) -> Unit): () -> Unit {
         var firstSnapshot = true
-        return db.collection(NOTIFICATIONS)
+        val listener = db.collection(NOTIFICATIONS)
             .whereEqualTo("uid", uid)
             .addSnapshotListener { snapshot, e ->
                 if (e != null) {
@@ -95,5 +94,6 @@ object AppNotificationManager {
                     }
                 }
             }
+        return { listener.remove() }
     }
 }

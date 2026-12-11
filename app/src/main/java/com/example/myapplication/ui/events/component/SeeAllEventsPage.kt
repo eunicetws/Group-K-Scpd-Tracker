@@ -4,6 +4,7 @@
  */
 package com.example.myapplication.ui.events.component
 
+import com.example.myapplication.SortType
 import com.example.myapplication.Filter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,8 +58,8 @@ import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.ui.clubs.Club
-import com.example.myapplication.ui.clubs.ClubLogo
+import com.example.myapplication.clubs.properties.Club
+import com.example.myapplication.ui.club.component.ClubLogo
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.components.SearchBar
 import com.example.myapplication.ui.events.component.EventPoster
@@ -78,8 +79,6 @@ import java.util.Date
 
 val CLUB_CATEGORIES = listOf("Academic", "Sports", "Art and Wellness", "Religion")
 
-enum class EventSort { NONE, POPULARITY, RECENT }
-
 /**
  * What a Discover row hands to its See all page.
  *
@@ -95,7 +94,7 @@ data class SeeAllSection(
     val events: List<Event>,
     val filter: (Event) -> Boolean,
     val startJoinedOnly: Boolean = false,
-    val startSort: EventSort = EventSort.NONE,
+    val startSort: SortType = SortType.NONE,
     val startPickedClubs: Set<String> = emptySet()
 )
 
@@ -125,7 +124,7 @@ fun SeeAllEventsPage(
     joinedClubIds: Set<String>,
     modifier: Modifier = Modifier,
     startJoinedOnly: Boolean = false,
-    startSort: EventSort = EventSort.NONE,
+    startSort: SortType = SortType.NONE,
     startPickedClubs: Set<String> = emptySet(),
     onBack: () -> Unit = {},
     onEventClick: (Event) -> Unit = {}
@@ -165,10 +164,12 @@ fun SeeAllEventsPage(
     }
 
     // Sort
-    if (sort == EventSort.POPULARITY) {
+    if (sort == SortType.POPULARITY) {
         shown = Filter.sortByNumber(shown, highestFirst) { event -> event.bookedCount }.toMutableList()
-    } else if (sort == EventSort.RECENT) {
+    } else if (sort == SortType.RECENT) {
         shown = EventRules.sortByRecent(shown, highestFirst).toMutableList()
+    } else if (sort == SortType.ALPHABETICAL) {
+        shown = Filter.sortByText(shown, highestFirst) { event -> event.title }.toMutableList()
     }
 
     Column(
@@ -236,7 +237,7 @@ fun SeeAllEventsPage(
                     sort = sort,
                     onSortChange = { picked ->
                         if (sort == picked) {
-                            sort = EventSort.NONE
+                            sort = SortType.NONE
                         } else {
                             sort = picked
                         }
@@ -314,7 +315,7 @@ private fun EventListCard(event: Event, club: Club?, poster: PosterUpload?, onCl
  * @param onJoinedOnlyChange Called with the new Joined Clubs only choice.
  * @param sort The chosen sort.
  * @param onSortChange Called with the new sort.
- * @param highestFirst Whether the sort goes highest first.
+ * @param highestFirst Whether the sort goes highest first: most sign-ups, newest, or A to Z.
  * @param onFlipOrder Called when the order arrow is tapped.
  * @param clubQuery The text typed in the club search.
  * @param onClubQueryChange Called with the new club search text.
@@ -328,8 +329,8 @@ private fun FilterPanel(
     clubs: Map<String, Club>,
     joinedOnly: Boolean,
     onJoinedOnlyChange: (Boolean) -> Unit,
-    sort: EventSort,
-    onSortChange: (EventSort) -> Unit,
+    sort: SortType,
+    onSortChange: (SortType) -> Unit,
     highestFirst: Boolean,
     onFlipOrder: () -> Unit,
     clubQuery: String,
@@ -360,7 +361,7 @@ private fun FilterPanel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(120.dp)
+                .height(145.dp)
                 .shadow(4.dp, RoundedCornerShape(8.dp))
                 .background(LightBlue, RoundedCornerShape(8.dp))
                 .padding(12.dp)
@@ -376,15 +377,16 @@ private fun FilterPanel(
                 Spacer(Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        SortOption(text = "Popularity", selected = sort == EventSort.POPULARITY, onClick = { onSortChange(EventSort.POPULARITY) })
-                        SortOption(text = "Recent", selected = sort == EventSort.RECENT, onClick = { onSortChange(EventSort.RECENT) })
+                        SortOption(text = "Popularity", selected = sort == SortType.POPULARITY, onClick = { onSortChange(SortType.POPULARITY) })
+                        SortOption(text = "Recent", selected = sort == SortType.RECENT, onClick = { onSortChange(SortType.RECENT) })
+                        SortOption(text = "Alphabetical", selected = sort == SortType.ALPHABETICAL, onClick = { onSortChange(SortType.ALPHABETICAL) })
                     }
                     IconButton(onClick = onFlipOrder) {
                         var arrow = Icons.Default.ArrowDownward
-                        var description = "Highest first"
+                        var description = "Most sign-ups, newest or A to Z first"
                         if (!highestFirst) {
                             arrow = Icons.Default.ArrowUpward
-                            description = "Lowest first"
+                            description = "Fewest sign-ups, oldest or Z to A first"
                         }
                         Icon(arrow, contentDescription = description, tint = Black, modifier = Modifier.size(20.dp))
                     }
