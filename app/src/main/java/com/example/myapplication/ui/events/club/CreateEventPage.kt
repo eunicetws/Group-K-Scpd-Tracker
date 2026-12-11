@@ -84,7 +84,7 @@ import com.example.myapplication.ui.theme.LabelStyle
 import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.BodyStyle
-import com.google.firebase.firestore.FirebaseFirestore
+import com.example.myapplication.clubs.ClubManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -758,8 +758,9 @@ fun CreateEventPage(
             }
             PillButton(text = submitText, onClick = onSubmit, enabled = !state.isSubmitting)
 
-            // Only a new event or a draft can be saved as a draft, a pending event was already sent
-            if (status == null || status == EventStatus.DRAFT) {
+            // A new event, a draft or a pending event can be saved as a draft. A pending event goes back to Drafts
+            // until it is submitted again, and it can only be changed while the admin has not decided on it
+            if (status == null || status == EventStatus.DRAFT || status == EventStatus.PENDING) {
                 Spacer(Modifier.height(12.dp))
                 PillButton(text = "Save as draft", onClick = onSaveDraft, enabled = !state.isSubmitting)
             }
@@ -1314,13 +1315,14 @@ fun CreateEventPageFirebase(
         if (inPreviewPane || clubId == null) {
             return@LaunchedEffect
         }
-        FirebaseFirestore.getInstance().collection("clubs").document(clubId).get()
-            .addOnSuccessListener { clubDocument ->
-                val name = clubDocument.getString("name")
-                if (name != null) {
-                    clubName = name
-                }
+        try {
+            val club = ClubManager.getClub(clubId)
+            if (club != null && club.name.isNotEmpty()) {
+                clubName = club.name
             }
+        } catch (e: Exception) {
+            print("Error: $e")
+        }
     }
 
     var pickPoster: () -> Unit = {}
