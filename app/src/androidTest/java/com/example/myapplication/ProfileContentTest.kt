@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performScrollTo
 import com.example.myapplication.ui.components.LOADING_TEST_TAG
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.user.ProfileContent
-import com.example.myapplication.ui.events.SeeAllSection
+import com.example.myapplication.ui.events.component.SeeAllSection
 import com.example.myapplication.ui.user.ProfileInfo
 import org.junit.Assert.assertEquals
 import org.junit.Rule

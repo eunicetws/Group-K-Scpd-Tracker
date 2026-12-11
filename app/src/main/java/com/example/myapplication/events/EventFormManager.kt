@@ -8,12 +8,10 @@ import com.example.myapplication.events.properties.EventFormInput
 import com.example.myapplication.events.properties.EventFormResult
 import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.properties.NewEvent
-import java.text.ParsePosition
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.floor
 import kotlin.text.trim
 
 object EventForm {

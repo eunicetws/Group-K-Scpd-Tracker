@@ -1,8 +1,8 @@
 package com.example.myapplication.events.ui_components
 
 import com.example.myapplication.events.properties.EventField
-import com.example.myapplication.ui.events.component.CreateEventCall
-import com.example.myapplication.ui.events.component.CreateEventViewModel
+import com.example.myapplication.ui.events.club.CreateEventCall
+import com.example.myapplication.ui.events.club.CreateEventViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

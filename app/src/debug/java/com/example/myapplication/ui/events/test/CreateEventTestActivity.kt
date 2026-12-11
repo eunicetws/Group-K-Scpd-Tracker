@@ -1,5 +1,9 @@
-package com.example.myapplication.ui.events
+/*
+ * Debug builds only: opens the Create Event page on its own, saving to Firebase, for trying it out.
+ */
+package com.example.myapplication.ui.events.test
 
+import com.example.myapplication.ui.events.club.CreateEventPage
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -11,11 +15,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.myapplication.login.AuthManager
-import com.example.myapplication.ui.events.component.CreateEventViewModel
+import com.example.myapplication.ui.events.club.CreateEventViewModel
 import com.example.myapplication.ui.login.LoginPage
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
-// Temporary host for trying the Create Event screen against Firebase.
 class CreateEventTestActivity : ComponentActivity() {
 
     private val viewModel: CreateEventViewModel by viewModels()

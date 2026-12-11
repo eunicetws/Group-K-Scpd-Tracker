@@ -12,7 +12,7 @@ import com.example.myapplication.events.properties.FileKind
 import com.example.myapplication.events.properties.FileUpload
 import com.example.myapplication.events.properties.NewEvent
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.ui.events.component.CreateEventViewModel
+import com.example.myapplication.ui.events.club.CreateEventViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

@@ -13,6 +13,14 @@ object EventRules {
     const val POINTS_NOT_NUMBER = "Points must be a whole number"
     const val TARGET_NOT_NUMBER = "Target must be a whole number"
 
+    /**
+     * Checks every rule an event must meet before it is sent for approval:
+     * title, venue, dates in the future, numbers in range, category and activity type.
+     *
+     * @param event The event filled in on the form.
+     * @param now The time to check the dates against, in milliseconds.
+     * @return Each wrong field with its message, empty if the event can be sent.
+     */
     fun validate(event: NewEvent, now: Long = System.currentTimeMillis()): Map<EventField, String> {
         val errors = linkedMapOf<EventField, String>()
 
@@ -52,10 +60,11 @@ object EventRules {
     }
 
     /**
-     * Params: event
-     *
      * A draft only needs a title, so the rest can be filled in later. Anything that is filled in
      * still has to be possible: a number in range, an end after its start.
+     *
+     * @param event The event shown.
+     * @return Each wrong field with its message, empty if the draft can be saved.
      */
     fun validateDraft(event: NewEvent): Map<EventField, String> {
         val errors = linkedMapOf<EventField, String>()
@@ -87,6 +96,12 @@ object EventRules {
         }
     }
 
+    /**
+     * Checks whether an EPF was uploaded.
+     *
+     * @param files The event's files.
+     * @return True if one of them is an EPF.
+     */
     fun hasEpf(files: List<FileUpload>): Boolean {
         for (file in files) {
             if (file.kind == FileKind.EPF) {
@@ -102,19 +117,24 @@ object EventRules {
     }
 
     /**
-     * Params: status, endTime (when the event ends), now
-     *
      * True if the event can still be cancelled: it is pending or approved and has not ended yet.
      * An event that is over can not be cancelled.
+     *
+     * @param status The event's status.
+     * @param endTime When the event ends.
+     * @param now The time to check against, in milliseconds.
+     * @return True if it is pending or approved and has not ended yet.
      */
     fun canCancelAt(status: EventStatus, endTime: Long, now: Long): Boolean {
         return canCancel(status) && now < endTime
     }
 
     /**
-     * Params: event, now
-     *
      * True if the event can still be cancelled. See canCancelAt.
+     *
+     * @param event The event shown.
+     * @param now The time to check against, in milliseconds.
+     * @return True if the event can still be cancelled.
      */
     fun canCancelEvent(event: Event, now: Long): Boolean {
         return canCancelAt(event.status, event.endTime, now)
@@ -147,6 +167,12 @@ object EventRules {
         return "Cancelled"
     }
 
+    /**
+     * Checks whether an event with this status can be cancelled, without looking at the time.
+     *
+     * @param status The event's status.
+     * @return True if it is pending or approved.
+     */
     fun canCancel(status: EventStatus): Boolean =
         status == EventStatus.PENDING || status == EventStatus.APPROVED
 
@@ -155,14 +181,36 @@ object EventRules {
         return event.capacity > 0 && event.bookedCount >= event.capacity
     }
 
+    /**
+     * Checks whether an event belongs to one of the picked clubs.
+     *
+     * @param event The event to check.
+     * @param clubIds The picked clubs, empty for all clubs.
+     * @return True if no clubs are picked or the event's club is one of them.
+     */
     fun isFromClubs(event: Event, clubIds: Set<String>): Boolean {
         return clubIds.isEmpty() || clubIds.contains(event.clubId)
     }
 
+    /**
+     * Checks whether an event is from a club the user has joined.
+     *
+     * @param event The event to check.
+     * @param joinedClubIds The clubs the user is a member of.
+     * @return True if the event's club is one of them.
+     */
     fun isFromJoinedClubs(event: Event, joinedClubIds: Set<String>): Boolean {
         return joinedClubIds.contains(event.clubId)
     }
 
+    /**
+     * Checks whether an event's club is in one of the picked categories.
+     *
+     * @param event The event to check.
+     * @param clubCategories Each club's category, by club id.
+     * @param categories The picked categories, empty for all.
+     * @return True if no categories are picked or the club's category is one of them.
+     */
     fun isInCategories(event: Event, clubCategories: Map<String, String>, categories: Set<String>): Boolean {
         if (categories.isEmpty()) {
             return true
@@ -171,6 +219,13 @@ object EventRules {
         return categories.contains(category)
     }
 
+    /**
+     * Sorts events by when they were posted. Events with no posted time go last.
+     *
+     * @param events The events to sort.
+     * @param newestFirst True for newest first, false for oldest first.
+     * @return The sorted events.
+     */
     fun sortByRecent(events: List<Event>, newestFirst: Boolean): List<Event> {
         val dated = mutableListOf<Event>()
         val undated = mutableListOf<Event>()
@@ -188,6 +243,10 @@ object EventRules {
         return sorted + undated
     }
 
+    /**
+     * @param event The event to check.
+     * @return True if the event is approved.
+     */
     fun isApproved(event: Event): Boolean {
         return event.status == EventStatus.APPROVED
     }
@@ -197,40 +256,97 @@ object EventRules {
         return event.status == EventStatus.DRAFT
     }
 
+    /**
+     * @param event The event to check.
+     * @return True if the event is waiting for approval.
+     */
     fun isPending(event: Event): Boolean {
         return event.status == EventStatus.PENDING
     }
 
+    /**
+     * @param event The event to check.
+     * @return True if the admin denied the event.
+     */
     fun isDenied(event: Event): Boolean {
         return event.status == EventStatus.REJECTED
     }
 
     const val EARLY_START_MILLIS = 30 * 60 * 1000L
 
+    /**
+     * Checks whether an approved event is happening now. It counts from 30 minutes before the start,
+     * so students can check in early.
+     *
+     * @param event The event to check.
+     * @param now The current time, in milliseconds.
+     * @return True if it is approved and now is between 30 minutes before the start and the end.
+     */
     fun isOngoing(event: Event, now: Long): Boolean {
         return (event.startTime - EARLY_START_MILLIS <= now && now < event.endTime) && isApproved(event)
     }
 
+    /**
+     * Checks whether an approved event has not started yet (more than 30 minutes before the start).
+     *
+     * @param event The event to check.
+     * @param now The current time, in milliseconds.
+     * @return True if it is approved and still more than 30 minutes away.
+     */
     fun isUpcoming(event: Event, now: Long): Boolean {
         return (now < event.startTime - EARLY_START_MILLIS) && isApproved(event)
     }
 
+    /**
+     * @param event The event to check.
+     * @param now The current time, in milliseconds.
+     * @return True if the event is approved and has not ended yet.
+     */
     fun isNotEnded(event: Event, now: Long): Boolean {
         return now < event.endTime && isApproved(event)
     }
 
+    /**
+     * Checks whether a sign-up is for this event and the event has not ended, for the profile's registered events.
+     *
+     * @param participation The user's sign-up.
+     * @param event The event to check.
+     * @param now The current time, in milliseconds.
+     * @return True if the sign-up is for this event and it has not ended.
+     */
     fun isStillRegistered(participation: Participants, event: Event, now: Long): Boolean {
         return participation.eventId == event.id && now < event.endTime
     }
 
+    /**
+     * Checks whether the user took part in this event and it is over, for the profile's previously joined events.
+     *
+     * @param participation The user's sign-up.
+     * @param event The event to check.
+     * @param now The current time, in milliseconds.
+     * @return True if the user attended and the event has ended.
+     */
     fun isPreviouslyJoined(participation: Participants, event: Event, now: Long): Boolean {
         return participation.eventId == event.id && participation.attended && event.endTime <= now
     }
 
+    /**
+     * Checks whether the user signed up for this event but did not come, and it is over.
+     *
+     * @param participation The user's sign-up.
+     * @param event The event to check.
+     * @param now The current time, in milliseconds.
+     * @return True if the user did not attend and the event has ended.
+     */
     fun didNotAttend(participation: Participants, event: Event, now: Long): Boolean {
         return participation.eventId == event.id && !participation.attended && event.endTime <= now
     }
 
+    /**
+     * @param event The event to check.
+     * @param now The current time, in milliseconds.
+     * @return True if the event is approved and has ended.
+     */
     fun isPrevious(event: Event, now: Long): Boolean {
         return (event.endTime <= now) && isApproved(event)
     }

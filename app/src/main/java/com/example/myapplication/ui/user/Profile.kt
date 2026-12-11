@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.user
 
+import com.example.myapplication.ui.events.component.SectionDivider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,9 +33,9 @@ import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.events.properties.Participants
 import com.example.myapplication.ui.clubs.Club
-import com.example.myapplication.ui.events.EventRow
-import com.example.myapplication.ui.events.SeeAllEventsPage
-import com.example.myapplication.ui.events.SeeAllSection
+import com.example.myapplication.ui.events.component.EventRow
+import com.example.myapplication.ui.events.component.SeeAllEventsPage
+import com.example.myapplication.ui.events.component.SeeAllSection
 import com.example.myapplication.memberships.Membership
 import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.memberships.MembershipManager
@@ -43,14 +44,16 @@ import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.Dropdown
 import com.example.myapplication.ui.components.Loading
 import com.example.myapplication.ui.theme.LightBlue
+import com.example.myapplication.ui.theme.Pink
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.Pink80
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.BodyWhiteStyle
 import com.google.firebase.firestore.FirebaseFirestore
 import com.example.myapplication.ui.theme.PageTitleStyle
 import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.White
+import com.example.myapplication.ui.theme.Black
 
 data class ProfileInfo(
     val name: String,
@@ -362,7 +365,7 @@ fun ProfileContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(White)
     ) {
         Header()
 
@@ -381,7 +384,7 @@ fun ProfileContent(
                 if (profile == null) {
                     InfoText(message, MaterialTheme.colorScheme.error)
                 } else {
-                    Text(profile.name, style = PageTitleStyle, color = Color.Black)
+                    Text(profile.name, style = PageTitleStyle, color = Black)
                     Spacer(modifier = Modifier.height(8.dp))
                     InfoText("Student ID: " + profile.studentID)
                     InfoText("Library Number: " + profile.libraryNumber)
@@ -460,8 +463,8 @@ fun ProfileContent(
                         modifier = Modifier.size(width = 125.dp, height = 52.dp),
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Pink80,
-                            contentColor = Color.Black
+                            containerColor = Pink,
+                            contentColor = Black
                         ),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
                         border = BorderStroke(1.5.dp, Navy)
@@ -481,11 +484,11 @@ fun ProfileContent(
 
 @Composable
 private fun TitleText(text: String) {
-    Text(text, style = SectionTitleStyle, color = Color.Black)
+    Text(text, style = SectionTitleStyle, color = Black)
 }
 
 @Composable
-private fun InfoText(text: String, color: Color = Color.Black) {
+private fun InfoText(text: String, color: Color = Black) {
     Text(text, style = BodyStyle, color = color, textAlign = TextAlign.Center)
 }
 

@@ -26,7 +26,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +43,7 @@ import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.ErrorStyle
 import com.example.myapplication.ui.theme.HintStyle
+import com.example.myapplication.ui.theme.LabelStyle
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
@@ -53,16 +53,8 @@ import com.example.myapplication.ui.theme.White
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import com.example.myapplication.ui.theme.PieChartColors
 
-// The colours of the pie, used again from the start if there are more types than colours
-private val PieColors = listOf(
-    Color(0xFFD9694A),
-    Color(0xFFE8A065),
-    Color(0xFF3D7F86),
-    Color(0xFF1F4E5F),
-    Color(0xFF9DB7CE),
-    Color(0xFF7A5C8E)
-)
 
 /**
  * Params: stats (every event of the club that has ended, with its attendance), modifier, message (error to show),
@@ -108,10 +100,9 @@ fun ClubStatisticsPage(
             Spacer(Modifier.height(8.dp))
             StatRow("Total events", stats.size.toString())
 
-            val shownMessage = message
-            if (shownMessage != null) {
+            if (message != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(shownMessage, style = ErrorStyle)
+                Text(message, style = ErrorStyle)
             }
 
             Divider()
@@ -161,9 +152,9 @@ fun ClubStatisticsPage(
                         .clickable {
                             if (month == 12) {
                                 month = 1
-                                year = year + 1
+                                year += 1
                             } else {
-                                month = month + 1
+                                month += 1
                             }
                         }
                         .padding(horizontal = 16.dp, vertical = 4.dp)
@@ -175,6 +166,8 @@ fun ClubStatisticsPage(
             StatRow("% members joined", monthSummary.memberPercent.toString() + "%")
             StatRow("% non-members joined", monthSummary.nonMemberPercent.toString() + "%")
             Spacer(Modifier.height(12.dp))
+            Text("Participants in each event type", style = LabelStyle)
+            Spacer(Modifier.height(8.dp))
             PieChart(ClubStatistics.participantsByActivityType(monthStats))
             Spacer(Modifier.height(12.dp))
             StatRow("Best performance", eventTitle(monthSummary.best))
@@ -190,6 +183,8 @@ fun ClubStatisticsPage(
             StatRow("% members joined", yearSummary.memberPercent.toString() + "%")
             StatRow("% non-members joined", yearSummary.nonMemberPercent.toString() + "%")
             Spacer(Modifier.height(12.dp))
+            Text("Participants in each event type", style = LabelStyle)
+            Spacer(Modifier.height(8.dp))
             PieChart(ClubStatistics.participantsByActivityType(yearStats))
             Spacer(Modifier.height(12.dp))
             StatRow("Best performance", eventTitle(yearSummary.best))
@@ -271,7 +266,7 @@ internal fun PieChart(values: Map<String, Int>) {
                 if (value != null) {
                     val sweep = value * 360f / total
                     drawArc(
-                        color = PieColors[index % PieColors.size],
+                        color = PieChartColors[index % PieChartColors.size],
                         startAngle = startAngle,
                         sweepAngle = sweep,
                         useCenter = true
@@ -289,7 +284,7 @@ internal fun PieChart(values: Map<String, Int>) {
                 Box(
                     modifier = Modifier
                         .size(10.dp)
-                        .background(PieColors[keyIndex % PieColors.size])
+                        .background(PieChartColors[keyIndex % PieChartColors.size])
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(type + " (" + values[type] + ")", style = HintStyle)
@@ -310,13 +305,13 @@ private fun BarChart(stats: List<EventStat>) {
         Text("No events yet", style = HintStyle)
     } else {
         var biggest = 1
-        for (stat in stats) {
-            if (stat.participants > biggest) {
-                biggest = stat.participants
+        for ((_, participants) in stats) {
+            if (participants > biggest) {
+                biggest = participants
             }
         }
 
-        for (stat in stats) {
+        for ((event, participants) in stats) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -324,7 +319,7 @@ private fun BarChart(stats: List<EventStat>) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    stat.event.title,
+                    event.title,
                     style = HintStyle,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -334,13 +329,13 @@ private fun BarChart(stats: List<EventStat>) {
                 Box(modifier = Modifier.weight(0.6f)) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(stat.participants.toFloat() / biggest)
+                            .fillMaxWidth(participants.toFloat() / biggest)
                             .height(14.dp)
                             .background(Navy)
                     )
                 }
                 Spacer(Modifier.width(6.dp))
-                Text(stat.participants.toString(), style = HintStyle)
+                Text(participants.toString(), style = HintStyle)
             }
         }
     }
@@ -372,7 +367,7 @@ fun ClubStatisticsPageFirebase(clubId: String?, modifier: Modifier = Modifier) {
 
         // Load the club's events and their participants, an error is shown and the numbers that did load are kept
         var events = listOf<Event>()
-        var participations = listOf<Participants>()
+        var participants = listOf<Participants>()
         var loadError: String? = null
         try {
             events = EventManager.getClubEvents(clubId)
@@ -382,7 +377,7 @@ fun ClubStatisticsPageFirebase(clubId: String?, modifier: Modifier = Modifier) {
                     eventIds.add(event.id)
                 }
             }
-            participations = ParticipationManager.getEventParticipants(eventIds)
+            participants = ParticipationManager.getEventParticipants(eventIds)
         } catch (e: Exception) {
             print("Error: $e")
             loadError = e.message
@@ -391,12 +386,12 @@ fun ClubStatisticsPageFirebase(clubId: String?, modifier: Modifier = Modifier) {
         MembershipManager.getClubMembers(clubId) { memberships, membersError ->
             // Everyone with a MEMBER or COMMITTEE row in the memberships of this club belongs to the club
             val memberUids = mutableSetOf<String>()
-            for (membership in memberships) {
-                if (membership.role == MembershipRole.MEMBER || membership.role == MembershipRole.COMMITTEE) {
-                    memberUids.add(membership.uid)
+            for ((uid, _, role) in memberships) {
+                if (role == MembershipRole.MEMBER || role == MembershipRole.COMMITTEE) {
+                    memberUids.add(uid)
                 }
             }
-            stats = ClubStatistics.buildEventStats(events, participations, memberUids, System.currentTimeMillis())
+            stats = ClubStatistics.buildEventStats(events, participants, memberUids, System.currentTimeMillis())
 
             // Show the first error
             if (loadError != null) {

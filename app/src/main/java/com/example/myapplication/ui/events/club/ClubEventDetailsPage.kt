@@ -1,4 +1,10 @@
-package com.example.myapplication.ui.events
+/*
+ * Committee: one of the club's events.
+ * A draft opens straight as the form to edit it. Pending, denied and cancelled events open read only,
+ * with Edit, Resubmit, Cancel event and Delete draft where the event's status allows them.
+ * Used by mainApp when an event is tapped on the club's events page.
+ */
+package com.example.myapplication.ui.events.club
 
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -12,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -32,7 +37,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.Format
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.properties.EventRules
@@ -42,11 +46,10 @@ import com.example.myapplication.events.properties.FileUpload
 import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.ui.clubs.Club
-import com.example.myapplication.ui.clubs.ClubLogo
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.events.component.DetailRow
 import com.example.myapplication.ui.events.component.PillButton
-import com.example.myapplication.ui.events.component.PosterCarousel
+import com.example.myapplication.ui.events.component.EventSummary
 import com.example.myapplication.ui.events.component.PosterFullScreen
 import com.example.myapplication.ui.events.component.RemoveButton
 import com.example.myapplication.ui.events.component.SectionDivider
@@ -55,26 +58,21 @@ import com.example.myapplication.ui.theme.ErrorStyle
 import com.example.myapplication.ui.theme.Grey
 import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.MyApplicationTheme
-import com.example.myapplication.ui.theme.PageTitleStyle
 import com.example.myapplication.ui.theme.Red
 import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.White
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.myapplication.ui.theme.DarkYellow
+import com.example.myapplication.ui.theme.Green
 
-private val PendingColor = Color(0xFF8A7A00)
-private val ApprovedColor = Color(0xFF2E7D32)
 
-/**
- * Params: status
- *
- * The colour of the status title: gold for pending, red for denied, green for approved.
- */
+// Gold for pending, red for denied, green for approved
 private fun statusColor(status: EventStatus): Color {
     if (status == EventStatus.PENDING) {
-        return PendingColor
+        return DarkYellow
     }
     if (status == EventStatus.APPROVED) {
-        return ApprovedColor
+        return Green
     }
     if (status == EventStatus.REJECTED) {
         return Red
@@ -83,9 +81,9 @@ private fun statusColor(status: EventStatus): Color {
 }
 
 /**
- * Params: status
- *
  * The coloured status at the top of a club event page, with a line under it.
+ *
+ * @param status The event's status.
  */
 @Composable
 internal fun StatusTitle(status: EventStatus) {
@@ -101,15 +99,16 @@ internal fun StatusTitle(status: EventStatus) {
 }
 
 /**
- * Params: status, adminComment (the admin's comment, shown if there is one)
- *
  * The status title with the admin's comment under it, for the form of a saved event.
+ *
+ * @param status The event's status.
+ * @param adminComment The admin's comment, shown if there is one.
  */
 @Composable
 internal fun StatusBanner(status: EventStatus, adminComment: String?) {
     Column(modifier = Modifier.fillMaxWidth()) {
         StatusTitle(status)
-        if (adminComment != null && adminComment.isNotBlank()) {
+        if (!adminComment.isNullOrBlank()) {
             Text("Comment from admin: " + adminComment.trim(), style = BodyStyle)
             Spacer(Modifier.height(8.dp))
         }
@@ -117,9 +116,10 @@ internal fun StatusBanner(status: EventStatus, adminComment: String?) {
 }
 
 /**
- * Params: onConfirm, onDismiss
- *
  * Asks before cancelling an event, because it cannot be undone.
+ *
+ * @param onConfirm Called when the user confirms.
+ * @param onDismiss Called when the dialogue is closed without confirming.
  */
 @Composable
 internal fun CancelEventDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
@@ -137,9 +137,10 @@ internal fun CancelEventDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 }
 
 /**
- * Params: onConfirm, onDismiss
- *
  * Asks before deleting a draft, because it cannot be undone.
+ *
+ * @param onConfirm Called when the user confirms.
+ * @param onDismiss Called when the dialogue is closed without confirming.
  */
 @Composable
 internal fun DeleteDraftDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
@@ -156,40 +157,41 @@ internal fun DeleteDraftDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/**
- * Params: text, dashIfBlank
- *
- * The text to show for something the admin may not have filled in. A dash if it is missing.
- */
+// A dash for something the admin did not fill in
 private fun textOrDash(text: String?): String {
-    if (text == null || text.isBlank()) {
+    if (text.isNullOrBlank()) {
         return "-"
     }
     return text.trim()
 }
 
-/**
- * Params: files, kind
- *
- * The names of the files of one kind, for the EPF and Attachments rows.
- */
+// The names of one kind of file, for the EPF and Attachments rows
 private fun fileNames(files: List<FileUpload>, kind: FileKind): List<String> {
     val names = mutableListOf<String>()
-    for (file in files) {
-        if (file.kind == kind) {
-            names.add(file.name)
+    for ((kind1, name) in files) {
+        if (kind1 == kind) {
+            names.add(name)
         }
     }
     return names
 }
 
 /**
- * Params: event, posters, files, club, actualParticipants (null while loading), modifier,
- * message (error to show), onBack, onEdit, onResubmit, onCancelEvent
- *
  * An event as the club sees it, with the details, the EPF and attachments, and the admin's comment.
  * A pending or denied event has Edit. A denied event can be resubmitted. A pending or approved event
  * can be cancelled. An approved event also shows its sign ups and how many attended.
+ *
+ * @param event The event shown.
+ * @param posters The event's posters.
+ * @param files The event's EPF and attachments.
+ * @param club The club holding the event, or null if it is not known.
+ * @param actualParticipants Null while loading.
+ * @param modifier Layout changes from the caller.
+ * @param message Error to show.
+ * @param onBack Called when Back is tapped.
+ * @param onEdit Called when Edit is tapped.
+ * @param onResubmit Called when Resubmit is tapped.
+ * @param onCancelEvent Called when Cancel event is confirmed.
  */
 @Composable
 fun ClubEventReadOnlyPage(
@@ -239,51 +241,17 @@ fun ClubEventReadOnlyPage(
         ) {
             StatusTitle(event.status)
 
-            // Posters, title and club
-            PosterCarousel(
+            // Posters, title, club, date and time, venue, Scpd and description
+            EventSummary(
+                event = event,
+                club = club,
                 posters = posters,
-                index = shownIndex,
-                onIndexChange = { newIndex -> posterIndex = newIndex },
+                posterIndex = shownIndex,
+                onPosterIndexChange = { newIndex -> posterIndex = newIndex },
                 onPosterClick = { showFull = true }
             )
-            Spacer(Modifier.height(20.dp))
-            Text(event.title, style = PageTitleStyle, textAlign = TextAlign.Center)
-            if (club != null) {
-                Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ClubLogo(club = club, size = 36)
-                    Spacer(Modifier.width(10.dp))
-                    Text(club.name, style = BodyStyle)
-                }
-            }
 
-            SectionDivider()
-
-            // Details
-            DetailRow("Date, Time", null) {
-                Column {
-                    for (session in eventSessions(event)) {
-                        Text(Format.formatSession(session), style = BodyStyle)
-                    }
-                }
-            }
-            DetailRow("Venue", null) {
-                Text(event.venue, style = BodyStyle)
-            }
-            DetailRow("Scpd", null) {
-                Text(event.pointsRequested.toString(), style = BodyStyle)
-            }
-
-            SectionDivider()
-
-            // Description, with Edit for an event that can still be changed
-            var description = event.description
-            var descriptionStyle = BodyStyle
-            if (description.isBlank()) {
-                description = "No description"
-                descriptionStyle = HintStyle
-            }
-            Text(description, style = descriptionStyle, modifier = Modifier.fillMaxWidth())
+            // Edit, for an event that can still be changed
             if (EventRules.canEdit(event.status)) {
                 Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -405,10 +373,16 @@ fun ClubEventReadOnlyPage(
 }
 
 /**
- * Params: event, clubId, modifier, onBack, onResubmitted, onCancelled, onEdit
- *
  * Loads the event's posters, files, club and, once approved, how many attended, and shows them in
  * the read view. Resubmit and Cancel event are saved to Firestore here.
+ *
+ * @param event The event shown.
+ * @param clubId The club the committee member is acting for.
+ * @param modifier Layout changes from the caller.
+ * @param onBack Called when Back is tapped.
+ * @param onEdit Called when Edit is tapped.
+ * @param onResubmitted Called after a denied event is sent again.
+ * @param onCancelled Called after the event is cancelled.
  */
 @Composable
 internal fun ClubEventReadOnlyPageFirebase(
@@ -494,11 +468,19 @@ internal fun ClubEventReadOnlyPageFirebase(
 }
 
 /**
- * Params: event, clubId, modifier, onBack, onSubmitted, onDraftSaved, onCancelled, onDeleted, onResubmitted
- *
  * The page a committee member sees for one of the club's events. A draft opens as the form to edit it.
  * Any other event opens as the read view. Edit on a pending or denied event opens the form, and going back
  * from the form returns to the read view. An approved or cancelled event can not be edited.
+ *
+ * @param event The event shown.
+ * @param clubId The club the committee member is acting for.
+ * @param modifier Layout changes from the caller.
+ * @param onBack Called when Back is tapped.
+ * @param onSubmitted Called after the form is sent for approval.
+ * @param onDraftSaved Called after the draft is saved.
+ * @param onCancelled Called after the event is cancelled.
+ * @param onDeleted Called after the draft is deleted.
+ * @param onResubmitted Called after a denied event is sent again.
  */
 @Composable
 fun ClubEventDetailsPageFirebase(
@@ -533,7 +515,7 @@ fun ClubEventDetailsPageFirebase(
         )
     } else if (event.status == EventStatus.APPROVED) {
         // An approved event has its own footer for its details, attendance, people and statistics
-        ApprovedEventPages(
+        ApprovedEventFooter(
             event = event,
             clubId = clubId,
             modifier = modifier,
@@ -553,6 +535,7 @@ fun ClubEventDetailsPageFirebase(
     }
 }
 
+// A sample event with the given status, for the previews
 private fun sampleEvent(status: EventStatus): Event {
     return Event(
         id = "1",

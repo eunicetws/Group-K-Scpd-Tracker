@@ -1,4 +1,8 @@
-package com.example.myapplication.ui.events
+/*
+ * Committee: an approved event's statistics (views, sign-ups, attendance and who signed up).
+ * Used by ApprovedEventPages for the Statistics tab.
+ */
+package com.example.myapplication.ui.events.club
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -35,15 +39,20 @@ import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.theme.ErrorStyle
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.PageTitleStyle
+import com.example.myapplication.ui.theme.LabelStyle
 import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.White
 
 /**
- * Params: eventTitle, views (how many times students opened the event), stats, modifier, message (error to
- * show), onBack
- *
  * The Event Statistics page of an approved event: its views, then the numbers for its sign-ups, for its
  * participants, and for when they checked in and out.
+ *
+ * @param eventTitle The event's title, shown at the top.
+ * @param views How many times students opened the event.
+ * @param stats The event's sign-up and attendance numbers.
+ * @param modifier Layout changes from the caller.
+ * @param message Error to show.
+ * @param onBack Called when Back is tapped.
  */
 @Composable
 fun EventStatisticsPage(
@@ -88,7 +97,9 @@ fun EventStatisticsPage(
             StatRow("% of members signed up", stats.memberSignUpPercent.toString() + "%")
             StatRow("% of non-members signed up", stats.nonMemberSignUpPercent.toString() + "%")
             Spacer(Modifier.height(12.dp))
-            PieChart(stats.signUpsBySchool)
+            Text("Sign ups' courses", style = LabelStyle)
+            Spacer(Modifier.height(8.dp))
+            PieChart(stats.signUpsByCourse)
 
             Divider()
 
@@ -100,7 +111,9 @@ fun EventStatisticsPage(
             StatRow("% of members joined", stats.memberParticipantPercent.toString() + "%")
             StatRow("% of non-members joined", stats.nonMemberParticipantPercent.toString() + "%")
             Spacer(Modifier.height(12.dp))
-            PieChart(stats.participantsBySchool)
+            Text("Participants' courses", style = LabelStyle)
+            Spacer(Modifier.height(8.dp))
+            PieChart(stats.participantsByCourse)
             Spacer(Modifier.height(12.dp))
             StatRow("% of Sign Ups Participated", stats.signUpsParticipatedPercent.toString() + "%")
             StatRow("% of Actual Participants over Target Participants", stats.targetReachedPercent.toString() + "%")
@@ -118,10 +131,12 @@ fun EventStatisticsPage(
 }
 
 /**
- * Params: event, modifier, onBack
- *
  * Loads the people of the event, from the participations collection with their users and the club's
  * memberships, and shows the event's statistics.
+ *
+ * @param event The event shown.
+ * @param modifier Layout changes from the caller.
+ * @param onBack Called when Back is tapped.
  */
 @Composable
 fun EventStatisticsPageFirebase(event: Event, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
@@ -169,12 +184,12 @@ fun EventStatisticsPagePreview() {
                 signUps = 20,
                 memberSignUpPercent = 2,
                 nonMemberSignUpPercent = 98,
-                signUpsBySchool = linkedMapOf("Other" to 8, "MCOMP" to 5, "MSCI" to 4, "MBUS" to 3),
+                signUpsByCourse = linkedMapOf("Other" to 8, "Computer Science" to 5, "Mathematics" to 4, "Business Management" to 3),
                 participants = 20,
                 targetParticipants = 20,
                 memberParticipantPercent = 2,
                 nonMemberParticipantPercent = 98,
-                participantsBySchool = linkedMapOf("Other" to 8, "MCOMP" to 5, "MSCI" to 4, "MBUS" to 3),
+                participantsByCourse = linkedMapOf("Other" to 8, "Computer Science" to 5, "Mathematics" to 4, "Business Management" to 3),
                 signUpsParticipatedPercent = 17,
                 targetReachedPercent = 100,
                 averageCheckIn = "20:10",

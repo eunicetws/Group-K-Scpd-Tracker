@@ -27,7 +27,7 @@ data class Participants(
  * @property uid Id of the user.
  * @property name Name of the user, or a dash if it could not be read.
  * @property studentId Student ID of the user, or a dash if it could not be read.
- * @property school School code of the user, for example MCOMP, or blank if it is not known.
+ * @property course Full name of the user's course, for example Computer Science, or blank if it is not known.
  * @property isClubMember True if the user is a member or committee of the club that holds the event.
  * @property attended True once the user is marked as a participant of the event.
  * @property checkIn When the user checked in, in milliseconds, or null if it was not saved.
@@ -37,7 +37,7 @@ data class SignUps(
     val uid: String,
     val name: String,
     val studentId: String,
-    val school: String,
+    val course: String,
     val isClubMember: Boolean,
     val attended: Boolean,
     val checkIn: Long?,
@@ -51,12 +51,12 @@ data class SignUps(
  * @property signUps How many people signed up for the event.
  * @property memberSignUpPercent Percent of the sign-ups who are in the club.
  * @property nonMemberSignUpPercent Percent of the sign-ups who are not in the club.
- * @property signUpsBySchool How many sign-ups there are for each school, for the first pie.
+ * @property signUpsByCourse How many sign-ups there are for each course, for the first pie.
  * @property participants How many people attended the event.
  * @property targetParticipants How many participants the event aimed for.
  * @property memberParticipantPercent Percent of the participants who are in the club.
  * @property nonMemberParticipantPercent Percent of the participants who are not in the club.
- * @property participantsBySchool How many participants there are for each school, for the second pie.
+ * @property participantsByCourse How many participants there are for each course, for the second pie.
  * @property signUpsParticipatedPercent Participants as a percent of the sign-ups.
  * @property targetReachedPercent Participants as a percent of the target participants.
  * @property averageCheckIn Average check in time of day like 20:10, or a dash if nobody has one.
@@ -66,12 +66,12 @@ data class EventStats(
     val signUps: Int,
     val memberSignUpPercent: Int,
     val nonMemberSignUpPercent: Int,
-    val signUpsBySchool: Map<String, Int>,
+    val signUpsByCourse: Map<String, Int>,
     val participants: Int,
     val targetParticipants: Int,
     val memberParticipantPercent: Int,
     val nonMemberParticipantPercent: Int,
-    val participantsBySchool: Map<String, Int>,
+    val participantsByCourse: Map<String, Int>,
     val signUpsParticipatedPercent: Int,
     val targetReachedPercent: Int,
     val averageCheckIn: String,

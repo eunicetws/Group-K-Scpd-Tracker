@@ -1,4 +1,8 @@
-package com.example.myapplication.ui.events
+/*
+ * Student: one event's page, with its details and Sign Up, Cancel or Full.
+ * Opened by tapping an event on Discover, See all, a club's page or the profile.
+ */
+package com.example.myapplication.ui.events.student
 
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,7 +61,7 @@ import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.components.MessagePopup
 import com.example.myapplication.ui.events.component.DetailRow
 import com.example.myapplication.ui.events.component.PillButton
-import com.example.myapplication.ui.events.component.PosterCarousel
+import com.example.myapplication.ui.events.component.EventSummary
 import com.example.myapplication.ui.events.component.PosterFullScreen
 import com.example.myapplication.ui.events.component.RemoveButton
 import com.example.myapplication.ui.events.component.SectionDivider
@@ -72,9 +76,18 @@ import com.example.myapplication.ui.theme.PageTitleStyle
 import com.example.myapplication.ui.theme.White
 
 /**
- * Params: event, posters, club, isSignedUp, modifier, message (error to show), onBack, onSignUp, onCancel, onClubClick
- *
  * The page students see for one event: posters, details, description, and Sign Up or Cancel.
+ *
+ * @param event The event shown.
+ * @param posters The event's posters.
+ * @param club The club holding the event, or null if it is not known.
+ * @param isSignedUp Whether the user has signed up.
+ * @param modifier Layout changes from the caller.
+ * @param message Error to show.
+ * @param onBack Called when Back is tapped.
+ * @param onSignUp Called when Sign Up is tapped.
+ * @param onCancel Called when Cancel is tapped.
+ * @param onClubClick Called with the club when it is tapped.
  */
 @Composable
 fun EventDetailsPage(
@@ -116,54 +129,16 @@ fun EventDetailsPage(
                 .padding(horizontal = 20.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Posters, title and club
-            PosterCarousel(
+            // Posters, title, club, date and time, venue, Scpd and description
+            EventSummary(
+                event = event,
+                club = club,
                 posters = posters,
-                index = shownIndex,
-                onIndexChange = { newIndex -> posterIndex = newIndex },
-                onPosterClick = { showFull = true }
+                posterIndex = shownIndex,
+                onPosterIndexChange = { newIndex -> posterIndex = newIndex },
+                onPosterClick = { showFull = true },
+                onClubClick = onClubClick
             )
-            Spacer(Modifier.height(20.dp))
-            Text(event.title, style = PageTitleStyle, textAlign = TextAlign.Center)
-            if (club != null) {
-                Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.clickable { onClubClick(club) },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ClubLogo(club = club, size = 36)
-                    Spacer(Modifier.width(10.dp))
-                    Text(club.name, style = BodyStyle)
-                }
-            }
-
-            SectionDivider()
-
-            // Details
-            DetailRow("Date, Time", null) {
-                Column {
-                    for (session in eventSessions(event)) {
-                        Text(Format.formatSession(session), style = BodyStyle)
-                    }
-                }
-            }
-            DetailRow("Venue", null) {
-                Text(event.venue, style = BodyStyle)
-            }
-            DetailRow("Scpd", null) {
-                Text(event.pointsRequested.toString(), style = BodyStyle)
-            }
-
-            SectionDivider()
-
-            // Description
-            var description = event.description
-            var descriptionStyle = BodyStyle
-            if (description.isBlank()) {
-                description = "No description"
-                descriptionStyle = HintStyle
-            }
-            Text(description, style = descriptionStyle, modifier = Modifier.fillMaxWidth())
 
             SectionDivider()
 
@@ -192,21 +167,14 @@ fun EventDetailsPage(
 }
 
 /**
- * Params: event
- *
- * The event's dates. Older events have no dates list, so their start and end time are used.
- */
-internal fun eventSessions(event: Event): List<EventSession> {
-    if (event.sessions.isNotEmpty()) {
-        return event.sessions
-    }
-    return listOf(EventSession(event.startTime, event.endTime))
-}
-
-/**
- * Params: event, club, modifier, onBack, onBookedChange (new bookedCount after signing up or cancelling), onClubClick
- *
  * Loads the event's posters and the user's sign-up, and saves Sign Up and Cancel to Firestore.
+ *
+ * @param event The event shown.
+ * @param club The club holding the event, or null if it is not known.
+ * @param modifier Layout changes from the caller.
+ * @param onBack Called when Back is tapped.
+ * @param onBookedChange Called with the new bookedCount after signing up or cancelling.
+ * @param onClubClick Called with the club when it is tapped.
  */
 @Composable
 fun EventDetailsPageFirebase(
@@ -335,11 +303,7 @@ fun EventDetailsPageFirebase(
     }
 }
 
-/**
- * Params: none
- *
- * A sample event for the previews.
- */
+// A sample event for the previews
 private fun sampleEvent(): Event {
     val sessions = mutableListOf<EventSession>()
     val firstStart = Format.toFormattedDate("2026-10-24 12:00")
@@ -372,11 +336,7 @@ private fun sampleEvent(): Event {
     )
 }
 
-/**
- * Params: none
- *
- * Sample posters for the previews.
- */
+// Sample posters for the previews
 @Composable
 private fun samplePosters(): List<PosterUpload> {
     val context = LocalContext.current

@@ -8,11 +8,11 @@ import kotlin.math.roundToInt
 /**
  * Works out the numbers for the Event Statistics page from the people who signed up for an event.
  *
- * @property OTHER_SCHOOL Name shown in the pie for someone whose school is not known.
+ * @property OTHER_COURSE Name shown in the pie for someone whose course is not known.
  */
 object EventStatistics {
 
-    const val OTHER_SCHOOL = "Other"
+    const val OTHER_COURSE = "Other"
 
     /**
      * Works out a part as a percent of a whole.
@@ -59,12 +59,12 @@ object EventStatistics {
             signUps = signUps.size,
             memberSignUpPercent = percent(signUpMembers, signUps.size),
             nonMemberSignUpPercent = nonMemberPercent(signUpMembers, signUps.size),
-            signUpsBySchool = bySchool(signUps),
+            signUpsByCourse = byCourse(signUps),
             participants = participants.size,
             targetParticipants = targetParticipants,
             memberParticipantPercent = percent(participantMembers, participants.size),
             nonMemberParticipantPercent = nonMemberPercent(participantMembers, participants.size),
-            participantsBySchool = bySchool(participants),
+            participantsByCourse = byCourse(participants),
             signUpsParticipatedPercent = percent(participants.size, signUps.size),
             targetReachedPercent = percent(participants.size, targetParticipants),
             averageCheckIn = averageTime(checkIns, zone),
@@ -103,23 +103,23 @@ object EventStatistics {
     }
 
     /**
-     * Counts how many people there are for each school, for a pie.
+     * Counts how many people there are for each course, for a pie.
      *
      * @param people The people to count.
-     * @return The number of people for each school. A person with no school is counted as Others.
+     * @return The number of people for each course. A person with no course is counted as Other.
      */
-    fun bySchool(people: List<SignUps>): Map<String, Int> {
+    fun byCourse(people: List<SignUps>): Map<String, Int> {
         val totals = linkedMapOf<String, Int>()
-        for ((_, _, _, school1) in people) {
-            var school = school1.trim()
-            if (school.isEmpty()) {
-                school = OTHER_SCHOOL
+        for ((_, _, _, course1) in people) {
+            var course = course1.trim()
+            if (course.isEmpty()) {
+                course = OTHER_COURSE
             }
-            var total = totals[school]
+            var total = totals[course]
             if (total == null) {
                 total = 0
             }
-            totals[school] = total + 1
+            totals[course] = total + 1
         }
         return totals
     }

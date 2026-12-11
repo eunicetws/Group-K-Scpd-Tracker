@@ -5,8 +5,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.material3.Scaffold
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.ui.events.ClubEventDetailsPageFirebase
-import com.example.myapplication.ui.events.ClubEventsPageFirebase
+import com.example.myapplication.ui.events.club.ClubEventDetailsPageFirebase
+import com.example.myapplication.ui.events.club.ClubEventsPageFirebase
 import com.example.myapplication.ui.theme.White
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -19,7 +19,7 @@ import com.example.myapplication.ui.components.ComingSoon
 import com.example.myapplication.ui.components.LoginRequired
 import com.example.myapplication.ui.components.Offline
 import com.example.myapplication.login.rememberIsOnline
-import com.example.myapplication.ui.events.CreateEventPageFirebase
+import com.example.myapplication.ui.events.club.CreateEventPageFirebase
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.ui.clubs.Club
 import androidx.compose.ui.platform.LocalContext
@@ -32,13 +32,13 @@ import com.example.myapplication.notifications.ReminderRules
 import com.example.myapplication.ui.components.MessagePopup
 import com.example.myapplication.ui.notifications.NotificationsPageFirebase
 import com.google.firebase.firestore.ListenerRegistration
-import com.example.myapplication.ui.events.DiscoverPageFirebase
+import com.example.myapplication.ui.events.student.DiscoverPageFirebase
 import com.example.myapplication.ui.clubs.ClubPageFirebase
 import com.example.myapplication.ui.clubs.ClubEditPage
 import com.example.myapplication.ui.clubs.ClubMembersPageFirebase
 import com.example.myapplication.ui.clubs.ClubStatisticsPageFirebase
 import com.example.myapplication.ui.user.ViewAsSection
-import com.example.myapplication.ui.events.EventDetailsPageFirebase
+import com.example.myapplication.ui.events.student.EventDetailsPageFirebase
 import com.example.myapplication.ui.user.Profile
 import com.example.myapplication.ui.calendar.CalendarPage
 import com.example.myapplication.ui.calendar.CalendarViewModel
