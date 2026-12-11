@@ -44,7 +44,7 @@ import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.PillButtonStyle
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.White
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.login.authentication.AuthManager
 import com.example.myapplication.clubs.MembershipManager
 import com.example.myapplication.clubs.MembershipRole
 

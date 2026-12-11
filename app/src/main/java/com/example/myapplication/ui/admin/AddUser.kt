@@ -23,7 +23,7 @@ import com.example.myapplication.courses.Course
 import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.courses.SchoolManager
 import com.example.myapplication.courses.School
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.login.authentication.AuthManager
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.launch
 

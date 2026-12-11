@@ -1,16 +1,18 @@
 package com.example.myapplication.notifications
 
+import com.example.myapplication.notifications.properties.AppNotification
+import com.example.myapplication.notifications.properties.NotificationRules
 import com.google.firebase.firestore.DocumentChange
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Date
 
-data class AppNotification(
-    val id: String,
-    val notification: String,
-    val time: Date?
-)
-
+/**
+ * Saves and loads the notifications shown on the Notification page, in the Firestore notifications collection.
+ * Each notification is its own document with the user's id, the text and the time it was saved.
+ *
+ * @property NOTIFICATIONS Name of the Firestore collection that holds the notifications.
+ */
 object AppNotificationManager {
 
     private const val NOTIFICATIONS = "notifications"
@@ -19,12 +21,14 @@ object AppNotificationManager {
         get() = FirebaseFirestore.getInstance()
 
     /**
-     * Params: uid, notification
+     * Saves one notification for a user, for the Notification page. The time is given by the server.
+     * If it cannot be saved nothing is shown.
      *
-     * Saves one notification for the user, for the Notification page. Each one is its own row.
+     * @param uid The id of the user.
+     * @param notification What it says.
      */
     fun add(uid: String, notification: String) {
-        val data = hashMapOf<String, Any>(
+        val data = hashMapOf(
             "uid" to uid,
             "notification" to notification,
             "time" to FieldValue.serverTimestamp()
@@ -34,9 +38,10 @@ object AppNotificationManager {
     }
 
     /**
-     * Params: uid, result
+     * Loads a user's notifications, newest first. A document without text is skipped.
      *
-     * Loads the user's notifications, newest first.
+     * @param uid The id of the user.
+     * @param result Called with the notifications, or with an empty list if they could not be loaded.
      */
     fun getNotifications(uid: String, result: (List<AppNotification>) -> Unit) {
         db.collection(NOTIFICATIONS)
@@ -55,7 +60,7 @@ object AppNotificationManager {
                         notifications.add(AppNotification(doc.id, notification, time))
                     }
                 }
-                result(notifications.sortedByDescending { notification -> notification.time })
+                result(NotificationRules.newestFirst(notifications))
             }
             .addOnFailureListener { e ->
                 print("Error: $e")
@@ -64,9 +69,12 @@ object AppNotificationManager {
     }
 
     /**
-     * Params: uid, onNew (each notification added after listening starts)
+     * Listens for new notifications while the app is open, for the pop-up. The notifications that were already
+     * saved when listening starts are skipped.
      *
-     * Listens for new notifications while the app is open, for the pop-up. Returns a function that stops listening.
+     * @param uid The id of the user.
+     * @param onNew Called with the text of each notification added after listening starts.
+     * @return A function that stops listening.
      */
     fun listenForNew(uid: String, onNew: (String) -> Unit): () -> Unit {
         var firstSnapshot = true

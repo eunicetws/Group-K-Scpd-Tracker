@@ -51,7 +51,7 @@ import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.White
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.login.authentication.AuthManager
 import com.example.myapplication.clubs.ClubManager
 
 /**

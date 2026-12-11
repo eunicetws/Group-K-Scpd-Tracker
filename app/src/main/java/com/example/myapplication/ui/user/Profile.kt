@@ -24,7 +24,7 @@ import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.courses.SchoolManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.login.authentication.AuthManager
 import com.example.myapplication.ui.components.Header
 import androidx.activity.compose.BackHandler
 import com.example.myapplication.events.properties.Event

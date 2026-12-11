@@ -7,12 +7,8 @@ import androidx.compose.foundation.text.*
 import androidx.compose.foundation.text.input.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
@@ -22,7 +18,8 @@ import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.unit.*
 import com.example.myapplication.R
 import com.example.myapplication.Role
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.login.authentication.AuthManager
+import com.example.myapplication.login.authentication.LoginRules
 import com.example.myapplication.ui.components.HeaderLogin
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.Navy
@@ -37,6 +34,14 @@ import com.example.myapplication.ui.theme.Black
 // Login sucessful doesn't show anything currently
 //
 
+/**
+ * The login page: an email box, a password box and a Login button. It logs in as a student, a committee member
+ * switches to Committee later from the Profile page. What was typed is checked with LoginRules, the login is done
+ * by AuthManager, and a failed login shows its message under the button.
+ *
+ * @param modifier Layout changes from the caller.
+ * @param onLoginSuccess Called with the role that was logged in as, once the login worked.
+ */
 @Composable
 fun LoginPage(
     modifier: Modifier = Modifier,
@@ -99,8 +104,9 @@ fun LoginPage(
                     onClick = {
                         val email = emailState.text.toString()
                         val password = passwordState.text.toString()
-                        if (email.isBlank() || password.isEmpty()) {
-                            message = "Enter your email and password"
+                        val credentialsError = LoginRules.credentialsError(email, password)
+                        if (credentialsError != null) {
+                            message = credentialsError
                             return@Button
                         }
                         loading = true
@@ -110,11 +116,7 @@ fun LoginPage(
                             if (success) {
                                 onLoginSuccess(Role.STUDENT)
                             } else {
-                                if (error != null) {
-                                    message = error
-                                } else {
-                                    message = "Login failed"
-                                }
+                                message = LoginRules.failureMessage(error)
                             }
                         }
                     },
@@ -154,6 +156,11 @@ fun LoginPage(
     }
 }
 
+/**
+ * The bold label above a box.
+ *
+ * @param text The label, for example "Email:".
+ */
 @Composable
 private fun Label(text: String) {
     Text(
@@ -165,7 +172,15 @@ private fun Label(text: String) {
     )
 }
 
-// Rounded text box
+/**
+ * A rounded text box with a navy border. A private one hides what is typed and has an eye icon to show or hide it.
+ *
+ * @param state Holds the text that is typed.
+ * @param keyboardType The keyboard to open, for example Email or Password.
+ * @param modifier Layout changes from the caller.
+ * @param isPrivate True for the password box.
+ * @param imeAction What the keyboard's action key does, for example Next or Done.
+ */
 @Composable
 private fun TextBox(
     state: TextFieldState,
@@ -237,6 +252,7 @@ private fun TextBox(
     }
 }
 
+/** The login page in the preview pane. */
 @Preview(showSystemUi = true)
 @Composable
 fun LoginPagePreview() {

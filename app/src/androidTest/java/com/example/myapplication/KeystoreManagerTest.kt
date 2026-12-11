@@ -2,7 +2,7 @@ package com.example.myapplication
 
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.example.myapplication.login.KeystoreManager
+import com.example.myapplication.login.session.KeystoreManager
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

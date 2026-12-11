@@ -26,9 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.login.AuthManager
-import com.example.myapplication.notifications.AppNotification
+import com.example.myapplication.login.authentication.AuthManager
 import com.example.myapplication.notifications.AppNotificationManager
+import com.example.myapplication.notifications.properties.AppNotification
+import com.example.myapplication.notifications.properties.NotificationRules
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.theme.BodyStyle
@@ -38,14 +39,14 @@ import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.PageTitleStyle
 import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.White
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 /**
- * Params: notifications, modifier, onBack
+ * The list opened by the bell: each notification with its time, in the order given.
  *
- * The list opened by the bell: each notification with its time, newest first.
+ * @param notifications The notifications to show, newest first.
+ * @param modifier Layout changes from the caller.
+ * @param onBack Called when Back is tapped.
  */
 @Composable
 fun NotificationsPage(notifications: List<AppNotification>, modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
@@ -72,7 +73,7 @@ fun NotificationsPage(notifications: List<AppNotification>, modifier: Modifier =
             }
 
             // One line per notification, with a navy line above each
-            for (notification in notifications) {
+            for ((_, notification1, time) in notifications) {
                 HorizontalDivider(thickness = 1.5.dp, color = Navy)
                 Row(
                     modifier = Modifier
@@ -80,9 +81,9 @@ fun NotificationsPage(notifications: List<AppNotification>, modifier: Modifier =
                         .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(notification.notification, style = SmallTitleStyle, modifier = Modifier.weight(1f))
+                    Text(notification1, style = SmallTitleStyle, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(12.dp))
-                    Text(timeText(notification.time), style = BodyStyle)
+                    Text(NotificationRules.timeText(time), style = BodyStyle)
                 }
             }
         }
@@ -90,21 +91,11 @@ fun NotificationsPage(notifications: List<AppNotification>, modifier: Modifier =
 }
 
 /**
- * Params: time
+ * Loads the user's notifications from Firestore and shows them on the Notification page, with the loading screen
+ * until they have loaded. Back, on the page or the phone's, calls onBack.
  *
- * The time shown on the right, e.g. "3.30pm". Empty if the time has not saved yet.
- */
-private fun timeText(time: Date?): String {
-    if (time == null) {
-        return ""
-    }
-    return SimpleDateFormat("h.mma", Locale.US).format(time).lowercase()
-}
-
-/**
- * Params: modifier, onBack
- *
- * Loads the user's notifications from Firestore and shows them.
+ * @param modifier Layout changes from the caller.
+ * @param onBack Called when Back is tapped.
  */
 @Composable
 fun NotificationsPageFirebase(modifier: Modifier = Modifier, onBack: () -> Unit = {}) {
@@ -132,6 +123,7 @@ fun NotificationsPageFirebase(modifier: Modifier = Modifier, onBack: () -> Unit 
     }
 }
 
+/** The Notification page with a reminder, an error and an older reminder, in the preview pane. */
 @Preview(name = "Notifications", showBackground = true, heightDp = 800)
 @Composable
 fun NotificationsPagePreview() {

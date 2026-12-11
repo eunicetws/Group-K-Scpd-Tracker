@@ -9,7 +9,7 @@ import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.login.authentication.AuthManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch

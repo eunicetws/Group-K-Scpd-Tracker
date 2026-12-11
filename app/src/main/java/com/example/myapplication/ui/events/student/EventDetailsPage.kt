@@ -48,11 +48,11 @@ import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.login.authentication.AuthManager
 import com.example.myapplication.notifications.AppNotificationManager
 import com.example.myapplication.notifications.EventReminders
 import com.example.myapplication.notifications.PhoneNotifications
-import com.example.myapplication.notifications.ReminderRules
+import com.example.myapplication.notifications.properties.ReminderRules
 import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.clubs.properties.Club
 import com.example.myapplication.ui.club.component.ClubLogo

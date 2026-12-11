@@ -48,7 +48,7 @@ import com.example.myapplication.clubs.ClubMembers
 import com.example.myapplication.clubs.MemberManager
 import com.example.myapplication.clubs.MemberRules
 import com.example.myapplication.clubs.MembershipRole
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.login.authentication.AuthManager
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.components.SearchBar

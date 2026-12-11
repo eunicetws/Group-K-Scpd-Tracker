@@ -3,8 +3,8 @@ package com.example.myapplication
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.example.myapplication.login.KeystoreManager
-import com.example.myapplication.login.SecureSessionStore
+import com.example.myapplication.login.session.KeystoreManager
+import com.example.myapplication.login.session.SecureSessionStore
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

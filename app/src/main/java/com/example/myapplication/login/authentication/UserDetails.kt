@@ -1,4 +1,4 @@
-package com.example.myapplication.login
+package com.example.myapplication.login.authentication
 
 /**
  * Params: name, studentId, libraryNumber, year, scpdPoints, totalEvents, courseId, schoolId

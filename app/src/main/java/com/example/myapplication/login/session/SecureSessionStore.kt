@@ -1,4 +1,4 @@
-package com.example.myapplication.login
+package com.example.myapplication.login.session
 
 import android.content.Context // needed to open SharedPreferences
 import android.content.SharedPreferences // small key/value storage on the device
@@ -18,12 +18,24 @@ object SecureSessionStore { // one shared store for the whole app
 
     private var prefs: SharedPreferences? = null
 
-    fun init(context: Context) { // initiate private file as applicationContext to avoid leaking anything
+    /**
+     * Opens the private file the session is kept in. Call it once, in MainActivity.onCreate, before anything else
+     * here is used. The application context is used so no screen is held in memory.
+     *
+     * @param context Any context of the app.
+     */
+    fun init(context: Context) {
         if (prefs == null) {
             prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         }
     }
 
+    /**
+     * Saves the session id encrypted with the Keystore key. If it cannot be encrypted, nothing stale is kept: the
+     * saved session is removed, so the user logs in again.
+     *
+     * @param sessionId The session id from the server.
+     */
     fun save(sessionId: String) {
         val preferences = prefs ?: return // if init() was never called, there is nowhere to save
 
@@ -32,11 +44,17 @@ object SecureSessionStore { // one shared store for the whole app
             preferences.edit { // change encrypted id
                 putString(KEY_SESSION_ID, encryptedSessionId)
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             clear() // remove any old id to remove keep stale data
         }
     }
 
+    /**
+     * Reads the saved session id. If it cannot be decrypted, the saved session is removed and the user counts as
+     * logged out.
+     *
+     * @return The session id, or null if nothing readable is saved.
+     */
     fun load(): String? {
         val encrypted = prefs?.getString(KEY_SESSION_ID, null)
             ?: return null // nothing saved
@@ -48,6 +66,7 @@ object SecureSessionStore { // one shared store for the whole app
         return sessionId
     }
 
+    /** Forgets the saved session id, role and club, for example when the user logs out. */
     fun clear() {
         val preferences = prefs ?: return
 
@@ -58,6 +77,11 @@ object SecureSessionStore { // one shared store for the whole app
         }
     }
 
+    /**
+     * Saves the role the user is acting as.
+     *
+     * @param role The role of the session.
+     */
     fun saveRole(role: Role) {
         val preferences = prefs ?: return
         preferences.edit {
@@ -65,6 +89,11 @@ object SecureSessionStore { // one shared store for the whole app
         }
     }
 
+    /**
+     * Saves the club a committee session is for.
+     *
+     * @param clubId The club id, or null for a student session, which removes the saved club.
+     */
     fun saveClubId(clubId: String?) {
         val preferences = prefs ?: return
         preferences.edit {
@@ -76,11 +105,21 @@ object SecureSessionStore { // one shared store for the whole app
         }
     }
 
+    /**
+     * Reads the saved club.
+     *
+     * @return The club id, or null if none is saved.
+     */
     fun loadClubId(): String? {
         val preferences = prefs ?: return null
         return preferences.getString(KEY_CLUB_ID, null)
     }
 
+    /**
+     * Reads the saved role.
+     *
+     * @return The role, or null if none is saved or it is not one the app knows.
+     */
     fun loadRole(): Role? {
         val preferences = prefs ?: return null
         val saved = preferences.getString(KEY_ROLE, null)
