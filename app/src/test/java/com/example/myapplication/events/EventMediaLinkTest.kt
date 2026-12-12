@@ -7,6 +7,8 @@ import org.junit.Test
 
 class EventMediaLinkTest {
 
+    // isLink
+
     @Test
     fun httpsAddress_isALink() {
         assertTrue(EventMedia.isLink("https://example.com/poster.png"))
@@ -41,7 +43,7 @@ class EventMediaLinkTest {
         assertFalse(EventMedia.isLink("www.example.com/poster.png"))
     }
 
-    // ---------- poster size limit ----------
+    // poster size limit
 
     @Test
     fun posterTooBigMessage_showsTheLimit() {

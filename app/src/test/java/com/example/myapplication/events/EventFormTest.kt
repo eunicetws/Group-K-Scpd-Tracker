@@ -22,7 +22,7 @@ class EventFormTest {
     // 2000-01-01 00:00 in UTC, in milliseconds
     private val firstOfJanuary2000 = 946_684_800_000L
 
-    // ---------- parseDateTime ----------
+    // parseDateTime
 
     @Test
     fun parseDateTime_readsADate() {
@@ -77,7 +77,7 @@ class EventFormTest {
         assertNull(Format.toFormattedDate("2000-01-01 10:75", utc))
     }
 
-    // ---------- formatSession ----------
+    // formatSession
 
     @Test
     fun formatSession_sameDay_showsTheDayOnce() {
@@ -100,7 +100,7 @@ class EventFormTest {
         assertEquals("01/01/2000, 08:00 - 10:00", Format.formatSession(session, malaysia))
     }
 
-    // ---------- makeSession ----------
+    // makeSession
 
     @Test
     fun makeSession_joinsTheDaysAndTimes() {
@@ -127,7 +127,7 @@ class EventFormTest {
         assertEquals(firstOfJanuary2000 + 10 * hour + 45 * 60 * 1000L, session.endTime)
     }
 
-    // ---------- fromEvent and formatWholeNumber ----------
+    // fromEvent and formatWholeNumber
 
     @Test
     fun formatWholeNumber_zeroIsBlank() {
@@ -186,7 +186,7 @@ class EventFormTest {
         assertEquals(listOf(EventSession(firstOfJanuary2000, firstOfJanuary2000 + hour)), form.sessions)
     }
 
-    // ---------- formatDay ----------
+    // formatDay
 
     @Test
     fun formatDay_usesDayMonthYearByDefault() {

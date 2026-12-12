@@ -64,6 +64,8 @@ class EventValidationTest {
         return null
     }
 
+    // validate
+
     @Test fun validEvent_hasNoError() = assertNull(validate())
 
     @Test fun blankTitle_isRejected() = assertEquals("Title is required", validate(title = "  "))
@@ -130,11 +132,15 @@ class EventValidationTest {
         assertEquals(4, errors.size)
     }
 
+    // EPF
+
     @Test fun epf_isNeeded() {
         assertFalse(EventRules.hasEpf(emptyList()))
         assertFalse(EventRules.hasEpf(listOf(FileUpload(FileKind.ATTACHMENT, "budget.xlsx", "", ""))))
         assertTrue(EventRules.hasEpf(listOf(FileUpload(FileKind.EPF, "epf.pdf", "application/pdf", ""))))
     }
+
+    // editing and cancelling
 
     // a denied event can be changed and sent again, an approved or cancelled one can not
     @Test fun draftPendingAndDeniedEventsCanBeEdited() {
@@ -151,6 +157,8 @@ class EventValidationTest {
         assertFalse(EventRules.canCancel(EventStatus.REJECTED))
         assertFalse(EventRules.canCancel(EventStatus.CANCELLED))
     }
+
+    // search and isFull
 
     @Test fun search_matchesTitleVenueAndIgnoresCase() {
         val events = listOf(

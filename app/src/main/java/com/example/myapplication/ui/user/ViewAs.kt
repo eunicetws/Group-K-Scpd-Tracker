@@ -1,6 +1,9 @@
+/*
+ * The View As switch on a committee member's Club page.
+ * Used by mainApp.
+ */
 package com.example.myapplication.ui.user
 
-import android.util.Log
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,23 +22,26 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.Role
-import com.example.myapplication.login.AuthManager
 import com.example.myapplication.clubs.Membership
 import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.login.authentication.AuthManager
 import com.example.myapplication.ui.components.Dropdown
-import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.ErrorStyle
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.user.ProfileRules
 
 /**
- * Params: role (the role now), clubId (the club now, for committee), modifier,
- * onRoleChange (the new role and club, once the server has agreed)
- *
  * The View As switch, Student or Committee, and the club picker for a committee member of more than one club.
- * It finds the clubs the user is committee of by itself and shows nothing if there are none, so a plain
- * student never sees it. Switching asks the server for a new session, the same as on the Profile page.
- * The page holding it shows its loading screen while onSwitchingChange says a switch is running.
+ * It finds the clubs the user is committee and if none, it shows as plain student
+ * Switching asks the server for a new session, the same as on the Profile page.
+ *
+ * @param role The role the user is acting as now.
+ * @param clubId The club the committee member is acting for now.
+ * @param onRoleChange Called with the new role and club, once the server has agreed.
+ * @param modifier Layout changes from the caller.
+ * @param onSwitchingChange Called with true while a switch is running, so the page holding it can show its loading
+ * screen.
  */
 @Composable
 fun ViewAsSection(
@@ -79,12 +85,9 @@ fun ViewAsSection(
             switching = false
             onSwitchingChange(false)
             if (success) {
-                Log.d("SwitchClub", "3. Saved club is " + AuthManager.currentClubId())
                 onRoleChange(newRole, AuthManager.currentClubId())
-            } else if (error != null) {
-                message = error
             } else {
-                message = "Could not switch role"
+                message = ProfileRules.switchMessage(error)
             }
         }
     }
@@ -111,25 +114,12 @@ fun ViewAsSection(
 
             // Pick the club, only when committee of more than one
             if (role == Role.COMMITTEE && committeeClubs.size > 1) {
-                val names = mutableListOf<String>()
-                var selectedName = ""
-                for (membership in committeeClubs) {
-                    var name = clubNames[membership.clubId]
-                    if (name == null) {
-                        name = membership.clubId
-                    }
-                    names.add(name)
-                    if (membership.clubId == clubId) {
-                        selectedName = name
-                    }
-                }
                 Spacer(modifier = Modifier.height(12.dp))
                 Dropdown(
-                    selected = selectedName,
-                    options = names,
+                    selected = ProfileRules.selectedClubName(committeeClubs, clubNames, clubId) ?: "",
+                    options = ProfileRules.clubOptions(committeeClubs, clubNames),
                     onSelect = { index ->
                         val pickedClubId = committeeClubs[index].clubId
-                        Log.d("SwitchClub", "1. Picked " + pickedClubId + " while on " + clubId)
                         if (pickedClubId != clubId && !switching) {
                             switchTo(Role.COMMITTEE, pickedClubId)
                         }
@@ -146,6 +136,7 @@ fun ViewAsSection(
     }
 }
 
+/** The View As switch in the preview pane. It has no Firebase there, so it shows nothing. */
 @Preview(showBackground = true)
 @Composable
 fun ViewAsSectionPreview() {

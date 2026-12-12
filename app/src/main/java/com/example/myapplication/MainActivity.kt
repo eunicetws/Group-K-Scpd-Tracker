@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import com.example.myapplication.login.AuthManager
-import com.example.myapplication.login.SecureSessionStore
+import com.example.myapplication.login.authentication.AuthManager
+import com.example.myapplication.login.session.SecureSessionStore
 import com.example.myapplication.notifications.PhoneNotifications
 import com.example.myapplication.ui.LoggedOutApp
 import com.example.myapplication.ui.MainApp
@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
                                 role = null
                             },
                             onRoleChange = { newRole, newClubId ->
-                                Log.d("SwitchClub", "4. App club set to " + newClubId)
+                                Log.d("SwitchClub", "4. App club set to $newClubId")
                                 openClubTab = newRole == Role.COMMITTEE
                                 clubId = newClubId
                                 role = newRole

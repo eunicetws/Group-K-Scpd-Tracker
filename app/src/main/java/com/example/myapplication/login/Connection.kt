@@ -23,27 +23,22 @@ import kotlin.time.Duration.Companion.milliseconds
 private const val CHECK_EVERY_MILLIS = 1000L
 
 /**
- * Params: manager (Android's ConnectivityManager)
+ * Checks whether the phone's current network can reach the internet.
  *
- * Returns true if the phone's current network can reach the internet, false if there is no network.
+ * @param manager Android's ConnectivityManager.
+ * @return True if the current network can reach the internet, false if there is no network.
  */
 fun isOnline(manager: ConnectivityManager): Boolean {
-    val network = manager.activeNetwork
-    if (network == null) {
-        return false
-    }
-    val capabilities = manager.getNetworkCapabilities(network)
-    if (capabilities == null) {
-        return false
-    }
+    val network = manager.activeNetwork ?: return false
+    val capabilities = manager.getNetworkCapabilities(network) ?: return false
     return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
 
 /**
- * Params: none
+ * Keeps track of whether the phone is online, and updates the screen straight away when the internet goes off or
+ * comes back. It is always true in the preview pane.
  *
- * Returns whether the phone is online, and updates the screen straight away when the internet goes off or comes back.
- * Always true in the preview pane.
+ * @return True while the phone is online.
  */
 @Composable
 fun rememberIsOnline(): Boolean {

@@ -45,7 +45,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.Format
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.ParticipationManager
+import com.example.myapplication.events.ParticipantsManager
 import com.example.myapplication.events.properties.SignUps
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderBack
@@ -102,7 +102,7 @@ fun ParticipantsPage(
     var saving by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
 
-    val participants = ParticipationManager.participants(people)
+    val participants = ParticipantsManager.participants(people)
     var shown = Filter.search(participants, query) { person -> listOf(person.name, person.studentId) }
     if (showSignUps) {
         shown = Filter.search(people, query) { person -> listOf(person.name, person.studentId) }
@@ -461,7 +461,7 @@ fun EventPeoplePageFirebase(event: Event, clubId: String?, modifier: Modifier = 
             return@LaunchedEffect
         }
         try {
-            people = ParticipationManager.loadParticipants(event.id, event.clubId)
+            people = ParticipantsManager.loadParticipants(event.id, event.clubId)
             message = null
         } catch (e: Exception) {
             print("Error: $e")
@@ -477,7 +477,7 @@ fun EventPeoplePageFirebase(event: Event, clubId: String?, modifier: Modifier = 
             message = message,
             onBack = onBack,
             onRemove = { person, done ->
-                ParticipationManager.removeSignUp(event.id, person.uid) { success, error ->
+                ParticipantsManager.removeSignUp(event.id, person.uid) { success, error ->
                     if (success) {
                         refreshKey = refreshKey + 1
                     }
@@ -487,7 +487,7 @@ fun EventPeoplePageFirebase(event: Event, clubId: String?, modifier: Modifier = 
             onAdd = { studentId, done ->
                 scope.launch {
                     try {
-                        ParticipationManager.addParticipantByStudentId(event.id, studentId, people, System.currentTimeMillis())
+                        ParticipantsManager.addParticipantByStudentId(event.id, studentId, people, System.currentTimeMillis())
                         refreshKey = refreshKey + 1
                         done(true, null)
                     } catch (e: Exception) {
@@ -497,12 +497,12 @@ fun EventPeoplePageFirebase(event: Event, clubId: String?, modifier: Modifier = 
                 }
             },
             onSaveTimes = { person, checkInText, checkOutText, done ->
-                val times = ParticipationManager.readTimes(checkInText, checkOutText)
+                val times = ParticipantsManager.readTimes(checkInText, checkOutText)
                 val timesError = times.third
                 if (timesError != null) {
                     done(false, timesError)
                 } else {
-                    ParticipationManager.saveAttendance(event.id, person.uid, times.first, times.second) { success, error ->
+                    ParticipantsManager.saveAttendance(event.id, person.uid, times.first, times.second) { success, error ->
                         if (success) {
                             refreshKey = refreshKey + 1
                         }

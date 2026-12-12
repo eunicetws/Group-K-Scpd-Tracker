@@ -46,7 +46,7 @@ import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.Participants
 import com.example.myapplication.clubs.MembershipManager
 import com.example.myapplication.clubs.MembershipRole
-import com.example.myapplication.events.ParticipationManager
+import com.example.myapplication.events.ParticipantsManager
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.theme.BodyStyle
@@ -403,7 +403,7 @@ fun ClubStatisticsPageFirebase(clubId: String?, modifier: Modifier = Modifier) {
                     eventIds.add(id)
                 }
             }
-            participants = ParticipationManager.getEventParticipants(eventIds)
+            participants = ParticipantsManager.getEventParticipants(eventIds)
         } catch (e: Exception) {
             print("Error: $e")
             loadError = e.message

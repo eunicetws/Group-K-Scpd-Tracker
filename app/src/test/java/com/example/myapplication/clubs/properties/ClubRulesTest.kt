@@ -20,6 +20,8 @@ class ClubRulesTest {
         return result
     }
 
+    // filtering and sorting clubs
+
     @Test
     fun name_matchesIgnoringCase() {
         assertTrue(ClubRules.matchesName(music, "music"))
@@ -52,5 +54,21 @@ class ClubRulesTest {
     fun alphabetical_ignoresCapitals() {
         assertEquals(listOf("badminton", "chess", "music"), ids(Filter.sortByText(listOf(music, badminton, chess), true) { club -> club.name }))
         assertEquals(listOf("music", "chess", "badminton"), ids(Filter.sortByText(listOf(music, badminton, chess), false) { club -> club.name }))
+    }
+
+    // isBase64
+
+    @Test
+    fun isBase64_encodedText_isTrue() {
+        assertTrue(ClubRules.isBase64("aGVsbG8="))
+        assertTrue(ClubRules.isBase64("YWJjZA=="))
+    }
+
+    @Test
+    fun isBase64_emptyOrWrongLengthOrWrongLetters_isFalse() {
+        assertFalse(ClubRules.isBase64(""))
+        assertFalse(ClubRules.isBase64("abc"))
+        assertFalse(ClubRules.isBase64("https://example.com/logo.png"))
+        assertFalse(ClubRules.isBase64("ab!="))
     }
 }

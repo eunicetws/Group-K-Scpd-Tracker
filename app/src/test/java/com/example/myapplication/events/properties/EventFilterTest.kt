@@ -24,6 +24,8 @@ class EventFilterTest {
         return result
     }
 
+    // club and category filters
+
     @Test
     fun noClubsPicked_keepsEveryEvent() {
         assertTrue(EventRules.isFromClubs(music, emptySet()))
@@ -63,6 +65,8 @@ class EventFilterTest {
         val categories = mapOf("music" to "Art and Wellness")
         assertFalse(EventRules.isInCategories(drama, categories, setOf("Art and Wellness")))
     }
+
+    // sorting
 
     @Test
     fun popularity_mostFirst() {

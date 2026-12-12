@@ -15,18 +15,24 @@ import androidx.core.content.ContextCompat
 import com.example.myapplication.MainActivity
 import com.example.myapplication.R
 
+/**
+ * The notifications shown in the phone's notification bar.
+ *
+ * @property CHANNEL_ID The id of the "Events" notification channel.
+ * @property isAppOpen True while the app is on screen. Then the pop-up in the app is shown instead of a phone
+ * notification.
+ */
 object PhoneNotifications {
 
     private const val CHANNEL_ID = "events"
 
-    // True while the app is on screen. Then the in-app pop-up shows instead of a phone notification.
     @Volatile
     var isAppOpen = false
 
     /**
-     * Params: context
-     *
      * Creates the "Events" notification channel. Android 8 and up needs it before showing anything.
+     *
+     * @param context The app's context.
      */
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -37,22 +43,23 @@ object PhoneNotifications {
     }
 
     /**
-     * Params: context
+     * Checks whether the app still has to ask before it can notify. Only Android 13 and up asks.
      *
-     * True if the app needs to ask before it can notify. Only Android 13 and up asks.
+     * @param context The app's context.
+     * @return True if the permission has not been given.
      */
     fun needsPermission(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            return false
-        }
-        return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
     }
 
     /**
-     * Params: context, message, id (a different id per notification so they don't replace each other)
-     *
-     * Shows a notification in the phone's notification bar, only when the app is not open. Tapping it opens the app.
+     * Shows a notification in the phone's notification bar, only when the app is not open.
+     * Tapping it opens the app.
      * Does nothing without permission.
+     *
+     * @param context The app's context.
+     * @param message What the notification says.
+     * @param id A different id for each notification, so they do not replace each other.
      */
     @SuppressLint("MissingPermission")
     fun show(context: Context, message: String, id: Int) {

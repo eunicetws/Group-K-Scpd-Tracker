@@ -28,7 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.ParticipationManager
+import com.example.myapplication.events.ParticipantsManager
 import com.example.myapplication.events.EventStatistics
 import com.example.myapplication.events.properties.EventStats
 import com.example.myapplication.ui.club.committee.Divider
@@ -151,7 +151,7 @@ fun EventStatisticsPageFirebase(event: Event, modifier: Modifier = Modifier, onB
             return@LaunchedEffect
         }
         try {
-            val people = ParticipationManager.loadParticipants(event.id, event.clubId)
+            val people = ParticipantsManager.loadParticipants(event.id, event.clubId)
             stats = EventStatistics.summarize(people, event.targetParticipants)
             message = null
         } catch (e: Exception) {

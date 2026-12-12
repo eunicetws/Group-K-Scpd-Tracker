@@ -24,7 +24,7 @@ import kotlin.coroutines.resumeWithException
 /**
  * Reads and writes the participants collection, which holds who signed up for and attended each event.
  */
-object ParticipationManager {
+object ParticipantsManager {
 
     private const val PARTICIPANTS = "participants"
     private const val USERS = "users"
