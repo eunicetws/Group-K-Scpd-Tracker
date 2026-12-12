@@ -315,7 +315,6 @@ fun ClubMembersPage(
                         },
                         singleLine = true,
                         label = { Text("Position") },
-                        placeholder = { Text("For example Treasurer") }
                     )
                     val shownAddError = addError
                     if (shownAddError != null) {

@@ -409,7 +409,6 @@ fun AddUser(modifier: Modifier = Modifier) {
                     value = position,
                     onValueChange = { text -> position = text },
                     label = { Text("Position") },
-                    placeholder = { Text("For example President or Treasurer") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )

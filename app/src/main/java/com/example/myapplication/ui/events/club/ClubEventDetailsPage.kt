@@ -44,7 +44,7 @@ import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.FileKind
 import com.example.myapplication.events.properties.FileUpload
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.events.ParticipationManager
+import com.example.myapplication.events.ParticipantsManager
 import com.example.myapplication.clubs.properties.Club
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.events.component.DetailRow
@@ -418,7 +418,7 @@ internal fun ClubEventReadOnlyPageFirebase(
             posters = EventManager.getPosters(event.id)
             files = EventManager.getFiles(event.id)
             if (event.status == EventStatus.APPROVED) {
-                actualParticipants = ParticipationManager.countAttended(event.id)
+                actualParticipants = ParticipantsManager.countAttended(event.id)
             }
         } catch (e: Exception) {
             print("Error: $e")

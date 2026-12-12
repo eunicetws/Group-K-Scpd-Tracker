@@ -12,16 +12,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -53,13 +50,11 @@ import com.example.myapplication.notifications.AppNotificationManager
 import com.example.myapplication.notifications.EventReminders
 import com.example.myapplication.notifications.PhoneNotifications
 import com.example.myapplication.notifications.properties.ReminderRules
-import com.example.myapplication.events.ParticipationManager
+import com.example.myapplication.events.ParticipantsManager
 import com.example.myapplication.clubs.properties.Club
-import com.example.myapplication.ui.club.component.ClubLogo
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.components.MessagePopup
-import com.example.myapplication.ui.events.component.DetailRow
 import com.example.myapplication.ui.events.component.PillButton
 import com.example.myapplication.ui.events.component.EventSummary
 import com.example.myapplication.ui.events.component.PosterFullScreen
@@ -68,11 +63,9 @@ import com.example.myapplication.ui.events.component.SectionDivider
 import com.example.myapplication.ui.events.component.samplePoster
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.ErrorStyle
-import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.PageTitleStyle
 import com.example.myapplication.ui.theme.White
 
 /**
@@ -214,7 +207,7 @@ fun EventDetailsPageFirebase(
             saving = true
             actionScope.launch {
                 try {
-                    ParticipationManager.signUp(event.id, user.uid)
+                    ParticipantsManager.signUp(event.id, user.uid)
                     isSignedUp = true
                     booked = booked + 1
                     onBookedChange(booked)
@@ -248,7 +241,7 @@ fun EventDetailsPageFirebase(
             posters = EventManager.getPosters(event.id)
             val user = AuthManager.currentUser
             if (user != null) {
-                isSignedUp = ParticipationManager.isSignedUp(event.id, user.uid)
+                isSignedUp = ParticipantsManager.isSignedUp(event.id, user.uid)
             }
         } catch (e: Exception) {
             print("Error: $e")
@@ -274,7 +267,7 @@ fun EventDetailsPageFirebase(
                 val user = AuthManager.currentUser
                 if (user != null && !saving) {
                     saving = true
-                    ParticipationManager.cancel(event.id, user.uid) { success, error ->
+                    ParticipantsManager.cancel(event.id, user.uid) { success, error ->
                         saving = false
                         if (success) {
                             isSignedUp = false

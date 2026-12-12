@@ -9,7 +9,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.ParticipationManager
+import com.example.myapplication.events.ParticipantsManager
 import com.example.myapplication.notifications.properties.ReminderRules
 import com.google.firebase.auth.FirebaseAuth
 import java.util.concurrent.TimeUnit
@@ -87,7 +87,7 @@ object EventReminders {
      */
     suspend fun scheduleAll(context: Context, uid: String) {
         try {
-            val participants = ParticipationManager.getSignUps(uid)
+            val participants = ParticipantsManager.getSignUps(uid)
             val eventIds = mutableListOf<String>()
             for ((_, eventId, _, attended) in participants) {
                 if (!attended) {

@@ -3,20 +3,21 @@ package com.example.myapplication.ui.calendar
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.myapplication.calendar.CalendarRules
 import com.example.myapplication.clubs.ClubManager
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.ParticipationManager
+import com.example.myapplication.events.ParticipantsManager
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.login.authentication.AuthManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-// personal calendar shows only the events the logged-in student has registered for
-// posters are loaded one at a time, when the student taps an event
-// The Firebase work is in ParticipationManager, EventManager and ClubManager
+/**
+ * Holds what a calendar shows: a student's signed up events or a club's events, and the posters of tapped events.
+ * The Firebase work is in ParticipationManager, EventManager and ClubManager.
+ */
 class CalendarViewModel : ViewModel() {
 
     private val _events = MutableStateFlow<List<Event>>(emptyList())
@@ -35,7 +36,10 @@ class CalendarViewModel : ViewModel() {
     // Stops the listener that is running
     private var stopListening: () -> Unit = {}
 
-    // call when the calendar tab opens. It also updates by itself when a sign-up is added or removed
+    /**
+     * Loads the approved events the student signed up for. Call it when the Calendar tab opens. The calendar also
+     * updates by itself when a sign-up is added or removed.
+     */
     fun load() {
         stopListening()
 
@@ -48,7 +52,7 @@ class CalendarViewModel : ViewModel() {
         }
 
         _isLoading.value = true
-        stopListening = ParticipationManager.listenToSignUpEventIds(uid) { eventIds, error ->
+        stopListening = ParticipantsManager.listenToSignUpEventIds(uid) { eventIds, error ->
             if (error != null) {
                 _error.value = error
                 _isLoading.value = false
@@ -88,7 +92,11 @@ class CalendarViewModel : ViewModel() {
         }
     }
 
-    // Loads the signed up events, keeping only the approved ones, soonest first
+    /**
+     * Loads the signed up events, keeping only the approved ones, soonest first.
+     *
+     * @param eventIds Ids of the events the student signed up for.
+     */
     private fun fetchEvents(eventIds: List<String>) {
         if (eventIds.isEmpty()) {
             _events.value = emptyList()
@@ -99,14 +107,7 @@ class CalendarViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val loaded = EventManager.getEventsByIds(eventIds)
-                val approved = mutableListOf<Event>()
-                for (event in loaded) {
-                    if (event.status == EventStatus.APPROVED) {
-                        approved.add(event)
-                    }
-                }
-                approved.sortBy { event -> event.startTime }
-                _events.value = approved
+                _events.value = CalendarRules.approvedSoonestFirst(loaded)
             } catch (e: Exception) {
                 Log.w(TAG, "Could not load events: ${e.message}")
                 _error.value = e.message
@@ -115,7 +116,11 @@ class CalendarViewModel : ViewModel() {
         }
     }
 
-    // loads the first poster of an event. called when an event is tapped
+    /**
+     * Loads the first poster of an event, once. Call it when an event is tapped.
+     *
+     * @param eventId Id of the event.
+     */
     fun loadPoster(eventId: String) {
         if (_posters.value.containsKey(eventId)) return
 
@@ -130,6 +135,7 @@ class CalendarViewModel : ViewModel() {
         }
     }
 
+    /** Stops listening when the calendar is thrown away. */
     override fun onCleared() {
         stopListening()
         super.onCleared()

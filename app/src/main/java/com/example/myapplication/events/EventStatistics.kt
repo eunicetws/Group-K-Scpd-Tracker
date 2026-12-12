@@ -39,7 +39,7 @@ object EventStatistics {
      * @return The numbers for the page.
      */
     fun summarize(signUps: List<SignUps>, targetParticipants: Int, zone: TimeZone = TimeZone.getDefault()): EventStats {
-        val participants = ParticipationManager.participants(signUps)
+        val participants = ParticipantsManager.participants(signUps)
 
         val signUpMembers = countMembers(signUps)
         val participantMembers = countMembers(participants)
