@@ -38,7 +38,7 @@
 
         <activity
             android:name=".ui.attendance.ProjectorTestActivity"
-            android:exported="false"
+            android:exported="true"
             android:theme="@style/Theme.MyApplication" />
 
     </application>

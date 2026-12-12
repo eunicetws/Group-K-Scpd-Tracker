@@ -34,7 +34,7 @@ data class QrPayload(
 data class ProjectorDisplay(
     val qrText: String,
     val backupCode: String,    // formatted, e.g. "ABCD-EFGH"
-    val secondsLeft: Int       // 1..15, until the code changes
+    val secondsLeft: Int       // 1..7, until the code changes
 )
 
 object ProjectorLogic {
