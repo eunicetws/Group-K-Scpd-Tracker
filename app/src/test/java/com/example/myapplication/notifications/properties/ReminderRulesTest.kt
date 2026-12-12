@@ -12,6 +12,8 @@ class ReminderRulesTest {
     private val start = 1_000_000_000L
     private val event = Event(id = "event1", title = "Music Festival", startTime = start, endTime = start + 120 * minute)
 
+    //  messages 
+
     @Test
     fun messages_haveTheRightWording() {
         assertEquals("Music Festival starts in 30 min", ReminderRules.startsSoonMessage("Music Festival"))
@@ -24,6 +26,8 @@ class ReminderRulesTest {
         assertTrue(ReminderRules.isError(ReminderRules.errorMessage("This event is full")))
         assertFalse(ReminderRules.isError(ReminderRules.startsNowMessage("Music Festival")))
     }
+
+    // reminders 
 
     @Test
     fun twoHoursBefore_hasBothReminders() {

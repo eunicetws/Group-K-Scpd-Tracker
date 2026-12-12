@@ -1,10 +1,9 @@
-package com.example.myapplication
+package com.example.myapplication.login.session
 
+import com.example.myapplication.Role
 import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import com.example.myapplication.login.session.KeystoreManager
-import com.example.myapplication.login.session.SecureSessionStore
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -34,6 +33,8 @@ class SecureSessionStoreTest {
         val preferences = context.getSharedPreferences("secure_session", Context.MODE_PRIVATE)
         return preferences.getString("session_id", null)
     }
+
+    // save and load
 
     @Test
     fun nothingSaved_loadIsNull() {
@@ -80,5 +81,37 @@ class SecureSessionStoreTest {
         KeystoreManager.deleteKey()
         assertNull(SecureSessionStore.load())
         assertNull(savedText())
+    }
+
+    // role and club
+
+    @Test
+    fun savedRole_isLoaded() {
+        SecureSessionStore.saveRole(Role.COMMITTEE)
+        assertEquals(Role.COMMITTEE, SecureSessionStore.loadRole())
+    }
+
+    @Test
+    fun savedClub_isLoaded() {
+        SecureSessionStore.saveClubId("club1")
+        assertEquals("club1", SecureSessionStore.loadClubId())
+    }
+
+    @Test
+    fun savingNoClub_removesTheSavedClub() {
+        SecureSessionStore.saveClubId("club1")
+        SecureSessionStore.saveClubId(null)
+        assertNull(SecureSessionStore.loadClubId())
+    }
+
+    @Test
+    fun clear_removesTheRoleAndClub() {
+        SecureSessionStore.saveRole(Role.COMMITTEE)
+        SecureSessionStore.saveClubId("club1")
+
+        SecureSessionStore.clear()
+
+        assertNull(SecureSessionStore.loadRole())
+        assertNull(SecureSessionStore.loadClubId())
     }
 }

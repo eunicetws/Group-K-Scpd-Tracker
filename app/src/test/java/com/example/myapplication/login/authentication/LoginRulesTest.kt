@@ -1,6 +1,5 @@
-package com.example.myapplication.login.authentication.properties
+package com.example.myapplication.login.authentication
 
-import com.example.myapplication.login.authentication.LoginRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,7 +8,7 @@ import org.junit.Test
 
 class LoginRulesTest {
 
-    // ---------- credentialsError ----------
+    // credentialsError
 
     @Test
     fun credentialsError_emailAndPasswordTyped_hasNoError() {
@@ -37,7 +36,7 @@ class LoginRulesTest {
         assertNull(LoginRules.credentialsError("student@notts.edu.my", "   "))
     }
 
-    // ---------- nameError ----------
+    // nameError
 
     @Test
     fun nameError_nameTyped_hasNoError() {
@@ -50,7 +49,7 @@ class LoginRulesTest {
         assertEquals(LoginRules.NAME_REQUIRED, LoginRules.nameError("   "))
     }
 
-    // ---------- failureMessage ----------
+    // failureMessage
 
     @Test
     fun failureMessage_withAReason_showsTheReason() {
@@ -62,7 +61,7 @@ class LoginRulesTest {
         assertEquals(LoginRules.LOGIN_FAILED, LoginRules.failureMessage(null))
     }
 
-    // ---------- shouldSignOut ----------
+    // shouldSignOut
 
     @Test
     fun shouldSignOut_sameUser_signsOut() {

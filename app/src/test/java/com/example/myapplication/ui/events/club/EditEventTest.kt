@@ -1,4 +1,4 @@
-package com.example.myapplication.events.ui_components
+package com.example.myapplication.ui.events.club
 
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventField
@@ -8,9 +8,6 @@ import com.example.myapplication.events.properties.FileKind
 import com.example.myapplication.events.properties.FileUpload
 import com.example.myapplication.events.properties.NewEvent
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.ui.events.club.CreateEventCall
-import com.example.myapplication.ui.events.club.CreateEventViewModel
-import com.example.myapplication.ui.events.club.SaveChangesCall
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -108,7 +105,7 @@ class EditEventTest {
         )
     }
 
-    // ---------- loadEvent ----------
+    // loadEvent
 
     @Test
     fun loadEvent_fillsTheFormAndKeepsTheEventId() {
@@ -142,7 +139,7 @@ class EditEventTest {
         assertNull(viewModel.ui.eventId)
     }
 
-    // ---------- submitting a draft or saving changes to a pending event ----------
+    // submitting a draft or saving changes to a pending event
 
     @Test
     fun submittingASavedEvent_savesChangesAsPendingNotCreate() {
@@ -193,7 +190,7 @@ class EditEventTest {
         assertEquals("This event is approved and can no longer be edited", viewModel.ui.message)
     }
 
-    // ---------- saving a draft again ----------
+    // saving a draft again
 
     @Test
     fun savingASavedDraft_savesChangesAsDraftNotANewDraft() {

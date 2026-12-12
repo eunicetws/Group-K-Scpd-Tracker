@@ -1,8 +1,5 @@
-package com.example.myapplication
+package com.example.myapplication.clubs
 
-import com.example.myapplication.clubs.Membership
-import com.example.myapplication.clubs.MembershipManager
-import com.example.myapplication.clubs.MembershipRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -13,6 +10,8 @@ class MembershipTest {
 
     private val cs = Membership(uid = "user1", clubId = "cs", role = MembershipRole.COMMITTEE)
     private val music = Membership(uid = "user1", clubId = "music", role = MembershipRole.COMMITTEE)
+
+    // membershipId and roleFromName
 
     @Test
     fun membershipId_isClubThenUserThenRole() {
@@ -27,6 +26,8 @@ class MembershipTest {
         assertNull(MembershipManager.roleFromName("OWNER"))
         assertNull(MembershipManager.roleFromName(null))
     }
+
+    // isCommitteeOf
 
     @Test
     fun committeeOfTheClub_isCommitteeOf() {
@@ -50,6 +51,8 @@ class MembershipTest {
 
         assertFalse(MembershipManager.isCommitteeOf("music", listOf(member)))
     }
+
+    // pickClub
 
     @Test
     fun noCommitteeClubs_picksNothing() {

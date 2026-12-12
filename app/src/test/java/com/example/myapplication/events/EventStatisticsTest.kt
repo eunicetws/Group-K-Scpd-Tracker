@@ -2,9 +2,7 @@ package com.example.myapplication.events
 
 import com.example.myapplication.Filter
 import com.example.myapplication.Format
-import com.example.myapplication.events.ParticipationManager
 import com.example.myapplication.events.properties.SignUps
-import com.example.myapplication.events.EventStatistics
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,13 +39,13 @@ class EventStatisticsTest {
         return result
     }
 
-    // ---------- participants, search and sort ----------
+    // participants, search and sort
 
     @Test
     fun participants_areThoseMarkedAsAttended() {
         val people = listOf(person("1", attended = true), person("2"), person("3", attended = true))
 
-        assertEquals(listOf("1", "3"), uids(ParticipationManager.participants(people)))
+        assertEquals(listOf("1", "3"), uids(ParticipantsManager.participants(people)))
     }
 
     @Test
@@ -72,7 +70,7 @@ class EventStatisticsTest {
         assertEquals(listOf("3", "2", "1"), uids(Filter.sortByText(people, true) { person -> person.name }))
     }
 
-    // ---------- times ----------
+    // times
 
     @Test
     fun formatTime_showsDayAndTime() {
@@ -92,7 +90,7 @@ class EventStatisticsTest {
 
     @Test
     fun readTimes_readsBothTimes() {
-        val times = ParticipationManager.readTimes("2000-01-01 09:30", "2000-01-01 11:00", utc)
+        val times = ParticipantsManager.readTimes("2000-01-01 09:30", "2000-01-01 11:00", utc)
 
         assertEquals(day + 9 * hour + 30 * minute, times.first)
         assertEquals(day + 11 * hour, times.second)
@@ -101,7 +99,7 @@ class EventStatisticsTest {
 
     @Test
     fun readTimes_blankTimesAreNone() {
-        val times = ParticipationManager.readTimes("", "  ", utc)
+        val times = ParticipantsManager.readTimes("", "  ", utc)
 
         assertEquals(null, times.first)
         assertEquals(null, times.second)
@@ -110,33 +108,33 @@ class EventStatisticsTest {
 
     @Test
     fun readTimes_badCheckIn_saysSo() {
-        val times = ParticipationManager.readTimes("tomorrow", "", utc)
+        val times = ParticipantsManager.readTimes("tomorrow", "", utc)
 
         assertEquals("Check in must look like 2026-10-24 10:30", times.third)
     }
 
     @Test
     fun readTimes_badCheckOut_saysSo() {
-        val times = ParticipationManager.readTimes("2000-01-01 09:30", "later", utc)
+        val times = ParticipantsManager.readTimes("2000-01-01 09:30", "later", utc)
 
         assertEquals("Check out must look like 2026-10-24 10:30", times.third)
     }
 
     @Test
     fun readTimes_checkOutBeforeCheckIn_isNotAllowed() {
-        val times = ParticipationManager.readTimes("2000-01-01 11:00", "2000-01-01 09:30", utc)
+        val times = ParticipantsManager.readTimes("2000-01-01 11:00", "2000-01-01 09:30", utc)
 
         assertEquals("Check out can not be before check in", times.third)
     }
 
     @Test
     fun readTimes_checkOutAtCheckIn_isAllowed() {
-        val times = ParticipationManager.readTimes("2000-01-01 09:30", "2000-01-01 09:30", utc)
+        val times = ParticipantsManager.readTimes("2000-01-01 09:30", "2000-01-01 09:30", utc)
 
         assertEquals(null, times.third)
     }
 
-    // ---------- percent ----------
+    // percent
 
     @Test
     fun percent_roundsAndHandlesNothing() {
@@ -144,7 +142,7 @@ class EventStatisticsTest {
         assertEquals(0, EventStatistics.percent(5, 0))
     }
 
-    // ---------- summarize ----------
+    // summarize
 
     @Test
     fun summarize_nobody_isAllZero() {
@@ -261,7 +259,7 @@ class EventStatisticsTest {
         assertEquals("-", stats.averageCheckIn)
     }
 
-    // ---------- averageTimeOfDay ----------
+    // averageTimeOfDay
 
     @Test
     fun averageTimeOfDay_ignoresWhichDayItIs() {
@@ -278,5 +276,25 @@ class EventStatisticsTest {
     @Test
     fun averageTimeOfDay_padsHoursAndMinutes() {
         assertEquals("09:05", EventStatistics.averageTime(listOf(day + 9 * hour + 5 * minute), utc))
+    }
+
+    // byCourse
+
+    @Test
+    fun byCourse_countsEachCourseOnce() {
+        val people = listOf(
+            person("1", course = "Computer Science"),
+            person("2", course = "Mathematics"),
+            person("3", course = " Computer Science ")
+        )
+
+        assertEquals(mapOf("Computer Science" to 2, "Mathematics" to 1), EventStatistics.byCourse(people))
+    }
+
+    @Test
+    fun byCourse_blankCourse_isCountedAsOther() {
+        val people = listOf(person("1", course = ""), person("2", course = "   "))
+
+        assertEquals(mapOf(EventStatistics.OTHER_COURSE to 2), EventStatistics.byCourse(people))
     }
 }

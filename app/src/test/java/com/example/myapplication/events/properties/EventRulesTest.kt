@@ -60,7 +60,7 @@ class EventRulesTest {
         return result
     }
 
-    // ---------- canEdit and canCancel ----------
+    // canEdit and canCancel
 
     // A draft, a pending and a denied event can be edited, approved events are locked
     @Test
@@ -99,7 +99,7 @@ class EventRulesTest {
         assertFalse(EventRules.canCancel(EventStatus.DRAFT))
     }
 
-    // ---------- cancelling an event that is over ----------
+    // cancelling an event that is over
 
     private fun eventEndingAt(endTime: Long, status: EventStatus = EventStatus.APPROVED): Event {
         return Event(id = "1", startTime = endTime - 2 * hour, endTime = endTime, status = status)
@@ -166,7 +166,7 @@ class EventRulesTest {
         assertFalse(EventRules.canCancel(EventStatus.CANCELLED))
     }
 
-    // ---------- rows of the club's Events page ----------
+    // rows of the club's Events page
 
     @Test
     fun draftEvent_isOnlyInDrafts() {
@@ -209,7 +209,7 @@ class EventRulesTest {
         assertFalse(EventRules.isDenied(cancelled))
     }
 
-    // ---------- isFull ----------
+    // isFull
 
     @Test
     fun oneSpotLeft_isNotFull() {
@@ -233,7 +233,7 @@ class EventRulesTest {
         assertFalse(EventRules.isFull(event("1", capacity = 0, bookedCount = 500)))
     }
 
-    // ---------- search ----------
+    // search
 
     private val chess = event("chess", title = "Chess Night", venue = "Hall A", description = "Bring a board")
     private val hackathon = event("hack", title = "Hackathon", venue = "Lab 3", description = "Build an app")
@@ -275,7 +275,7 @@ class EventRulesTest {
         assertTrue(Filter.search(allEvents, "karaoke") { event -> listOf(event.title, event.venue, event.description) }.isEmpty())
     }
 
-    // ---------- validate ----------
+    // validate
 
     @Test
     fun validEvent_hasNoErrors() {
@@ -384,7 +384,7 @@ class EventRulesTest {
         assertEquals("Each end time must be after its start time", errors[EventField.END])
     }
 
-    // ---------- validateDraft ----------
+    // validateDraft
 
     // everything except the title is still empty
     private val titleOnlyDraft = NewEvent(
@@ -450,5 +450,26 @@ class EventRulesTest {
         )
 
         assertEquals("Add at least one date", errors[EventField.START])
+    }
+
+    // canCancelAt
+
+    @Test
+    fun canCancelAt_pendingOrApprovedBeforeTheEnd_isTrue() {
+        assertTrue(EventRules.canCancelAt(EventStatus.PENDING, 1_000L, 999L))
+        assertTrue(EventRules.canCancelAt(EventStatus.APPROVED, 1_000L, 999L))
+    }
+
+    @Test
+    fun canCancelAt_atOrAfterTheEnd_isFalse() {
+        assertFalse(EventRules.canCancelAt(EventStatus.APPROVED, 1_000L, 1_000L))
+        assertFalse(EventRules.canCancelAt(EventStatus.APPROVED, 1_000L, 1_001L))
+    }
+
+    @Test
+    fun canCancelAt_statusThatCannotBeCancelled_isFalse() {
+        assertFalse(EventRules.canCancelAt(EventStatus.DRAFT, 1_000L, 999L))
+        assertFalse(EventRules.canCancelAt(EventStatus.REJECTED, 1_000L, 999L))
+        assertFalse(EventRules.canCancelAt(EventStatus.CANCELLED, 1_000L, 999L))
     }
 }

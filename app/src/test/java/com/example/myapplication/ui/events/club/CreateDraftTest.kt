@@ -1,8 +1,6 @@
-package com.example.myapplication.events.ui_components
+package com.example.myapplication.ui.events.club
 
 import com.example.myapplication.events.properties.EventField
-import com.example.myapplication.ui.events.club.CreateEventCall
-import com.example.myapplication.ui.events.club.CreateEventViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -54,6 +52,8 @@ class CreateDraftTest {
         viewModel.dispatcher = Dispatchers.Unconfined
         viewModel.saveDraftCall = fakeDraft.call
     }
+
+    // saving a draft
 
     // a draft with only a title is saved, nothing else is filled in
     @Test

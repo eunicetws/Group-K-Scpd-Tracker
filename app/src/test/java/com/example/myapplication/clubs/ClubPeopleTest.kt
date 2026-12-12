@@ -1,8 +1,6 @@
-package com.example.myapplication
+package com.example.myapplication.clubs
 
-import com.example.myapplication.clubs.MemberRules
-import com.example.myapplication.clubs.ClubMembers
-import com.example.myapplication.clubs.MembershipRole
+import com.example.myapplication.Filter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -26,7 +24,7 @@ class ClubPeopleTest {
         return result
     }
 
-    // ---------- ofRole ----------
+    // ofRole
 
     @Test
     fun ofRole_keepsOnlyThatRole() {
@@ -39,7 +37,7 @@ class ClubPeopleTest {
         assertTrue(MemberRules.ofRole(everyone, MembershipRole.ADMIN).isEmpty())
     }
 
-    // ---------- withoutDuplicates ----------
+    // withoutDuplicates
 
     // two membership rows for the same person and role would give the list the same key twice
     @Test
@@ -70,7 +68,7 @@ class ClubPeopleTest {
         assertEquals(2, MemberRules.withoutDuplicates(bothRoles).size)
     }
 
-    // ---------- search ----------
+    // search
 
     @Test
     fun search_findsByName() {
@@ -103,7 +101,7 @@ class ClubPeopleTest {
         assertTrue(Filter.search(everyone, "zzz") { person -> listOf(person.name, person.studentId) }.isEmpty())
     }
 
-    // ---------- sortedByName ----------
+    // sortedByName
 
     @Test
     fun sortedByName_ignoresCapitalLetters() {
@@ -112,7 +110,7 @@ class ClubPeopleTest {
         assertEquals(listOf("u1", "u2", "u3"), uids(sorted))
     }
 
-    // ---------- positionLabel ----------
+    // positionLabel
 
     @Test
     fun positionLabel_namesEachRole() {
@@ -121,7 +119,7 @@ class ClubPeopleTest {
         assertEquals("Admin", MemberRules.positionLabel(MembershipRole.ADMIN))
     }
 
-    // ---------- positionText ----------
+    // positionText
 
     // the position saved in the membership, such as Treasurer
     @Test
@@ -142,7 +140,7 @@ class ClubPeopleTest {
         assertEquals("Treasurer", MemberRules.positionText(alex.copy(position = "  Treasurer ")))
     }
 
-    // ---------- hasRole ----------
+    // hasRole
 
     @Test
     fun hasRole_trueForTheSamePersonAndRole() {
@@ -160,7 +158,7 @@ class ClubPeopleTest {
         assertFalse(MemberRules.hasRole(everyone, "u9", MembershipRole.MEMBER))
     }
 
-    // ---------- studentIdError ----------
+    // studentIdError
 
     @Test
     fun studentIdError_blankAsksForAnId() {
@@ -173,7 +171,7 @@ class ClubPeopleTest {
         assertNull(MemberRules.studentIdError("20619586"))
     }
 
-    // ---------- positionError ----------
+    // positionError
 
     @Test
     fun positionError_blankAsksForAPosition() {
@@ -200,7 +198,7 @@ class ClubPeopleTest {
         )
     }
 
-    // ---------- blockedUntil ----------
+    // blockedUntil
 
     private val malaysia = TimeZone.getTimeZone("Asia/Kuala_Lumpur")
 
@@ -232,7 +230,7 @@ class ClubPeopleTest {
         assertEquals(time(2027, 9, 1, 0), MemberRules.blockedUntil(time(2026, 12, 11), malaysia))
     }
 
-    // ---------- isBlocked and blockedMessage ----------
+    // isBlocked and blockedMessage
 
     @Test
     fun isBlocked_untilTheBlockEnds() {
@@ -255,7 +253,7 @@ class ClubPeopleTest {
         )
     }
 
-    // ---------- president ----------
+    // president
 
     private val president = ClubMembers("p1", "Priya Nair", "20600001", MembershipRole.COMMITTEE, "President", isPresident = true)
     private val treasurer = ClubMembers("p2", "Tom Lee", "20600002", MembershipRole.COMMITTEE, "Treasurer")
@@ -313,5 +311,17 @@ class ClubPeopleTest {
     @Test
     fun positionError_vicePresidentIsAllowed() {
         assertNull(MemberRules.positionError("Vice President"))
+    }
+
+    // unblockDateText
+
+    @Test
+    fun unblockDateText_writesFirstSeptemberOfThatYear() {
+        val zone = TimeZone.getTimeZone("UTC")
+        val calendar = Calendar.getInstance(zone)
+        calendar.clear()
+        calendar.set(2027, Calendar.SEPTEMBER, 1)
+
+        assertEquals("1 September 2027", MemberRules.unblockDateText(calendar.timeInMillis, zone))
     }
 }

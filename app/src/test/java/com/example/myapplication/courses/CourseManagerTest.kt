@@ -1,7 +1,5 @@
-package com.example.myapplication
+package com.example.myapplication.courses
 
-import com.example.myapplication.courses.Course
-import com.example.myapplication.courses.CourseManager
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -11,6 +9,8 @@ class CourseManagerTest {
     private fun course(courseID: String, schoolID: String = "MCOMP"): Course {
         return Course(courseID = courseID, courseName = "Course $courseID", schoolID = schoolID)
     }
+
+    // next course id
 
     // create first course
     @Test

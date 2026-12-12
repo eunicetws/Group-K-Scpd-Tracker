@@ -14,6 +14,8 @@ class EventTimeTest {
     private val end = start + 120 * minute
     private val event = Event(id = "1", startTime = start, endTime = end, status = EventStatus.APPROVED)
 
+    // isApproved
+
     @Test
     fun approvedEvent_isApproved() {
         assertTrue(EventRules.isApproved(event.copy(status = EventStatus.APPROVED)))
@@ -25,6 +27,8 @@ class EventTimeTest {
         assertFalse(EventRules.isApproved(event.copy(status = EventStatus.REJECTED)))
         assertFalse(EventRules.isApproved(event.copy(status = EventStatus.CANCELLED)))
     }
+
+    // upcoming, ongoing and previous
 
     @Test
     fun pendingEvent_isNotInAnySection() {

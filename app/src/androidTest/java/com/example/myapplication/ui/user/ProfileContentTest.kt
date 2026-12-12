@@ -1,4 +1,4 @@
-package com.example.myapplication
+package com.example.myapplication.ui.user
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -11,9 +11,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.example.myapplication.ui.components.LOADING_TEST_TAG
 import com.example.myapplication.ui.theme.MyApplicationTheme
-import com.example.myapplication.ui.user.ProfileContent
 import com.example.myapplication.ui.events.component.SeeAllSection
-import com.example.myapplication.ui.user.ProfileInfo
+import com.example.myapplication.user.ProfileInfo
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +50,8 @@ class ProfileContentTest {
         }
     }
 
+    // loading and errors
+
     @Test
     fun loadingScreen() {
         showProfile(profile = null)
@@ -66,6 +67,8 @@ class ProfileContentTest {
         composeTestRule.onNodeWithText("Could not load profile: offline").assertIsDisplayed()
         composeTestRule.onNodeWithTag(LOADING_TEST_TAG).assertDoesNotExist()
     }
+
+    // details and events
 
     @Test
     fun showsStudentDetails() {

@@ -1,4 +1,4 @@
-package com.example.myapplication.events.ui_components
+package com.example.myapplication.ui.events.club
 
 import com.example.myapplication.Format
 import com.example.myapplication.events.properties.EventField
@@ -6,8 +6,6 @@ import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.properties.FileKind
 import com.example.myapplication.events.properties.FileUpload
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.ui.events.club.CreateEventCall
-import com.example.myapplication.ui.events.club.CreateEventViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -85,6 +83,8 @@ class CreateEventViewModelTest {
         vm.setEpf(FileUpload(FileKind.EPF, "epf.pdf", "application/pdf", ""))
     }
 
+    // submit
+
     @Test fun invalidForm_showsErrorsAndNeverCallsTheServer() {
         vm.submit("club1")
         assertEquals(0, fake.calls)
@@ -134,6 +134,8 @@ class CreateEventViewModelTest {
         vm.submit("club1")
         assertEquals(1, fake.calls)
     }
+
+    // errors and dates
 
     @Test fun editingAField_clearsOnlyThatFieldsError() {
         vm.submit("club1")

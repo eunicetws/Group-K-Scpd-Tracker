@@ -8,6 +8,8 @@ import org.junit.Test
 
 class SessionRulesTest {
 
+    // sessionCheckFor
+
     @Test
     fun permissionDenied_isInvalid() {
         assertEquals(SessionCheck.INVALID, SessionRules.sessionCheckFor("PERMISSION_DENIED"))
@@ -42,6 +44,8 @@ class SessionRulesTest {
     fun noCode_isUnreachable() {
         assertEquals(SessionCheck.UNREACHABLE, SessionRules.sessionCheckFor(null))
     }
+
+    // readText
 
     @Test
     fun sessionId_isRead() {
@@ -79,6 +83,8 @@ class SessionRulesTest {
         assertNull(SessionRules.readText(mapOf("clubId" to null), SessionRules.CLUB_ID))
     }
 
+    // readRole
+
     @Test
     fun studentRole_isRead() {
         assertEquals(Role.STUDENT, SessionRules.readRole(mapOf("role" to "STUDENT")))
@@ -99,6 +105,8 @@ class SessionRulesTest {
         assertNull(SessionRules.readRole(mapOf("role" to "ADMIN")))
     }
 
+    // readText for a rotated session
+
     @Test
     fun rotatedId_isRead() {
         assertEquals("new456", SessionRules.readText(mapOf("newSessionId" to "new456"), SessionRules.NEW_SESSION_ID))
@@ -108,6 +116,8 @@ class SessionRulesTest {
     fun noRotatedId_isNull() {
         assertNull(SessionRules.readText(mapOf("valid" to true), SessionRules.NEW_SESSION_ID))
     }
+
+    // readAccessToken
 
     @Test
     fun accessToken_isRead() {

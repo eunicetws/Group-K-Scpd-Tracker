@@ -1,11 +1,9 @@
-package com.example.myapplication.events.ui_components
+package com.example.myapplication.events
 
 import com.example.myapplication.Format
 import com.example.myapplication.events.properties.EventField
-import com.example.myapplication.events.EventForm
 import com.example.myapplication.events.properties.EventFormInput
 import com.example.myapplication.events.properties.EventFormResult
-import com.example.myapplication.events.EventMedia
 import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventSession
 import com.example.myapplication.events.properties.FileKind
@@ -56,6 +54,8 @@ class CreateEventTest {
         return result.event
     }
 
+    // target participants
+
     @Test
     fun targetParticipants() {
         val withoutTarget = checkForm(validForm.copy(targetParticipants = ""))
@@ -67,6 +67,8 @@ class CreateEventTest {
         val bad = checkForm(validForm.copy(targetParticipants = "lots"))
         assertTrue(bad.errors.containsKey(EventField.TARGET_PARTICIPANTS))
     }
+
+    // posters
 
     @Test
     fun linkOrBase64() {
@@ -138,6 +140,8 @@ class CreateEventTest {
         return EventSession(startTime, endTime)
     }
 
+    // dates
+
     @Test
     fun datesSetStartAndEnd() {
         val first = session("2099-10-24 12:00", "2099-10-24 13:00")
@@ -199,6 +203,8 @@ class CreateEventTest {
         assertEquals(earlier, viewModel.ui.form.sessions[0])
     }
 
+    // points, category and EPF
+
     @Test
     fun blankPointsMeansNoScpd() {
         val event = validEvent(validForm.copy(points = ""))
@@ -244,6 +250,8 @@ class CreateEventTest {
         assertEquals("Upload the EPF", viewModel.ui.errors[EventField.EPF])
     }
 
+    // one date with times
+
     @Test
     fun oneDateWithTimes() {
         val day = Format.toFormattedDate("2099-10-24 00:00", utc)
@@ -282,6 +290,8 @@ class CreateEventTest {
     }
 
     private val epfFile = FileUpload(FileKind.EPF, "epf.pdf", "application/pdf", "")
+
+    // rules for sending an event
 
     @Test
     fun rulesAcceptValidEvent() {

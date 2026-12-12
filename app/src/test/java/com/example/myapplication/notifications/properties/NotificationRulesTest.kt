@@ -13,7 +13,7 @@ class NotificationRulesTest {
     // A fixed time zone, so the tests give the same answer on every computer
     private val utc = TimeZone.getTimeZone("UTC")
 
-    // ---------- newestFirst ----------
+    // newestFirst
 
     @Test
     fun newestFirst_putsTheNewestFirst() {
@@ -41,7 +41,7 @@ class NotificationRulesTest {
         assertTrue(NotificationRules.newestFirst(emptyList()).isEmpty())
     }
 
-    // ---------- timeText ----------
+    // timeText
 
     @Test
     fun timeText_afternoon_showsPm() {

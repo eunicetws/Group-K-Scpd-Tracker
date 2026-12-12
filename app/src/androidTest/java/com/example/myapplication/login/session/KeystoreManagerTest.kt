@@ -1,8 +1,7 @@
-package com.example.myapplication
+package com.example.myapplication.login.session
 
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.example.myapplication.login.session.KeystoreManager
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -17,6 +16,8 @@ class KeystoreManagerTest {
     fun tearDown() {
         KeystoreManager.deleteKey()
     }
+
+    // encrypt and decrypt
 
     @Test
     fun encryptThenDecrypt_givesTheSameText() {
@@ -38,6 +39,8 @@ class KeystoreManagerTest {
         assertEquals("session-abc-123", KeystoreManager.decrypt(first))
         assertEquals("session-abc-123", KeystoreManager.decrypt(second))
     }
+
+    // text that can not be decrypted
 
     @Test
     fun rubbishText_isNull() {

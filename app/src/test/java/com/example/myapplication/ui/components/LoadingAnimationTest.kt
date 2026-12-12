@@ -1,11 +1,12 @@
-package com.example.myapplication
+package com.example.myapplication.ui.components
 
-import com.example.myapplication.ui.components.LoadingAnimation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LoadingAnimationTest {
+
+    // loading animation
 
     @Test
     fun animalLoops() { // duck loop to goose then back

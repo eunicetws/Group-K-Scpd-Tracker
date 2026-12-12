@@ -1,10 +1,6 @@
-package com.example.myapplication.events
+package com.example.myapplication.events.properties
 
-import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.properties.EventRules
-import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.properties.Participants
-import com.example.myapplication.events.ParticipationManager
+import com.example.myapplication.events.ParticipantsManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,10 +15,14 @@ class ParticipationTest {
     private val signedUp = Participants(uid = "user1", eventId = "event1", attended = false)
     private val attended = Participants(uid = "user1", eventId = "event1", attended = true)
 
+    // participationId
+
     @Test
     fun participationId_isEventThenUser() {
-        assertEquals("event1_user1", ParticipationManager.participationId("event1", "user1"))
+        assertEquals("event1_user1", ParticipantsManager.participationId("event1", "user1"))
     }
+
+    // registered and previously joined
 
     @Test
     fun beforeEnd_isStillRegistered() {
@@ -54,6 +54,8 @@ class ParticipationTest {
         assertFalse(EventRules.isStillRegistered(other, event, start))
         assertFalse(EventRules.isPreviouslyJoined(other, event, end))
     }
+
+    // isNotEnded
 
     @Test
     fun approvedAndNotEnded_isNotEnded() {

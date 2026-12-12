@@ -56,7 +56,7 @@ class ClubStatisticsTest {
         return Participants(uid = uid, eventId = eventId, attended = true)
     }
 
-    // ---------- buildEventStats ----------
+    // buildEventStats
 
     // attendance is not taken in the app yet, so a sign-up is what counts
     @Test
@@ -133,7 +133,7 @@ class ClubStatisticsTest {
         assertEquals("done", stats[0].event.id)
     }
 
-    // ---------- inMonth and inYear ----------
+    // inMonth and inYear
 
     @Test
     fun inMonth_keepsOnlyThatMonth() {
@@ -180,7 +180,7 @@ class ClubStatisticsTest {
         assertEquals(2, year2000.size)
     }
 
-    // ---------- percent ----------
+    // percent
 
     @Test
     fun percent_roundsToAWholeNumber() {
@@ -195,7 +195,7 @@ class ClubStatisticsTest {
         assertEquals(0, ClubStatistics.percent(3, 0))
     }
 
-    // ---------- summarize ----------
+    // summarize
 
     @Test
     fun summarize_noEvents_isAllZero() {
@@ -272,7 +272,7 @@ class ClubStatisticsTest {
         return stat.event.id
     }
 
-    // ---------- participantsByActivityType ----------
+    // participantsByActivityType
 
     @Test
     fun participantsByActivityType_addsUpEachType() {
@@ -302,7 +302,7 @@ class ClubStatisticsTest {
         assertTrue(totals.isEmpty())
     }
 
-    // ---------- formatAverage ----------
+    // formatAverage
 
     @Test
     fun formatAverage_wholeNumberHasNoDecimal() {

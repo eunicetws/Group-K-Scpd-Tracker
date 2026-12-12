@@ -1,8 +1,5 @@
-package com.example.myapplication
+package com.example.myapplication.clubs
 
-import com.example.myapplication.clubs.Membership
-import com.example.myapplication.clubs.MembershipManager
-import com.example.myapplication.clubs.MembershipRole
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -12,7 +9,7 @@ class MembershipDocumentTest {
 
     private val uid = "2zdU5kOBZMNmLInsHbvzgfgaPB82"
 
-    // ---------- the fields are all there ----------
+    // the fields are all there
 
     @Test
     fun allFields_areUsedAsTheyAre() {
@@ -26,7 +23,7 @@ class MembershipDocumentTest {
         assertEquals(Membership(uid, "club4", MembershipRole.COMMITTEE), membership)
     }
 
-    // ---------- a field is missing, so the document id is used ----------
+    // a field is missing, so the document id is used
 
     @Test
     fun noFields_areReadFromTheDocumentId() {
@@ -103,7 +100,7 @@ class MembershipDocumentTest {
         assertEquals(Membership(uid, "computer_science", MembershipRole.COMMITTEE), membership)
     }
 
-    // ---------- not enough to know who it is ----------
+    // not enough to know who it is
 
     @Test
     fun documentIdOfAnotherForm_withNoFields_isNull() {
@@ -115,7 +112,7 @@ class MembershipDocumentTest {
         assertNull(MembershipManager.membershipFromDocument("club4_" + uid + "_OWNER", uid, "club4", "OWNER"))
     }
 
-    // ---------- the position ----------
+    // the position
 
     @Test
     fun positionField_isRead() {
@@ -155,7 +152,7 @@ class MembershipDocumentTest {
         assertEquals("Treasurer", membership?.position)
     }
 
-    // ---------- roleFromName ----------
+    // roleFromName
 
     @Test
     fun roleFromName_ignoresCapitalLettersAndSpaces() {

@@ -12,6 +12,8 @@ class ClubDetailsRulesTest {
     // "Hello" as base64, standing in for a picked image
     private val base64Image = "SGVsbG8="
 
+    // logo link
+
     @Test
     fun descriptionAndHttpsLogo_areAllowed() {
         assertNull(ClubRules.detailsError("We play music", "https://example.com/logo.png"))
@@ -56,6 +58,8 @@ class ClubDetailsRulesTest {
         // = in the middle
         assertEquals(logoMessage, ClubRules.detailsError("We play music", "SG=sbG8="))
     }
+
+    // description length
 
     @Test
     fun blankDescription_isAllowed() {
