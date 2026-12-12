@@ -70,7 +70,7 @@ object PhoneNotifications {
         val openApp = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.icon_bell)
-            .setContentTitle("sCPD")
+            .setContentTitle("s-CPD")
             .setContentText(message)
             .setContentIntent(openApp)
             .setAutoCancel(true)
