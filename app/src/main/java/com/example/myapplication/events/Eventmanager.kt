@@ -1,5 +1,6 @@
 package com.example.myapplication.events
 
+import com.google.firebase.firestore.Source
 import com.example.myapplication.events.properties.withSessionDates
 import com.example.myapplication.events.properties.EventRules
 import android.util.Base64
@@ -299,10 +300,10 @@ object EventManager {
      * @return The club's events.
      * @throws Exception If the Firestore request fails.
      */
-    suspend fun getClubEvents(clubId: String): List<Event> {
+    suspend fun getClubEvents(clubId: String, source: Source = Source.DEFAULT): List<Event> {
         val snapshot = db.collection(EVENTS)
             .whereEqualTo("clubId", clubId)
-            .get()
+            .get(source)
             .await()
         return toEvents(snapshot.documents)
     }
