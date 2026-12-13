@@ -3,6 +3,8 @@ Attendance cloud functions.
 
 - getQrCodes: committee only. Sends the codes the QR shows. The secret never leaves the server.
 - findByCode: finds the event a typed code belongs to.
+- createProjectorLink: committee only. Makes a code that lets a laptop show an event's QR.
+- getProjectorCodes: the web page (web/index.html) gets the next QR codes with that code, without logging in.
 - registerDevice: saves the public key of the phone a student records attendance with.
 - submitAttendance: checks signed scans and records check in and check out.
 - deleteOldKeys: runs once a day and deletes the secrets of events that ended more than 4 months ago.
@@ -22,6 +24,10 @@ const AFTER_END_MILLIS = 60 * 60 * 1000; // they last this long after the event 
 const LEAST_MILLIS = 5 * 60 * 1000; // after that a few minutes at a time
 const MOST_MILLIS = 24 * 60 * 60 * 1000;
 const MAXIMUM_RECORDS = 50;
+// A laptop code is long, so it can not be guessed, and stops working after a few hours
+const LINK_LENGTH = 8;
+const LINK_MILLIS = 12 * 60 * 60 * 1000;
+const LINK_BATCH_MILLIS = 2 * 60 * 1000; // the page asks again well before these run out
 
 module.exports = ({ onCall, onSchedule, HttpsError, db, FieldValue, Timestamp, region, checkCommittee }) => {
 
@@ -69,18 +75,65 @@ module.exports = ({ onCall, onSchedule, HttpsError, db, FieldValue, Timestamp, r
     const from = Math.max(now, event.startTime - rules.OPEN_BEFORE_MILLIS);
     const until = Math.max(Math.min(event.endTime + AFTER_END_MILLIS, from + MOST_MILLIS), from + LEAST_MILLIS);
 
-    const { secret } = await secretFor(event.eventId);
+    return { ...(await codesBetween(event.eventId, from, until)), serverTime: now };
+  });
+
+  // The check in and check out codes of every slot between two times, one after another
+  async function codesBetween(eventId, from, until) {
+    const { secret } = await secretFor(eventId);
     const startSlot = Math.floor(from / rules.SLOT_MILLIS);
     const endSlot = Math.floor(until / rules.SLOT_MILLIS);
     const codes = {};
     for (const purpose of rules.PURPOSES) {
       let text = "";
       for (let slot = startSlot; slot <= endSlot; slot++) {
-        text += rules.codeFor(secret, event.eventId, purpose, slot);
+        text += rules.codeFor(secret, eventId, purpose, slot);
       }
       codes[purpose] = text;
     }
-    return { startSlot, codes, serverTime: now };
+    return { startSlot, codes };
+  }
+
+  // Only the hash of a laptop code is stored, so reading the collection does not give the code
+  const linkRef = (code) => db.collection("projector_links")
+    .doc(crypto.createHash("sha256").update(code).digest("hex"));
+
+  const createProjectorLink = onCall({ region }, async (request) => {
+    const uid = requireAuth(request);
+    const event = await approvedEvent(request.data && request.data.eventId);
+    await checkCommittee(uid, event.clubId);
+
+    const now = Date.now();
+    if (rules.phase(now, event.startTime, event.endTime) === "ENDED") {
+      throw new HttpsError("failed-precondition", "Event has ended");
+    }
+    let code = "";
+    for (let i = 0; i < LINK_LENGTH; i++) {
+      code += rules.ALPHABET[crypto.randomInt(rules.ALPHABET.length)];
+    }
+    await linkRef(code).set({
+      eventId: event.eventId,
+      createdBy: uid,
+      expiresAt: Timestamp.fromMillis(now + LINK_MILLIS),
+    });
+    return { code };
+  });
+
+  // No login: having the code is what allows it, and it only gives the codes of the next two minutes
+  const getProjectorCodes = onCall({ region }, async (request) => {
+    const code = String((request.data && request.data.code) || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const wrong = new HttpsError("failed-precondition", "That code is wrong or has expired");
+    if (code.length !== LINK_LENGTH) throw wrong;
+    const link = await linkRef(code).get();
+    if (!link.exists || link.get("expiresAt").toMillis() < Date.now()) throw wrong;
+
+    const event = await approvedEvent(link.get("eventId"));
+    const now = Date.now();
+    const phase = rules.phase(now, event.startTime, event.endTime);
+    const snap = await db.collection("events").doc(event.eventId).get();
+    const answer = { eventId: event.eventId, title: snap.get("title") || "", phase, serverTime: now };
+    if (phase !== "OPEN") return answer;
+    return { ...answer, ...(await codesBetween(event.eventId, now - rules.SLOT_MILLIS, now + LINK_BATCH_MILLIS)) };
   });
 
   // A typed code names no event, so every event open now is checked for it
@@ -256,5 +309,5 @@ module.exports = ({ onCall, onSchedule, HttpsError, db, FieldValue, Timestamp, r
     }
   });
 
-  return { deleteOldKeys, getQrCodes, findByCode, registerDevice, submitAttendance };
+  return { deleteOldKeys, createProjectorLink, getProjectorCodes, getQrCodes, findByCode, registerDevice, submitAttendance };
 };

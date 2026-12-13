@@ -52,7 +52,8 @@ object ScanManager {
     }
 
     /**
-     * Sends a signed scan, or keeps it for later without signal. A refused one is kept for the history.
+     * Sends a signed scan, or keeps it for later without signal. A refused one is kept for the history. Before a
+     * check out, waiting scans are sent first, so its check in is not overtaken and refused.
      *
      * @param context Used to check for signal and to schedule the upload.
      * @param scan The signed scan.
@@ -60,6 +61,11 @@ object ScanManager {
      */
     suspend fun send(context: Context, scan: SavedScan): Sent {
         if (!hasSignal(context)) {
+            ScanQueue.add(context, scan)
+            return Sent(true, "No signal. Saved as Pending, it will be sent later")
+        }
+        if (scan.record.purpose == Purpose.OUT && !ScanQueue.send(context, scan.record.studentId)) {
+            // The check in could not be sent yet, this one waits behind it
             ScanQueue.add(context, scan)
             return Sent(true, "No signal. Saved as Pending, it will be sent later")
         }

@@ -4,6 +4,15 @@
  */
 package com.example.myapplication.ui.attendance.club
 
+import com.example.myapplication.ui.theme.SmallTitleStyle
+import com.example.myapplication.ui.theme.LightBlue
+import com.example.myapplication.ui.theme.BodyStyle
+import com.example.myapplication.attendance.AttendanceApi
+import com.google.firebase.FirebaseApp
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -135,8 +144,50 @@ fun AttendanceTab(event: Event, modifier: Modifier = Modifier, onBack: () -> Uni
                 modifier = Modifier.weight(1f),
                 backupVisible = codeVisible,
                 onToggleBackup = { codeVisible = !codeVisible },
-                showQr = online
+                showQr = online,
+                below = { ShowOnLaptop(event.id) }
             )
+        }
+    }
+}
+
+/**
+ * One button that gets a code for showing the QR on a laptop, then where to type it.
+ *
+ * @param eventId Id of the event.
+ */
+@Composable
+private fun ShowOnLaptop(eventId: String) {
+    val scope = rememberCoroutineScope()
+    var linkCode by remember(eventId) { mutableStateOf("") }
+    var problem by remember(eventId) { mutableStateOf("") }
+    var asking by remember(eventId) { mutableStateOf(false) }
+
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = 2.dp, color = LightBlue)
+        if (linkCode.isEmpty()) {
+            Button(
+                enabled = !asking,
+                onClick = {
+                    asking = true
+                    problem = ""
+                    scope.launch {
+                        try {
+                            linkCode = AttendanceApi.createProjectorLink(eventId)
+                        } catch (e: Exception) {
+                            problem = e.message ?: "Could not get a code"
+                        }
+                        asking = false
+                    }
+                }
+            ) { Text(if (asking) "Getting a code…" else "Show on laptop") }
+            Note(problem)
+        } else {
+            Text("On the laptop, open", style = BodyStyle)
+            Text(FirebaseApp.getInstance().options.projectId + ".web.app", style = SmallTitleStyle)
+            Spacer(Modifier.height(8.dp))
+            Text("and type", style = BodyStyle)
+            Text(linkCode, style = PageTitleStyle)
         }
     }
 }
