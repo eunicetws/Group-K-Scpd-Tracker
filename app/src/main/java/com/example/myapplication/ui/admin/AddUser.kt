@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.admin
 
+import com.example.myapplication.clubs.MemberRules
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -22,9 +23,22 @@ import com.example.myapplication.courses.Course
 import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.courses.SchoolManager
 import com.example.myapplication.courses.School
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.login.authentication.AuthManager
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.launch
 
+/**
+ * Admin page for creating a user with a name, email, password, school, course, year, library number and club.
+ * A user given a club is on its committee and needs a position. Only here can someone be made President,
+ * the club's president is the only committee member who can change its members and positions.
+ *
+ * The school, course and club fields are searchable dropdowns.
+ * The courses are loaded only for the chosen school.
+ * The user is created through the authentication manager.
+ *
+ * @param modifier Modifier applied to the page.
+ * @return Nothing. This function draws the page.
+ */
 @Composable
 fun AddUser(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -42,6 +56,8 @@ fun AddUser(modifier: Modifier = Modifier) {
     var clubId by rememberSaveable { mutableStateOf<String?>(null) }
     var clubSearch by rememberSaveable { mutableStateOf("") }
     var clubDropdown by remember { mutableStateOf(false) }
+    // The committee position in the club, only the admin can make someone President
+    var position by rememberSaveable { mutableStateOf("") }
     val noneChosen = clubSearch.trim().equals("None", ignoreCase = true)
     var searchText = clubSearch.trim()
     if (noneChosen) {
@@ -81,6 +97,21 @@ fun AddUser(modifier: Modifier = Modifier) {
         }
     }
 
+    val scope = rememberCoroutineScope()
+
+    /**
+     * Loads the active courses of the chosen school into the course dropdown.
+     */
+    fun loadCourses() {
+        scope.launch {
+            try {
+                schoolCourses = CourseManager.getCourse(schoolID = schoolCode, activeFilter = true)
+            } catch (e: Exception) {
+                message = "Could not load courses: " + e.message
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         AuthManager.getClubs { list, error ->
             clubs = list
@@ -88,11 +119,10 @@ fun AddUser(modifier: Modifier = Modifier) {
                 message = "Could not load clubs: $error"
             }
         }
-        SchoolManager.getSchools(activeFilter = true) { list, error ->
-            schools = list
-            if (error != null) {
-                message = "Could not load schools: $error"
-            }
+        try {
+            schools = SchoolManager.getSchools(activeFilter = true)
+        } catch (e: Exception) {
+            message = "Could not load schools: " + e.message
         }
     }
 
@@ -206,12 +236,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                         courseSearch = newSearch
                         courseId = null
                         if (!courseDropdown) {
-                            CourseManager.getCourse(schoolID = schoolCode, activeFilter = true) { list, error ->
-                                schoolCourses = list
-                                if (error != null) {
-                                    message = "Could not load courses: $error"
-                                }
-                            }
+                            loadCourses()
                         }
                         courseDropdown = true
                     },
@@ -229,12 +254,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                             if (courseDropdown) {
                                 courseDropdown = false
                             } else {
-                                CourseManager.getCourse(schoolID = schoolCode, activeFilter = true) { list, error ->
-                                    schoolCourses = list
-                                    if (error != null) {
-                                        message = "Could not load courses: $error"
-                                    }
-                                }
+                                loadCourses()
                                 courseDropdown = true
                             }
                         }, enabled = schoolCode != null) {
@@ -383,6 +403,17 @@ fun AddUser(modifier: Modifier = Modifier) {
                 }
             }
 
+            // A committee member needs a position, and President makes them the club's president
+            if (clubId != null) {
+                OutlinedTextField(
+                    value = position,
+                    onValueChange = { text -> position = text },
+                    label = { Text("Position") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             Button(
                 onClick = {
                     if (name.isBlank() || email.isBlank() || password.isEmpty()) {
@@ -405,6 +436,15 @@ fun AddUser(modifier: Modifier = Modifier) {
                         message = "Library number is too long"
                         return@Button
                     }
+                    var committeePosition = ""
+                    if (clubId != null) {
+                        val positionError = MemberRules.positionError(position)
+                        if (positionError != null) {
+                            message = positionError
+                            return@Button
+                        }
+                        committeePosition = position.trim()
+                    }
                     saving = true
                     message = "Creating user..."
 
@@ -417,7 +457,8 @@ fun AddUser(modifier: Modifier = Modifier) {
                         school = schoolCode,
                         course = courseId,
                         year = year.toIntOrNull(),
-                        libNum = libNum.toIntOrNull()
+                        libNum = libNum.toIntOrNull(),
+                        position = committeePosition
                     ) { success, result ->
                         saving = false
                         if (success) {
@@ -433,6 +474,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                             libNum = ""
                             clubId = null
                             clubSearch = ""
+                            position = ""
                         } else {
                             message = "Failed: $result"
                         }
@@ -450,6 +492,11 @@ fun AddUser(modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Android Studio preview of the AddUser page.
+ *
+ * @return Nothing. This function draws the preview.
+ */
 @Preview(showSystemUi = true)
 @Composable
 fun AddUserPreview() {

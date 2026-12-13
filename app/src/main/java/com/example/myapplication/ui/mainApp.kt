@@ -1,53 +1,71 @@
+/*
+ * The logged-in app and the logged-out app: the bottom bar, the page of each tab, and the pages opened on top of a tab.
+ * Used by MainActivity once the login has been checked.
+ */
 package com.example.myapplication.ui
 
+import android.util.Log
+import com.example.myapplication.ui.components.DelayedLoading
+import androidx.compose.runtime.DisposableEffect
+import com.example.myapplication.clubs.ClubManager
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.material3.Scaffold
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.ui.events.ClubEventDetailsPageFirebase
-import com.example.myapplication.ui.events.ClubEventsPageFirebase
+import com.example.myapplication.ui.events.club.ClubEventDetailsPageFirebase
+import com.example.myapplication.ui.events.club.ClubEventsPageFirebase
 import com.example.myapplication.ui.theme.White
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.myapplication.ui.clubs.ClubsViewModel
-import com.example.myapplication.ui.clubs.ViewAllClubsPage
+import com.example.myapplication.ui.club.student.ViewAllClubsPage
 import com.example.myapplication.Role
 import com.example.myapplication.ui.components.ComingSoon
 import com.example.myapplication.ui.components.LoginRequired
 import com.example.myapplication.ui.components.Offline
 import com.example.myapplication.login.rememberIsOnline
-import com.example.myapplication.ui.events.CreateEventPageFirebase
+import com.example.myapplication.ui.events.club.CreateEventPageFirebase
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.ui.clubs.Club
+import com.example.myapplication.clubs.properties.Club
 import androidx.compose.ui.platform.LocalContext
-import com.example.myapplication.login.AuthManager
-import com.example.myapplication.memberships.MembershipManager
+import com.example.myapplication.login.authentication.AuthManager
+import com.example.myapplication.clubs.MembershipManager
 import com.example.myapplication.notifications.AppNotificationManager
 import com.example.myapplication.notifications.EventReminders
 import com.example.myapplication.notifications.PhoneNotifications
-import com.example.myapplication.notifications.ReminderRules
+import com.example.myapplication.notifications.properties.ReminderRules
 import com.example.myapplication.ui.components.MessagePopup
 import com.example.myapplication.ui.notifications.NotificationsPageFirebase
-import com.google.firebase.firestore.ListenerRegistration
-import com.example.myapplication.ui.events.DiscoverPageFirebase
-import com.example.myapplication.ui.clubs.ClubPageFirebase
-import com.example.myapplication.ui.clubs.ClubEditPage
-import com.example.myapplication.ui.clubs.ClubMembersPageFirebase
-import com.example.myapplication.ui.clubs.ClubStatisticsPageFirebase
+import com.example.myapplication.ui.events.student.DiscoverPageFirebase
+import com.example.myapplication.ui.club.student.ClubPageFirebase
+import com.example.myapplication.ui.club.committee.ClubEditPage
+import com.example.myapplication.ui.club.committee.ClubMembersPageFirebase
+import com.example.myapplication.ui.club.committee.ClubStatisticsPageFirebase
 import com.example.myapplication.ui.user.ViewAsSection
-import com.example.myapplication.ui.events.EventDetailsPageFirebase
+import com.example.myapplication.ui.events.student.EventDetailsPageFirebase
 import com.example.myapplication.ui.user.Profile
 import com.example.myapplication.ui.calendar.CalendarPage
 import com.example.myapplication.ui.calendar.CalendarViewModel
 
-//The logged-in app, bottom nav bar shared by every tab, and the page for the selected tab
+/**
+ * The logged-in app: the student app or the committee app, chosen by the role. It also sets the reminders of the
+ * events the student signed up for again, and shows each new reminder as a pop-up while the app is open.
+ *
+ * @param role The role the user is acting as, which decides the footer and the pages.
+ * @param clubId The club the committee member is acting for, or null for a student.
+ * @param startOnClubTab True to open the committee app on the Club tab, after switching to Committee.
+ * @param onSignOut Called after the user signs out on the Profile page.
+ * @param onRoleChange Called with the new role and club after View As switched them.
+ */
 @Composable
 fun MainApp(
     role: Role,
     clubId: String? = null,
+    startOnClubTab: Boolean = false,
     onSignOut: () -> Unit = {},
     onRoleChange: (Role, String?) -> Unit = { _, _ -> }
 ) {
@@ -56,21 +74,24 @@ fun MainApp(
     var popup by remember { mutableStateOf<String?>(null) }
 
     //Set reminders again for signed-up events, and show new event reminders as a pop-up while the app is open
+    LaunchedEffect(Unit) {
+        val user = AuthManager.currentUser
+        if (user != null && !PhoneNotifications.needsPermission(context)) {
+            EventReminders.scheduleAll(context, user.uid)
+        }
+    }
     DisposableEffect(Unit) {
         val user = AuthManager.currentUser
-        var listener: ListenerRegistration? = null
+        var stopListening: () -> Unit = {}
         if (user != null) {
-            if (!PhoneNotifications.needsPermission(context)) {
-                EventReminders.scheduleAll(context, user.uid)
-            }
-            listener = AppNotificationManager.listenForNew(user.uid) { notification ->
+            stopListening = AppNotificationManager.listenForNew(user.uid) { notification ->
                 if (!ReminderRules.isError(notification)) {
                     popup = notification
                 }
             }
         }
         onDispose {
-            listener?.remove()
+            stopListening()
         }
     }
 
@@ -89,16 +110,27 @@ fun MainApp(
         CommitteeApp(
             role = role,
             clubId = clubId,
+            startOnClubTab = startOnClubTab,
             online = online,
             popup = popup,
             onClosePopup = { popup = null },
-            onSignOut = onSignOut,
             onRoleChange = onRoleChange
         )
     }
 }
 
-//The student app, its own footer (discover, calendar, scan, clubs, profile) and the page for the selected tab
+/**
+ * The student app: its own footer (Discover, Calendar, Scan, Clubs, Profile) and the page of the selected tab.
+ * Without internet only the Scan tab works, the other tabs show the offline page.
+ *
+ * @param role The role the user is acting as.
+ * @param clubId The club saved with the session, or null.
+ * @param online True while the phone is online.
+ * @param popup The reminder to show as a pop-up, or null for none.
+ * @param onClosePopup Called when the pop-up is closed.
+ * @param onSignOut Called after the user signs out on the Profile page.
+ * @param onRoleChange Called with the new role and club after View As switched them.
+ */
 @Composable
 private fun StudentApp(
     role: Role,
@@ -113,7 +145,7 @@ private fun StudentApp(
 
     val discoverPage: @Composable () -> Unit = { DiscoverTab() }
     val calendarPage: @Composable () -> Unit = { CalendarTab() }
-    val scanPage: @Composable () -> Unit = { ComingSoon("Check In") }
+    val scanPage: @Composable () -> Unit = { AttendancePage() }
     val clubsPage: @Composable () -> Unit = { ClubsTab() }
     val profilePage: @Composable () -> Unit = { ProfileTab(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut) }
 
@@ -144,18 +176,36 @@ private fun StudentApp(
     }
 }
 
-//The committee app, its own footer (events, calendar, committee and members, statistics, club) and the page for the selected tab
+/**
+ * The committee app: its own footer (Events, Calendar, Members, Statistics, Club) and the page of the selected tab.
+ * Without internet only Scan Attendance works. An approved event has its own footer, and while one is open this
+ * footer is hidden.
+ *
+ * @param role The role the user is acting as.
+ * @param clubId The club the committee member is acting for.
+ * @param startOnClubTab True to open on the Club tab, after switching to Committee. Otherwise it opens on Events.
+ * @param online True while the phone is online.
+ * @param popup The reminder to show as a pop-up, or null for none.
+ * @param onClosePopup Called when the pop-up is closed.
+ * @param onRoleChange Called with the new role and club after View As switched them.
+ */
 @Composable
 private fun CommitteeApp(
     role: Role,
     clubId: String?,
+    startOnClubTab: Boolean,
     online: Boolean,
     popup: String?,
     onClosePopup: () -> Unit,
-    onSignOut: () -> Unit,
     onRoleChange: (Role, String?) -> Unit
 ) {
-    var tab by rememberSaveable { mutableStateOf(CommitteeTab.Events) }
+    // After switching to Committee the user lands on the club's page
+    var tab by rememberSaveable {
+        mutableStateOf(if (startOnClubTab) CommitteeTab.Club else CommitteeTab.Events)
+    }
+
+    // Offline, Scan Attendance opens the attendance page. Back, or coming online, returns to the committee pages
+    var scanningOffline by remember { mutableStateOf(false) }
 
     // An approved event has its own footer, and asks for this one to be hidden while the event is open
     var footerHidden by remember { mutableStateOf(false) }
@@ -171,8 +221,11 @@ private fun CommitteeApp(
             contentWindowInsets = WindowInsets(0, 0, 0, 0)
         ) { padding ->
             Box(Modifier.padding(padding).fillMaxSize()) {
-                if (!online) {
-                    Offline()
+                if (!online && scanningOffline) {
+                    BackHandler { scanningOffline = false }
+                    AttendancePage()
+                } else if (!online) {
+                    Offline(onScanAttendance = { scanningOffline = true })
                 } else if (tab == CommitteeTab.Events) {
                     CommitteeEventsTab(clubId = clubId)
                 } else if (tab == CommitteeTab.Calendar) {
@@ -194,7 +247,7 @@ private fun CommitteeApp(
 }
 
 /**
- * Club tab is the club's own page, the same as the page students see, with Edit for its committee and
+ * Club tab is the club's own page, the same as the page students see, with Edit for the club's president and
  * the View As switch at the end. Edit opens the edit page on top, and an event opens its committee page.
  *
  * @param role Role in the club.
@@ -205,6 +258,23 @@ private fun CommitteeApp(
 private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, String?) -> Unit) {
     var editingClub by remember { mutableStateOf<Club?>(null) }
     var openedEvent by remember { mutableStateOf<Event?>(null) }
+    // Only the club's president (isPresident on their committee membership) can edit the club's details
+    var isPresident by remember { mutableStateOf(false) }
+    // True while View As asks the server to switch role or club, which shows the loading screen
+    var switching by remember { mutableStateOf(false) }
+
+    LaunchedEffect(clubId) {
+        Log.d("SwitchClub", "5. Club tab is showing $clubId")
+        isPresident = false
+        val uid = AuthManager.currentUserId()
+        if (uid != null && clubId != null) {
+            try {
+                isPresident = MembershipManager.isPresidentOf(uid, clubId)
+            } catch (e: Exception) {
+                print("Error: $e")
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         if (clubId == null) {
@@ -215,9 +285,17 @@ private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, S
                     clubId = clubId,
                     showBack = false,
                     canEdit = true,
+                    showEdit = isPresident,
                     onEdit = { club -> editingClub = club },
                     onEventClick = { event, _ -> openedEvent = event },
-                    footer = { ViewAsSection(role = role, clubId = clubId, onRoleChange = onRoleChange) }
+                    footer = {
+                        ViewAsSection(
+                            role = role,
+                            clubId = clubId,
+                            onRoleChange = onRoleChange,
+                            onSwitchingChange = { isSwitching -> switching = isSwitching }
+                        )
+                    }
                 )
             }
         }
@@ -246,16 +324,24 @@ private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, S
                 }
             }
         }
+
+        // The loading screen while switching, the same as every other page that is loading
+        DelayedLoading(isLoading = switching)
     }
 }
 
-//Events tab shows the club's events, the bell's notifications, the create event page or one event's details
+/**
+ * The committee Events tab: the club's events, with the bell's notifications, the create event page or one
+ * event's details opened on top.
+ *
+ * @param clubId The club the committee member is acting for, or null if none is picked.
+ */
 @Composable
 private fun CommitteeEventsTab(clubId: String?) {
     var openedEvent by remember { mutableStateOf<Event?>(null) }
     var showNotifications by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
-    var refreshKey by remember { mutableStateOf(0) }
+    var refreshKey by remember { mutableIntStateOf(0) }
     var submittedMessage by remember { mutableStateOf<String?>(null) }
 
     //The events page stays underneath, so going back returns to the same place
@@ -284,18 +370,18 @@ private fun CommitteeEventsTab(clubId: String?) {
                         clubId = clubId,
                         onBack = {
                             creating = false
-                            refreshKey = refreshKey + 1
+                            refreshKey += 1
                         },
                         //A submitted event is PENDING, so it shows in Pending Approval
                         onSubmitted = {
                             creating = false
-                            refreshKey = refreshKey + 1
+                            refreshKey += 1
                             submittedMessage = "Event submitted for approval. It is now under Pending Approval."
                         },
                         //A saved draft shows in Drafts
                         onDraftSaved = {
                             creating = false
-                            refreshKey = refreshKey + 1
+                            refreshKey += 1
                             submittedMessage = "Draft saved. It is now under Drafts."
                         }
                     )
@@ -315,31 +401,31 @@ private fun CommitteeEventsTab(clubId: String?) {
                         onBack = { openedEvent = null },
                         onSubmitted = {
                             openedEvent = null
-                            refreshKey = refreshKey + 1
-                            if (opened.status == EventStatus.DRAFT) {
-                                submittedMessage = "Event submitted for approval. It is now under Pending Approval."
+                            refreshKey += 1
+                            submittedMessage = if (opened.status == EventStatus.DRAFT) {
+                                "Event submitted for approval. It is now under Pending Approval."
                             } else {
-                                submittedMessage = "Event resubmitted for approval. It is now under Pending Approval."
+                                "Event resubmitted for approval. It is now under Pending Approval."
                             }
                         },
                         onResubmitted = {
                             openedEvent = null
-                            refreshKey = refreshKey + 1
+                            refreshKey += 1
                             submittedMessage = "Event resubmitted for approval. It is now under Pending Approval."
                         },
                         onDraftSaved = {
                             openedEvent = null
-                            refreshKey = refreshKey + 1
+                            refreshKey += 1
                             submittedMessage = "Draft saved. It is now under Drafts."
                         },
                         onCancelled = {
                             openedEvent = null
-                            refreshKey = refreshKey + 1
+                            refreshKey += 1
                             submittedMessage = "Event cancelled."
                         },
                         onDeleted = {
                             openedEvent = null
-                            refreshKey = refreshKey + 1
+                            refreshKey += 1
                             submittedMessage = "Draft deleted."
                         }
                     )
@@ -354,6 +440,12 @@ private fun CommitteeEventsTab(clubId: String?) {
     }
 }
 
+/**
+ * The app for someone who is not logged in: the student footer, where Scan Attendance works and every other tab asks
+ * the user to log in. Without internet the other tabs show the offline page.
+ *
+ * @param onGoToLogin Called when the user taps the button to log in.
+ */
 @Composable
 fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
     var tab by rememberSaveable { mutableStateOf(AppTab.Discover) }
@@ -365,7 +457,7 @@ fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
             if (tab == AppTab.Scan) {
-                ComingSoon("Scan Attendance")
+                AttendancePage()
             } else if (!online) {
                 Offline(onScanAttendance = { tab = AppTab.Scan })
             } else {
@@ -378,17 +470,45 @@ fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
     }
 }
 
-//A page opened on top of a tab: an event's details or a club's page
+/**
+ * The page for scanning attendance, the same for students, committee and logged out users. It works offline.
+ */
+@Composable
+private fun AttendancePage() {
+    ComingSoon("Scan Attendance")
+}
+
+/**
+ * A page opened on top of a tab: an event's details or a club's page.
+ *
+ * EventPage - One event's details.
+ * ClubPage  - One club's page.
+ */
 private sealed class OpenPage {
+
+    /**
+     * One event's details.
+     *
+     * @property event The event.
+     * @property club The club that holds the event, or null if it is not known.
+     */
     data class EventPage(val event: Event, val club: Club?) : OpenPage()
+
+    /**
+     * One club's page.
+     *
+     * @property clubId Id of the club.
+     */
     data class ClubPage(val clubId: String) : OpenPage()
 }
 
 /**
- * Params: pages (opened pages, the last one on top), onOpen, onClose (closes the top page)
- *
  * Shows the opened pages on top of each other, so back always returns to the page before.
  * Event Details can open its club, and a club page can open its events.
+ *
+ * @param pages The opened pages, the last one on top.
+ * @param onOpen Called with the next page to open on top.
+ * @param onClose Called to close the top page.
  */
 @Composable
 private fun OpenPages(pages: List<OpenPage>, onOpen: (OpenPage) -> Unit, onClose: () -> Unit) {
@@ -413,9 +533,11 @@ private fun OpenPages(pages: List<OpenPage>, onOpen: (OpenPage) -> Unit, onClose
 }
 
 /**
- * Params: pages, page
+ * Adds a page on top of the opened pages.
  *
- * Returns the pages with a new page on top.
+ * @param pages The opened pages, the last one on top.
+ * @param page The page to open.
+ * @return The pages with the new page on top. The list given is not changed.
  */
 private fun withPage(pages: List<OpenPage>, page: OpenPage): List<OpenPage> {
     val updated = pages.toMutableList()
@@ -424,9 +546,10 @@ private fun withPage(pages: List<OpenPage>, page: OpenPage): List<OpenPage> {
 }
 
 /**
- * Params: pages
+ * Closes the page on top of the opened pages.
  *
- * Returns the pages without the top one.
+ * @param pages The opened pages, the last one on top.
+ * @return The pages without the top one. The list given is not changed, and an empty list stays empty.
  */
 private fun withoutTop(pages: List<OpenPage>): List<OpenPage> {
     if (pages.isEmpty()) {
@@ -435,7 +558,9 @@ private fun withoutTop(pages: List<OpenPage>): List<OpenPage> {
     return pages.subList(0, pages.size - 1).toList()
 }
 
-//Discover tab shows Discover, with events, clubs and notifications opened on top
+/**
+ * The student Discover tab: the Discover page, with events, clubs and the bell's notifications opened on top.
+ */
 @Composable
 private fun DiscoverTab() {
     var pages by remember { mutableStateOf<List<OpenPage>>(emptyList()) }
@@ -457,7 +582,14 @@ private fun DiscoverTab() {
     }
 }
 
-//Profile tab shows Profile, with events and clubs opened on top
+/**
+ * The student Profile tab: the Profile page, with events and clubs opened on top.
+ *
+ * @param role The role the user is acting as.
+ * @param clubId The club saved with the session, or null.
+ * @param onRoleChange Called with the new role and club after View As switched them.
+ * @param onSignOut Called after the user signs out.
+ */
 @Composable
 private fun ProfileTab(
     role: Role,
@@ -480,24 +612,49 @@ private fun ProfileTab(
     }
 }
 
-//Clubs tab shows the list, with clubs and events opened on top
+/**
+ * The student Clubs tab: the list of every club, with clubs and events opened on top. It listens to the clubs while
+ * open, and loads the clubs the user joined and the member counts again whenever the list is shown.
+ */
 @Composable
 private fun ClubsTab() {
-    val vm: ClubsViewModel = viewModel()
-    val clubs by vm.clubs.collectAsState()
-    val isLoading by vm.isLoading.collectAsState()
+    var clubs by remember { mutableStateOf<List<Club>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
     var pages by remember { mutableStateOf<List<OpenPage>>(emptyList()) }
     var joinedClubIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var memberCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+
+    //Listen to every club while the Clubs tab is open, so a new or changed club shows straight away
+    DisposableEffect(Unit) {
+        val stopListening = ClubManager.listenToClubs { loadedClubs, error ->
+            isLoading = false
+            if (error == null) {
+                clubs = loadedClubs
+            }
+        }
+        onDispose { stopListening() }
+    }
 
     //Joined clubs and member counts, for the clubs filter, loaded again when back on the list
     LaunchedEffect(pages.isEmpty()) {
         if (pages.isEmpty()) {
             val user = AuthManager.currentUser
             if (user != null) {
-                MembershipManager.getJoinedClubIds(user.uid) { joined -> joinedClubIds = joined }
+                launch {
+                    try {
+                        joinedClubIds = MembershipManager.getJoinedClubIds(user.uid)
+                    } catch (e: Exception) {
+                        print("Error: $e")
+                    }
+                }
             }
-            MembershipManager.getMemberCounts { counts -> memberCounts = counts }
+            launch {
+                try {
+                    memberCounts = MembershipManager.getMemberCounts()
+                } catch (e: Exception) {
+                    print("Error: $e")
+                }
+            }
         }
     }
 

@@ -28,13 +28,13 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Red
 import com.example.myapplication.ui.theme.SmallStyle
 import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.White
+import com.example.myapplication.ui.theme.Navy
 
 /**
  * Params: message, isError (shows the red Error title), onClose
@@ -61,7 +61,11 @@ fun MessagePopup(message: String, isError: Boolean, onClose: () -> Unit) {
                 .fillMaxWidth()
                 .shadow(6.dp, RoundedCornerShape(12.dp))
                 .background(White, RoundedCornerShape(12.dp))
-                .border(1.dp, Black, RoundedCornerShape(12.dp))
+                .border(
+                    1.dp,
+                    if (isError) Red else Navy,
+                    RoundedCornerShape(12.dp)
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -70,7 +74,11 @@ fun MessagePopup(message: String, isError: Boolean, onClose: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Warning, contentDescription = null, tint = Red, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("Error", style = SmallTitleStyle)
+                    Text(
+                        "Error",
+                        style = SmallTitleStyle,
+                        color = Red
+                    )
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(message, style = SmallStyle, textAlign = TextAlign.Center)

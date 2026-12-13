@@ -14,6 +14,7 @@ import com.example.myapplication.R
 import com.example.myapplication.ui.theme.LabelWhiteStyle
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.White
+private val HEADER_HEIGHT = 64.dp
 
 // Shared header
 @Composable
@@ -23,7 +24,7 @@ fun Header(modifier: Modifier = Modifier, title: String? = null) {
             .fillMaxWidth()
             .background(Navy)
             .statusBarsPadding()
-            .fillMaxHeight(0.08f)
+            .height(HEADER_HEIGHT)
             .padding(horizontal = 20.dp)
     ) {
         Image(
@@ -63,7 +64,7 @@ fun HeaderLogin(
             .fillMaxWidth()
             .background(Navy)
             .statusBarsPadding()
-            .fillMaxHeight(0.08f)
+            .height(HEADER_HEIGHT)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -91,7 +92,7 @@ fun HeaderBack(
             .fillMaxWidth()
             .background(Navy)
             .statusBarsPadding()
-            .fillMaxHeight(0.08f)
+            .height(HEADER_HEIGHT)
             .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -133,7 +134,7 @@ fun HeaderDiscover(
             .fillMaxWidth()
             .background(Navy)
             .statusBarsPadding()
-            .fillMaxHeight(0.08f)
+            .height(HEADER_HEIGHT)
             .padding(horizontal = 20.dp)
     ) {
         Image(

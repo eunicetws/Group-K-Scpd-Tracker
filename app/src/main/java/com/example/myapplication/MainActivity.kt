@@ -1,5 +1,6 @@
 package com.example.myapplication
 
+import android.util.Log
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
@@ -9,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import com.example.myapplication.login.AuthManager
-import com.example.myapplication.login.SecureSessionStore
+import com.example.myapplication.login.authentication.AuthManager
+import com.example.myapplication.login.session.SecureSessionStore
 import com.example.myapplication.notifications.PhoneNotifications
 import com.example.myapplication.ui.LoggedOutApp
 import com.example.myapplication.ui.MainApp
@@ -30,6 +31,8 @@ class MainActivity : ComponentActivity() {
                     var role by remember { mutableStateOf<Role?>(null) }
                     var clubId by remember { mutableStateOf<String?>(null) }
                     var showLogin by remember { mutableStateOf(false) }
+                    // True after switching to Committee, so the committee app opens on the Club tab
+                    var openClubTab by remember { mutableStateOf(false) }
                     var checking by remember { mutableStateOf(AuthManager.hasSavedSession()) }
 
                     LaunchedEffect(Unit) {
@@ -49,12 +52,16 @@ class MainActivity : ComponentActivity() {
                         MainApp(
                             role = loggedInRole,
                             clubId = clubId,
+                            startOnClubTab = openClubTab,
                             onSignOut = {
                                 showLogin = false
+                                openClubTab = false
                                 clubId = null
                                 role = null
                             },
                             onRoleChange = { newRole, newClubId ->
+                                Log.d("SwitchClub", "4. App club set to $newClubId")
+                                openClubTab = newRole == Role.COMMITTEE
                                 clubId = newClubId
                                 role = newRole
                             }

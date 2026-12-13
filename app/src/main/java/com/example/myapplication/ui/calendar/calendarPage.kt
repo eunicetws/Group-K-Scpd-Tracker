@@ -1,3 +1,7 @@
+/*
+ * The calendar: a month grid with the events on their days, and the details of a tapped event.
+ * Used by mainApp for the student and committee Calendar tabs.
+ */
 package com.example.myapplication.ui.calendar
 
 import androidx.compose.foundation.background
@@ -27,70 +31,40 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.myapplication.calendar.CalendarRules
+import com.example.myapplication.calendar.DayEntry
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.properties.EventSession
-import com.example.myapplication.events.PosterUpload
+import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.events.component.PosterImage
 import com.example.myapplication.ui.theme.Navy
 import java.text.DateFormatSymbols
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
+import com.example.myapplication.ui.theme.CalendarCellBlue
+import com.example.myapplication.ui.theme.CalendarCardBlue
+import com.example.myapplication.ui.theme.CalendarEventColors
+import com.example.myapplication.ui.theme.White
+import com.example.myapplication.ui.theme.Black
 
 private val WEEKDAY_LETTERS = listOf("S", "M", "T", "W", "T", "F", "S")   // Sunday first, like the design
-private val CELL_COLOR = Color(0xFFC8D9EE)
-private val CARD_COLOR = Color(0xFFE9F1FB)
 
-// Event strips are coloured per club, so one club's events always look alike
-private val EVENT_COLORS = listOf(
-    Color(0xFFCDA4FF), // purple
-    Color(0xFF9EEBD9), // green
-    Color(0xFFFFD08A), // orange
-    Color(0xFFA9C7FF)  // blue
-)
-
+/**
+ * Picks the colour of an event's strip, one colour for each club.
+ *
+ * @param event The event.
+ * @return The colour.
+ */
 private fun eventColor(event: Event): Color =
-    EVENT_COLORS[(event.clubId.hashCode() and Int.MAX_VALUE) % EVENT_COLORS.size]
+    CalendarEventColors[CalendarRules.colorIndex(event.clubId, CalendarEventColors.size)]
 
-// Helpers
-// One event can have several dates (sessions). Older events have none, so fall back
-// to the event's own start and end time.
-private fun Event.dateRanges(): List<EventSession> =
-    sessions.ifEmpty { listOf(EventSession(startTime, endTime)) }
-
-// A day as one number, e.g. 25 Nov 2026 -> 20261125. Easy to compare and use as a map key.
-private fun dayKey(cal: Calendar): Int =
-    cal.get(Calendar.YEAR) * 10000 + (cal.get(Calendar.MONTH) + 1) * 100 + cal.get(Calendar.DAY_OF_MONTH)
-
-private data class DayEntry(val event: Event, val session: EventSession)
-
-// Works out which events fall on which days. A session that runs over several days
-// shows up on every one of them.
-private fun groupByDay(events: List<Event>): Map<Int, List<DayEntry>> {
-    val result = mutableMapOf<Int, MutableList<DayEntry>>()
-    for (event in events) {
-        for (session in event.dateRanges()) {
-            val cal = Calendar.getInstance()
-            cal.timeInMillis = session.startTime
-            cal.set(Calendar.HOUR_OF_DAY, 0)
-            cal.set(Calendar.MINUTE, 0)
-            cal.set(Calendar.SECOND, 0)
-            cal.set(Calendar.MILLISECOND, 0)
-            var guard = 0
-            while (cal.timeInMillis < session.endTime && guard < 31) {
-                result.getOrPut(dayKey(cal)) { mutableListOf() }.add(DayEntry(event, session))
-                cal.add(Calendar.DAY_OF_MONTH, 1)
-                guard++
-            }
-        }
-    }
-    return result.mapValues { (_, list) -> list.sortedBy { it.session.startTime } }
-}
-
-// Stateless - you pass in the events to show.
-// `posters` holds the loaded poster for each event id (missing or null = show the placeholder).
-// `onEventSelected` is called when the student taps an event, so the caller can load its poster.
+/**
+ * The calendar page, with month and year pickers, the month grid and the details of the tapped event.
+ *
+ * @param events The events to show.
+ * @param modifier Layout changes from the caller.
+ * @param posters Each event's first poster by the event id. Missing or null shows a placeholder.
+ * @param onEventSelected Called with a tapped event, so the caller can load its poster.
+ */
 @Composable
 fun CalendarPage(
     events: List<Event>,
@@ -108,19 +82,18 @@ fun CalendarPage(
         selected?.let { onEventSelected(it.event) }
     }
 
-    val eventsByDay = remember(events) { groupByDay(events) }
-    val todayKey = dayKey(today)
+    val eventsByDay = remember(events) { CalendarRules.groupByDay(events) }
+    val todayKey = CalendarRules.dayKey(today)
 
     val monthNames = remember { DateFormatSymbols.getInstance().months.take(12) }
     val years = remember { (today.get(Calendar.YEAR)..today.get(Calendar.YEAR) + 2).toList() }
 
     // Layout numbers for the month being shown
-    val firstOfMonth = Calendar.getInstance().apply { clear(); set(year, month, 1) }
-    val offset = firstOfMonth.get(Calendar.DAY_OF_WEEK) - 1   // Sunday = 0 ... Saturday = 6
-    val daysInMonth = firstOfMonth.getActualMaximum(Calendar.DAY_OF_MONTH)
-    val rows = (offset + daysInMonth + 6) / 7
+    val offset = CalendarRules.firstDayOffset(year, month)
+    val daysInMonth = CalendarRules.daysInMonth(year, month)
+    val rows = CalendarRules.weekRows(offset, daysInMonth)
 
-    Column(modifier.fillMaxSize().background(Color.White)) {
+    Column(modifier.fillMaxSize().background(White)) {
         Header()
 
         Column(
@@ -152,7 +125,7 @@ fun CalendarPage(
                 for (letter in WEEKDAY_LETTERS) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Box(
-                            modifier = Modifier.size(30.dp).clip(CircleShape).background(CELL_COLOR),
+                            modifier = Modifier.size(30.dp).clip(CircleShape).background(CalendarCellBlue),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(letter, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -166,12 +139,12 @@ fun CalendarPage(
             // The month grid
             for (row in 0 until rows) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                    for (col in 0 until 7) {
-                        val day = row * 7 + col - offset + 1
+                    for (column in 0 until 7) {
+                        val day = row * 7 + column - offset + 1
                         if (day !in 1..daysInMonth) {
                             Spacer(Modifier.weight(1f).padding(2.dp))
                         } else {
-                            val key = year * 10000 + (month + 1) * 100 + day
+                            val key = CalendarRules.dayKey(year, month, day)
                             val entries = eventsByDay[key].orEmpty()
                             DayCell(
                                 day = day,
@@ -198,7 +171,14 @@ fun CalendarPage(
     }
 }
 
-// Pieces
+/**
+ * A pill shaped dropdown, for the month and the year.
+ *
+ * @param text The option that is selected.
+ * @param options The options to choose from.
+ * @param onPick Called with the position of the chosen option.
+ * @param modifier Layout changes from the caller.
+ */
 @Composable
 private fun PillDropdown(
     text: String,
@@ -213,7 +193,7 @@ private fun PillDropdown(
                 .fillMaxWidth()
                 .shadow(4.dp, RoundedCornerShape(50))
                 .clip(RoundedCornerShape(50))
-                .background(CELL_COLOR)
+                .background(CalendarCellBlue)
                 .clickable { expanded = true }
                 .padding(horizontal = 16.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -225,7 +205,7 @@ private fun PillDropdown(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            containerColor = CELL_COLOR,
+            containerColor = CalendarCellBlue,
             modifier = Modifier.heightIn(max = 280.dp)
         ) {
             options.forEachIndexed { index, option ->
@@ -241,6 +221,16 @@ private fun PillDropdown(
     }
 }
 
+/**
+ * One day of the month grid, with up to two events as coloured strips and a count of the rest.
+ *
+ * @param day The day of the month.
+ * @param entries The events on the day.
+ * @param isToday True to draw a border round today.
+ * @param onDayClick Called when the day is tapped.
+ * @param onEntryClick Called when an event's strip is tapped.
+ * @param modifier Layout changes from the caller.
+ */
 @Composable
 private fun DayCell(
     day: Int,
@@ -255,7 +245,7 @@ private fun DayCell(
         .padding(2.dp)
         .height(84.dp)
         .clip(shape)
-        .background(CELL_COLOR)
+        .background(CalendarCellBlue)
     if (isToday) {
         cellModifier = cellModifier.border(1.5.dp, Navy, shape)
     }
@@ -285,7 +275,7 @@ private fun DayCell(
                     fontSize = 8.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Clip,
-                    color = Color.Black
+                    color = Black
                 )
             }
         }
@@ -295,30 +285,26 @@ private fun DayCell(
     }
 }
 
+/**
+ * The details of the tapped event: its poster, title, date, time and venue.
+ *
+ * @param entry The event and the date that was tapped.
+ * @param poster The event's first poster, or null to show a placeholder.
+ */
 @Composable
 private fun EventDetailCard(entry: DayEntry, poster: PosterUpload?) {
     val event = entry.event
     val session = entry.session
     val shape = RoundedCornerShape(20.dp)
 
-    val dayFormat = SimpleDateFormat("d MMMM", Locale.getDefault())
-    val shortDayFormat = SimpleDateFormat("d MMM", Locale.getDefault())
-    val timeFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-
-    val startCal = Calendar.getInstance().apply { timeInMillis = session.startTime }
-    val endCal = Calendar.getInstance().apply { timeInMillis = session.endTime }
-    val dateText = if (dayKey(startCal) == dayKey(endCal)) {
-        dayFormat.format(session.startTime)
-    } else {
-        "${shortDayFormat.format(session.startTime)} - ${shortDayFormat.format(session.endTime)}"
-    }
-    val timeText = "${timeFormat.format(session.startTime)} - ${timeFormat.format(session.endTime)}"
+    val dateText = CalendarRules.dateText(session)
+    val timeText = CalendarRules.timeText(session)
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(CARD_COLOR)
+            .background(CalendarCardBlue)
             .border(2.dp, Navy, shape)
             .padding(12.dp)
     ) {
@@ -342,6 +328,12 @@ private fun EventDetailCard(entry: DayEntry, poster: PosterUpload?) {
     }
 }
 
+/**
+ * One line of the details with its icon.
+ *
+ * @param icon The icon.
+ * @param text The line.
+ */
 @Composable
 private fun InfoRow(icon: ImageVector, text: String) {
     Row(
@@ -354,17 +346,22 @@ private fun InfoRow(icon: ImageVector, text: String) {
     }
 }
 
-// shown while the poster loads, or when an event has no poster
+/**
+ * Shown while the poster loads, or when an event has no poster.
+ *
+ * @param event The event, its title is written on it.
+ */
 @Composable
 private fun PosterPlaceholder(event: Event) {
     Box(
         modifier = Modifier.fillMaxSize().background(Navy).padding(8.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(event.title, color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Text(event.title, color = White, fontSize = 12.sp, textAlign = TextAlign.Center)
     }
 }
 
+/** The calendar with no events, in the preview pane. */
 @Preview(showBackground = true, heightDp = 900)
 @Composable
 fun CalendarPagePreview() {

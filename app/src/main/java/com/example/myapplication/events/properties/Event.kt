@@ -40,8 +40,6 @@ data class EventSession(
  * @property endTime Event end time.
  * @property sessions Additional event sessions.
  * @property venue Event location.
- * @property memberPrice Registration fee for members.
- * @property nonMemberPrice Registration fee for non-members.
  * @property pointsRequested Merit or activity points requested.
  * @property description Event description.
  * @property targetParticipants Expected number of participants.
@@ -67,9 +65,7 @@ data class Event(
     val sessions: List<EventSession> = emptyList(),
     val venue: String = "",
 
-    // Prices and points
-    val memberPrice: Double = 0.0,
-    val nonMemberPrice: Double = 0.0,
+    // Points
     val pointsRequested: Int = 0,
 
     // Description

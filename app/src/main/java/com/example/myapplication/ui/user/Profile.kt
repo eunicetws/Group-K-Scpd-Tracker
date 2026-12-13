@@ -1,5 +1,10 @@
+/*
+ * The student's Profile page: their details, the View As switch, their events and Sign Out.
+ * Used by mainApp.
+ */
 package com.example.myapplication.ui.user
 
+import com.example.myapplication.ui.events.component.SectionDivider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,48 +25,53 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.myapplication.Role
 import com.example.myapplication.courses.CourseManager
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.courses.SchoolManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import com.example.myapplication.login.authentication.AuthManager
 import com.example.myapplication.ui.components.Header
 import androidx.activity.compose.BackHandler
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.EventManager
-import com.example.myapplication.events.EventRules
 import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.events.PosterUpload
-import com.example.myapplication.participations.Participation
-import com.example.myapplication.ui.clubs.Club
-import com.example.myapplication.ui.events.EventRow
-import com.example.myapplication.ui.events.SeeAllEventsPage
-import com.example.myapplication.ui.events.SeeAllSection
-import com.example.myapplication.memberships.Membership
-import com.example.myapplication.participations.ParticipationManager
-import com.example.myapplication.memberships.MembershipManager
-import com.example.myapplication.memberships.MembershipRole
+import com.example.myapplication.events.properties.PosterUpload
+import com.example.myapplication.events.properties.Participants
+import com.example.myapplication.clubs.properties.Club
+import com.example.myapplication.ui.events.component.EventRow
+import com.example.myapplication.ui.events.component.SeeAllEventsPage
+import com.example.myapplication.ui.events.component.SeeAllSection
+import com.example.myapplication.clubs.Membership
+import com.example.myapplication.events.ParticipantsManager
+import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.clubs.MembershipRole
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.components.Dropdown
 import com.example.myapplication.ui.components.Loading
 import com.example.myapplication.ui.theme.LightBlue
+import com.example.myapplication.ui.theme.Pink
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
-import com.example.myapplication.ui.theme.Pink80
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.ui.theme.BodyWhiteStyle
-import com.google.firebase.firestore.FirebaseFirestore
+import com.example.myapplication.clubs.ClubManager
 import com.example.myapplication.ui.theme.PageTitleStyle
 import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.White
+import com.example.myapplication.ui.theme.Black
+import com.example.myapplication.user.ProfileInfo
+import com.example.myapplication.user.ProfileRules
 
-data class ProfileInfo(
-    val name: String,
-    val studentID: String,
-    val libraryNumber: String,
-    val courseName: String,
-    val year: String,
-    val scpdPoints: Long,
-    val totalEvents: Long
-)
-
-//TODO: add event here
-
+/**
+ * The Profile page: loads the user's details, committee clubs and events from Firestore and shows them with
+ * ProfileContent. Switching role or club asks the server for a new session.
+ *
+ * @param modifier Layout changes from the caller.
+ * @param role The role the user is acting as now.
+ * @param clubId The club saved with the session, or null.
+ * @param onRoleChange Called with the new role and club, once the server has agreed.
+ * @param onSignOut Called after the user signs out.
+ * @param onEventClick Called with a tapped event and its club.
+ */
 @Composable
 fun Profile(
     modifier: Modifier = Modifier,
@@ -76,7 +86,7 @@ fun Profile(
     var switching by remember { mutableStateOf(false) }
     var committeeClubs by remember { mutableStateOf<List<Membership>>(emptyList()) }
     var clubNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var participations by remember { mutableStateOf<List<Participation>>(emptyList()) }
+    var participants by remember { mutableStateOf<List<Participants>>(emptyList()) }
     var events by remember { mutableStateOf<List<Event>>(emptyList()) }
     var clubs by remember { mutableStateOf<Map<String, Club>>(emptyMap()) }
     var posters by remember { mutableStateOf<Map<String, PosterUpload>>(emptyMap()) }
@@ -88,20 +98,26 @@ fun Profile(
             message = "You are not logged in"
         } else {
             // Clubs the user is committee of, for View As
-            MembershipManager.getCommitteeClubs(user.uid) { clubs, _ ->
-                committeeClubs = clubs
-                val clubIds = mutableListOf<String>()
-                for ((_, clubId1) in clubs) {
-                    clubIds.add(clubId1)
+            launch {
+                try {
+                    val clubs = MembershipManager.getCommitteeClubs(user.uid)
+                    committeeClubs = clubs
+                    val clubIds = mutableListOf<String>()
+                    for ((_, clubId1) in clubs) {
+                        clubIds.add(clubId1)
+                    }
+                    clubNames = MembershipManager.getClubNames(clubIds)
+                } catch (e: Exception) {
+                    print("Error: $e")
                 }
-                MembershipManager.getClubNames(clubIds) { names -> clubNames = names }
             }
 
             // Events the user signed up for and attended
             loadProfileEvents(
+                scope = this,
                 uid = user.uid,
-                onLoaded = { loadedParticipations, loadedEvents, loadedClubs ->
-                    participations = loadedParticipations
+                onLoaded = { loadedParticipants, loadedEvents, loadedClubs ->
+                    participants = loadedParticipants
                     events = loadedEvents
                     clubs = loadedClubs
                 },
@@ -112,70 +128,46 @@ fun Profile(
                 }
             )
 
-            FirebaseFirestore.getInstance()
-                .collection("users")
-                .document(user.uid)
-                .get()
-                .addOnSuccessListener { doc ->
-                    var name = doc.getString("name")
-                    if (name == null) {
-                        name = "-"
-                    }
-                    var studentID = "-"
-                    if (doc.get("student_id") != null) {
-                        studentID = doc.get("student_id").toString()
-                    }
-                    var libraryNumber = "-"
-                    if (doc.get("libNum") != null) {
-                        libraryNumber = doc.get("libNum").toString()
-                    }
-                    var year = "-"
-                    if (doc.getLong("year") != null) {
-                        year = doc.getLong("year").toString()
-                    }
+            AuthManager.getUserDetails(user.uid) { details, error ->
+                if (details == null) {
+                    message = "Could not load profile: $error"
+                } else {
+                    profile = ProfileRules.profileInfo(details)
 
-                    var scpdPoints: Long = 0
-                    val pointsValue = doc.getLong("scpd_points")
-                    if (pointsValue != null) {
-                        scpdPoints = pointsValue
-                    }
-                    var totalEvents: Long = 0
-                    val eventsValue = doc.getLong("total_events")
-                    if (eventsValue != null) {
-                        totalEvents = eventsValue
-                    }
-
-                    profile = ProfileInfo(
-                        name = name,
-                        studentID = studentID,
-                        libraryNumber = libraryNumber,
-                        courseName = "-",
-                        year = year,
-                        scpdPoints = scpdPoints,
-                        totalEvents = totalEvents
-                    )
-
-                    val courseID = doc.getString("course")
-                    val schoolID = doc.getString("school")
-                    if (courseID != null) {
-                        CourseManager.getCourse(schoolID = schoolID, activeFilter = null) { courses, error ->
-                            if (error != null) {
-                                message = "Could not load course: $error"
-                            }
-                            for ((courseID1, courseName) in courses) {
-                                if (courseID1 == courseID) {
-                                    val current = profile
-                                    if (current != null) {
-                                        profile = current.copy(courseName = courseName)
+                    // The course and school are saved as ids, so look up their full names to show
+                    val courseID = details.courseId
+                    var schoolID = details.schoolId
+                    launch { // co-routine (lightweight task that pauses while it waits) and lets the UI keep running
+                        try {
+                            if (courseID != null) {
+                                val courses = CourseManager.getCourse(schoolID = schoolID, activeFilter = null)
+                                for ((courseID1, courseName, schoolID1) in courses) {
+                                    if (courseID1 == courseID) {
+                                        val current = profile
+                                        if (current != null) {
+                                            profile = current.copy(courseName = courseName)
+                                        }
+                                        // A user with no school saved still gets the school of their course
+                                        if (schoolID == null) {
+                                            schoolID = schoolID1
+                                        }
                                     }
                                 }
                             }
+                            val schoolToFind = schoolID
+                            if (schoolToFind != null) {
+                                val school = SchoolManager.getSchool(schoolToFind)
+                                val current = profile
+                                if (school != null && current != null) {
+                                    profile = current.copy(schoolName = school.schoolName)
+                                }
+                            }
+                        } catch (e: Exception) {
+                            message = "Could not load course: " + e.message
                         }
                     }
                 }
-                .addOnFailureListener { e ->
-                    message = "Could not load profile: " + e.message
-                }
+            }
         }
     }
 
@@ -187,10 +179,8 @@ fun Profile(
             switching = false
             if (success) {
                 onRoleChange(newRole, AuthManager.currentClubId())
-            } else if (error != null) {
-                message = error
             } else {
-                message = "Could not switch role"
+                message = ProfileRules.switchMessage(error)
             }
         }
     }
@@ -206,11 +196,16 @@ fun Profile(
             clubNames = clubNames,
             onRoleChange = { picked ->
                 if (picked != role && !switching) {
-                    var pickedClubId: String? = null
-                    if (picked == Role.COMMITTEE) {
-                        pickedClubId = MembershipManager.pickClub(clubId, committeeClubs)
+                    if (ProfileRules.mustPickClub(picked, committeeClubs)) {
+                        // More than one club, so the user must say which one from the dropdown
+                        message = ProfileRules.PICK_CLUB
+                    } else {
+                        var pickedClubId: String? = null
+                        if (picked == Role.COMMITTEE) {
+                            pickedClubId = MembershipManager.pickClub(clubId, committeeClubs)
+                        }
+                        switchTo(picked, pickedClubId)
                     }
-                    switchTo(picked, pickedClubId)
                 }
             },
             onClubChange = { pickedClubId ->
@@ -223,7 +218,7 @@ fun Profile(
                 onSignOut()
             },
             events = events,
-            participations = participations,
+            participants = participants,
             clubs = clubs,
             posters = posters,
             onSeeAll = { picked -> seeAll = picked },
@@ -251,64 +246,81 @@ fun Profile(
 
 
 /**
- * Params: uid, onLoaded (sign-ups, their events, clubs), onPoster (event id, first poster)
- *
  * Loads the user's sign-ups, then their events and every club. Posters arrive afterwards through onPoster.
+ *
+ * @param scope Where the loading runs, the profile page's.
+ * @param uid id of the user.
+ * @param onLoaded Called with the sign-ups, their events and every club by its id.
+ * @param onPoster Called with an event id and its first poster, once for each event that has one.
  */
 private fun loadProfileEvents(
+    scope: CoroutineScope,
     uid: String,
-    onLoaded: (List<Participation>, List<Event>, Map<String, Club>) -> Unit,
+    onLoaded: (List<Participants>, List<Event>, Map<String, Club>) -> Unit,
     onPoster: (String, PosterUpload) -> Unit
 ) {
-    ParticipationManager.getParticipations(uid) { participations, _ ->
-        // Look up the events
-        val eventIds = mutableListOf<String>()
-        for (participation in participations) {
-            eventIds.add(participation.eventId)
+    scope.launch {
+        // Look up the user's sign-ups and their events
+        var participants = listOf<Participants>()
+        var events = listOf<Event>()
+        try {
+            participants = ParticipantsManager.getSignUps(uid)
+            val eventIds = mutableListOf<String>()
+            for ((_, eventId) in participants) {
+                eventIds.add(eventId)
+            }
+            events = EventManager.getEventsByIds(eventIds)
+        } catch (e: Exception) {
+            print("Error: $e")
         }
-        EventManager.getEventsByIds(eventIds) { events, _ ->
-            // Look up the clubs, for logos and names
-            FirebaseFirestore.getInstance().collection("clubs").get()
-                .addOnSuccessListener { snapshot ->
-                    val clubs = mutableMapOf<String, Club>()
-                    for (doc in snapshot.documents) {
-                        val club = doc.toObject(Club::class.java)
-                        if (club != null) {
-                            clubs[doc.id] = club
-                        }
-                    }
-                    onLoaded(participations, events, clubs)
 
-                    // First posters, the same as Discover
-                    for (event in events) {
-                        EventManager.getFirstPoster(event.id) { poster ->
-                            if (poster != null) {
-                                onPoster(event.id, poster)
-                            }
-                        }
+        // Look up the clubs, for logos and names. Without them the events still show, without club logos
+        var clubs = emptyMap<String, Club>()
+        try {
+            clubs = ClubManager.getAllClubs()
+        } catch (e: Exception) {
+            print("Error: $e")
+        }
+        onLoaded(participants, events, clubs)
+
+        // First posters, the same as Discover
+        scope.launch {
+            for ((id) in events) {
+                try {
+                    val poster = EventManager.getFirstPoster(id)
+                    if (poster != null) {
+                        onPoster(id, poster)
                     }
-                }
-                .addOnFailureListener { e ->
+                } catch (e: Exception) {
                     print("Error: $e")
                 }
+            }
         }
     }
 }
 
 /**
- * Params: participations, event
+ * The Profile page as it looks, with no Firebase: the loading screen, an error, or the user's details, View As,
+ * their registered and previously joined events and Sign Out.
  *
- * The user's sign-up for this event, or null if they did not sign up.
+ * @param profile The details to show, or null while loading or if they could not be loaded.
+ * @param message An error or hint to show, or an empty text for none.
+ * @param modifier Layout changes from the caller.
+ * @param role The role the user is acting as.
+ * @param clubId The club the user is acting for, or null.
+ * @param committeeClubs The clubs the user is committee of. View As is hidden when there are none.
+ * @param clubNames Each club's name by its id, for the dropdown.
+ * @param onRoleChange Called with the role that was pressed.
+ * @param onClubChange Called with the id of the club picked in the dropdown.
+ * @param onSignOut Called when Sign Out is tapped.
+ * @param events The events the user signed up for.
+ * @param participants The user's sign-ups for those events.
+ * @param clubs Every club by its id, for names and logos.
+ * @param posters Each event's first poster by the event id.
+ * @param now The time used to decide which events are registered and previously joined, in milliseconds.
+ * @param onSeeAll Called with the row to open in full.
+ * @param onEventClick Called with a tapped event.
  */
-private fun participationFor(participations: List<Participation>, event: Event): Participation? {
-    for (participation in participations) {
-        if (participation.eventId == event.id) {
-            return participation
-        }
-    }
-    return null
-}
-
 @Composable
 fun ProfileContent(
     profile: ProfileInfo?,
@@ -322,7 +334,7 @@ fun ProfileContent(
     onClubChange: (String) -> Unit = {},
     onSignOut: () -> Unit = {},
     events: List<Event> = emptyList(),
-    participations: List<Participation> = emptyList(),
+    participants: List<Participants> = emptyList(),
     clubs: Map<String, Club> = emptyMap(),
     posters: Map<String, PosterUpload> = emptyMap(),
     now: Long = System.currentTimeMillis(),
@@ -332,19 +344,15 @@ fun ProfileContent(
     // Event rows, the same as Discover: Registered soonest first, Previously Joined newest first
     val soonestFirst = events.sortedBy { event -> event.startTime }
     val newestFirst = events.sortedByDescending { event -> event.endTime }
-    val registered: (Event) -> Boolean = { event ->
-        val participation = participationFor(participations, event)
-        participation != null && EventRules.isStillRegistered(participation, event, now)
-    }
+    val registered: (Event) -> Boolean = { event -> ProfileRules.isRegistered(participants, event, now) }
     val previouslyJoined: (Event) -> Boolean = { event ->
-        val participation = participationFor(participations, event)
-        participation != null && EventRules.isPreviouslyJoined(participation, event, now)
+        ProfileRules.isPreviouslyJoined(participants, event, now)
     }
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(White)
     ) {
         Header()
 
@@ -363,23 +371,24 @@ fun ProfileContent(
                 if (profile == null) {
                     InfoText(message, MaterialTheme.colorScheme.error)
                 } else {
-                    Text(profile.name, style = PageTitleStyle, color = Color.Black)
+                    Text(profile.name, style = PageTitleStyle, color = Black)
                     Spacer(modifier = Modifier.height(8.dp))
                     InfoText("Student ID: " + profile.studentID)
                     InfoText("Library Number: " + profile.libraryNumber)
 
                     SectionDivider()
 
-                    TitleText("Course and Year:")
+                    TitleText("School, Course and Year:")
                     Spacer(modifier = Modifier.height(4.dp))
+                    InfoText(profile.schoolName)
                     InfoText(profile.courseName)
                     InfoText("Year " + profile.year)
 
                     SectionDivider()
 
-                    TitleText("Total Scpd Points: " + profile.scpdPoints)
+                    TitleText("Total Scpd Points: ${profile.scpdPoints}")
                     Spacer(modifier = Modifier.height(4.dp))
-                    InfoText("Total Events Joined: " + profile.totalEvents)
+                    InfoText("Total Events Joined: ${profile.totalEvents}")
 
                     SectionDivider()
 
@@ -389,27 +398,27 @@ fun ProfileContent(
                         Spacer(modifier = Modifier.height(10.dp))
                         RoleSwitch(role = role, onRoleChange = onRoleChange)
 
-                        // Pick the club, only when committee of more than one
-                        if (role == Role.COMMITTEE && committeeClubs.size > 1) {
-                            val names = mutableListOf<String>()
-                            var selectedName = ""
-                            for (membership in committeeClubs) {
-                                var name = clubNames[membership.clubId]
-                                if (name == null) {
-                                    name = membership.clubId
-                                }
-                                names.add(name)
-                                if (membership.clubId == clubId) {
-                                    selectedName = name
-                                }
+                        // Pick the club, only when committee of more than one. It shows as a student too, so the
+                        // club is chosen before switching to Committee, picking one switches to it
+                        if (committeeClubs.size > 1) {
+                            var selectedName = ProfileRules.CHOOSE_CLUB
+                            if (role == Role.COMMITTEE) {
+                                selectedName = ProfileRules.selectedClubName(committeeClubs, clubNames, clubId)
+                                    ?: ProfileRules.CHOOSE_CLUB
                             }
                             Spacer(modifier = Modifier.height(12.dp))
                             Dropdown(
                                 selected = selectedName,
-                                options = names,
+                                options = ProfileRules.clubOptions(committeeClubs, clubNames),
                                 onSelect = { index -> onClubChange(committeeClubs[index].clubId) },
                                 modifier = Modifier.fillMaxWidth(0.85f)
                             )
+                        }
+
+                        // Shown here, under the dropdown, so a switch error or "Pick a club" is seen straight away
+                        if (message.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            InfoText(message, MaterialTheme.colorScheme.error)
                         }
 
                         SectionDivider()
@@ -442,8 +451,8 @@ fun ProfileContent(
                         modifier = Modifier.size(width = 125.dp, height = 52.dp),
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Pink80,
-                            contentColor = Color.Black
+                            containerColor = Pink,
+                            contentColor = Black
                         ),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
                         border = BorderStroke(1.5.dp, Navy)
@@ -451,7 +460,8 @@ fun ProfileContent(
                         TitleText("Sign Out")
                     }
 
-                    if (message.isNotEmpty()) {
+                    // Without View As the message has no dropdown to sit under, so it is at the bottom
+                    if (message.isNotEmpty() && committeeClubs.isEmpty()) {
                         Spacer(modifier = Modifier.height(10.dp))
                         InfoText(message, MaterialTheme.colorScheme.error)
                     }
@@ -461,16 +471,33 @@ fun ProfileContent(
     }
 }
 
+/**
+ * A section's title.
+ *
+ * @param text The title.
+ */
 @Composable
 private fun TitleText(text: String) {
-    Text(text, style = SectionTitleStyle, color = Color.Black)
+    Text(text, style = SectionTitleStyle, color = Black)
 }
 
+/**
+ * A centred line of text.
+ *
+ * @param text The line.
+ * @param color Its colour.
+ */
 @Composable
-private fun InfoText(text: String, color: Color = Color.Black) {
+private fun InfoText(text: String, color: Color = Black) {
     Text(text, style = BodyStyle, color = color, textAlign = TextAlign.Center)
 }
 
+/**
+ * The pill shaped switch between Student and Committee, also used by View As.
+ *
+ * @param role The role that is selected.
+ * @param onRoleChange Called with the role that was pressed.
+ */
 @Composable
 internal fun RoleSwitch(role: Role, onRoleChange: (Role) -> Unit) {
     Row(
@@ -492,6 +519,14 @@ internal fun RoleSwitch(role: Role, onRoleChange: (Role) -> Unit) {
     }
 }
 
+/**
+ * One side of the switch.
+ *
+ * @param role The role this side stands for.
+ * @param isSelected True to draw it raised and light blue.
+ * @param onClick Called when it is pressed.
+ * @param modifier Layout changes from the caller.
+ */
 @Composable
 private fun RoleOption(role: Role, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     var background = Navy
@@ -515,17 +550,7 @@ private fun RoleOption(role: Role, isSelected: Boolean, onClick: () -> Unit, mod
     }
 }
 
-@Composable
-private fun SectionDivider() {
-    HorizontalDivider(
-        modifier = Modifier
-            .fillMaxWidth(0.85f)
-            .padding(vertical = 16.dp),
-        thickness = 3.dp,
-        color = LightBlue
-    )
-}
-
+/** The Profile page of a committee member with sample events, in the preview pane. */
 @Preview(showSystemUi = true)
 @Composable
 fun ProfilePreview() {
@@ -538,10 +563,10 @@ fun ProfilePreview() {
         Event(id = "4", clubId = "music", title = "Saranam", startTime = now - 48 * hour, endTime = now - 45 * hour, status = EventStatus.APPROVED)
     )
     val participations = listOf(
-        Participation(uid = "user1", eventId = "1"),
-        Participation(uid = "user1", eventId = "2"),
-        Participation(uid = "user1", eventId = "3", attended = true),
-        Participation(uid = "user1", eventId = "4", attended = true)
+        Participants(uid = "user1", eventId = "1"),
+        Participants(uid = "user1", eventId = "2"),
+        Participants(uid = "user1", eventId = "3", attended = true),
+        Participants(uid = "user1", eventId = "4", attended = true)
     )
     val clubs = mapOf(
         "conspiracy" to Club(id = "conspiracy", name = "Conspiracy Society"),
@@ -557,6 +582,7 @@ fun ProfilePreview() {
                 studentID = "20853217",
                 libraryNumber = "116372189",
                 courseName = "Computer Science",
+                schoolName = "School of Computer Science",
                 year = "3",
                 scpdPoints = 20,
                 totalEvents = 10
@@ -570,7 +596,7 @@ fun ProfilePreview() {
             ),
             clubNames = mapOf("cs" to "Computer Science Society", "music" to "Music Society"),
             events = events,
-            participations = participations,
+            participants = participations,
             clubs = clubs,
             now = now
         )

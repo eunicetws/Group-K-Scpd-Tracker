@@ -7,12 +7,8 @@ import androidx.compose.foundation.text.*
 import androidx.compose.foundation.text.input.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.*
 import androidx.compose.ui.*
-import androidx.compose.ui.draw.*
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.*
 import androidx.compose.ui.text.*
 import androidx.compose.ui.text.font.*
@@ -22,17 +18,30 @@ import androidx.compose.ui.tooling.preview.*
 import androidx.compose.ui.unit.*
 import com.example.myapplication.R
 import com.example.myapplication.Role
-import com.example.myapplication.login.AuthManager
+import com.example.myapplication.login.authentication.AuthManager
+import com.example.myapplication.login.authentication.LoginRules
 import com.example.myapplication.ui.components.HeaderLogin
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.Roboto
+import com.example.myapplication.ui.theme.LightGrey
+import com.example.myapplication.ui.theme.DarkGrey
+import com.example.myapplication.ui.theme.White
+import com.example.myapplication.ui.theme.Black
 
 // Email: hfysj7@notts.edu.my
 // Password: A1234567890.
 // Login sucessful doesn't show anything currently
 //
 
+/**
+ * The login page: an email box, a password box and a Login button. It logs in as a student, a committee member
+ * switches to Committee later from the Profile page. What was typed is checked with LoginRules, the login is done
+ * by AuthManager, and a failed login shows its message under the button.
+ *
+ * @param modifier Layout changes from the caller.
+ * @param onLoginSuccess Called with the role that was logged in as, once the login worked.
+ */
 @Composable
 fun LoginPage(
     modifier: Modifier = Modifier,
@@ -46,7 +55,7 @@ fun LoginPage(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.White),
+            .background(White),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         HeaderLogin()
@@ -95,8 +104,9 @@ fun LoginPage(
                     onClick = {
                         val email = emailState.text.toString()
                         val password = passwordState.text.toString()
-                        if (email.isBlank() || password.isEmpty()) {
-                            message = "Enter your email and password"
+                        val credentialsError = LoginRules.credentialsError(email, password)
+                        if (credentialsError != null) {
+                            message = credentialsError
                             return@Button
                         }
                         loading = true
@@ -106,11 +116,7 @@ fun LoginPage(
                             if (success) {
                                 onLoginSuccess(Role.STUDENT)
                             } else {
-                                if (error != null) {
-                                    message = error
-                                } else {
-                                    message = "Login failed"
-                                }
+                                message = LoginRules.failureMessage(error)
                             }
                         }
                     },
@@ -119,21 +125,21 @@ fun LoginPage(
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = LightBlue,
-                        contentColor = Color.Black,
-                        disabledContainerColor = Color.LightGray.copy(alpha = 0.6f),
-                        disabledContentColor = Color.Black.copy(alpha = 0.5f)
+                        contentColor = Black,
+                        disabledContainerColor = LightGrey.copy(alpha = 0.6f),
+                        disabledContentColor = Black.copy(alpha = 0.5f)
                     ),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
-                    border = BorderStroke(1.5.dp, Color(0xFF555555))
+                    border = BorderStroke(1.5.dp, DarkGrey)
                 ) {
                     if (loading) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = Color.Black,
+                            color = Black,
                             strokeWidth = 2.dp
                         )
                     } else {
-                        Text("Login", fontFamily = Roboto, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.Black)
+                        Text("Login", fontFamily = Roboto, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Black)
                     }
                 }
 
@@ -150,18 +156,31 @@ fun LoginPage(
     }
 }
 
+/**
+ * The bold label above a box.
+ *
+ * @param text The label, for example "Email:".
+ */
 @Composable
 private fun Label(text: String) {
     Text(
         text = text,
-        color = Color.Black,
+        color = Black,
         fontSize = 18.sp,
         fontWeight = FontWeight.Bold,
         fontFamily = Roboto
     )
 }
 
-// Rounded text box
+/**
+ * A rounded text box with a navy border. A private one hides what is typed and has an eye icon to show or hide it.
+ *
+ * @param state Holds the text that is typed.
+ * @param keyboardType The keyboard to open, for example Email or Password.
+ * @param modifier Layout changes from the caller.
+ * @param isPrivate True for the password box.
+ * @param imeAction What the keyboard's action key does, for example Next or Done.
+ */
 @Composable
 private fun TextBox(
     state: TextFieldState,
@@ -171,7 +190,7 @@ private fun TextBox(
     imeAction: ImeAction = ImeAction.Default
 ) {
     val textStyle = TextStyle(
-        color = Color.Black,
+        color = Black,
         fontSize = 15.sp,
         fontFamily = Roboto,
         textAlign = TextAlign.Center
@@ -233,6 +252,7 @@ private fun TextBox(
     }
 }
 
+/** The login page in the preview pane. */
 @Preview(showSystemUi = true)
 @Composable
 fun LoginPagePreview() {

@@ -17,3 +17,4 @@ The main proposal outlines the project's introduction, aims and objectives, and 
 | Wei Sin Tan           | 20619586   | eunicetws          |
 | Tian Cheng Song       | 20595032   | bernut420          |
 | Rebecca Anita Pereira | 20619091   | Rebecca-Nottingham |
+| Sean Chew Jiet Lun    | 20505065   | schew0407          |
