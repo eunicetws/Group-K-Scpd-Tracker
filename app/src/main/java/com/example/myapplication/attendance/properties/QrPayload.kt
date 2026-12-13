@@ -1,9 +1,18 @@
-package com.example.myapplication.attendance
+/*
+ * The text inside the QR and what the committee screen shows.
+ */
+package com.example.myapplication.attendance.properties
 
 import kotlin.math.ceil
 
-// What the QR actually contains: "SCPD1:<eventId>:<IN|OUT>:<slot>:<code>".
-// The slot is included so an old photo of the QR can be told apart from a wrong code.
+/**
+ * The text inside the QR.
+ *
+ * @property eventId Id of the event.
+ * @property purpose Sign in or out.
+ * @property slot The slot the code belongs to.
+ * @property code The code of that slot.
+ */
 data class QrPayload(
     val eventId: String,
     val purpose: Purpose,
@@ -30,13 +39,22 @@ data class QrPayload(
     }
 }
 
-// Everything the projector screen needs to show at one moment.
+/**
+ * What the committee screen shows at one moment.
+ *
+ * @property qrText The text inside the QR.
+ * @property backupCode The code a student can type.
+ * @property secondsLeft Seconds until the code changes.
+ */
 data class ProjectorDisplay(
     val qrText: String,
     val backupCode: String,    // formatted, e.g. "ABCD-EFGH"
     val secondsLeft: Int       // 1..7, until the code changes
 )
 
+/**
+ * Works out what the committee screen shows, for the preview and demo.
+ */
 object ProjectorLogic {
     fun at(secret: String, eventId: String, purpose: Purpose, nowMillis: Long): ProjectorDisplay {
         val slot = AttendanceToken.slotAt(nowMillis)

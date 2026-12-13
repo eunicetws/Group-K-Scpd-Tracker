@@ -5,51 +5,58 @@
 package com.example.myapplication.ui
 
 import android.util.Log
-import com.example.myapplication.ui.components.DelayedLoading
-import androidx.compose.runtime.DisposableEffect
-import com.example.myapplication.clubs.ClubManager
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Scaffold
-import com.example.myapplication.events.properties.EventStatus
-import com.example.myapplication.ui.events.club.ClubEventDetailsPageFirebase
-import com.example.myapplication.ui.events.club.ClubEventsPageFirebase
-import com.example.myapplication.ui.theme.White
 import androidx.compose.runtime.*
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.myapplication.ui.club.student.ViewAllClubsPage
-import com.example.myapplication.Role
-import com.example.myapplication.ui.components.ComingSoon
-import com.example.myapplication.ui.components.LoginRequired
-import com.example.myapplication.ui.components.Offline
-import com.example.myapplication.login.rememberIsOnline
-import com.example.myapplication.ui.events.club.CreateEventPageFirebase
-import com.example.myapplication.events.properties.Event
-import com.example.myapplication.clubs.properties.Club
 import androidx.compose.ui.platform.LocalContext
-import com.example.myapplication.login.authentication.AuthManager
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.myapplication.Role
+import com.example.myapplication.clubs.ClubManager
 import com.example.myapplication.clubs.MembershipManager
+import com.example.myapplication.clubs.properties.Club
+import com.example.myapplication.events.properties.Event
+import com.example.myapplication.events.properties.EventStatus
+import com.example.myapplication.login.authentication.AuthManager
+import com.example.myapplication.login.rememberIsOnline
 import com.example.myapplication.notifications.AppNotificationManager
 import com.example.myapplication.notifications.EventReminders
 import com.example.myapplication.notifications.PhoneNotifications
 import com.example.myapplication.notifications.properties.ReminderRules
-import com.example.myapplication.ui.components.MessagePopup
-import com.example.myapplication.ui.notifications.NotificationsPageFirebase
-import com.example.myapplication.ui.events.student.DiscoverPageFirebase
-import com.example.myapplication.ui.club.student.ClubPageFirebase
+import com.example.myapplication.offline.OfflineCache
+import com.example.myapplication.ui.attendance.student.ScanPage
+import com.example.myapplication.ui.attendance.student.SignedOutScans
+import com.example.myapplication.ui.calendar.CalendarPage
+import com.example.myapplication.ui.calendar.CalendarViewModel
 import com.example.myapplication.ui.club.committee.ClubEditPage
 import com.example.myapplication.ui.club.committee.ClubMembersPageFirebase
 import com.example.myapplication.ui.club.committee.ClubStatisticsPageFirebase
-import com.example.myapplication.ui.user.ViewAsSection
+import com.example.myapplication.ui.club.student.ClubPageFirebase
+import com.example.myapplication.ui.club.student.ViewAllClubsPage
+import com.example.myapplication.ui.components.ComingSoon
+import com.example.myapplication.ui.components.DelayedLoading
+import com.example.myapplication.ui.components.LoginRequired
+import com.example.myapplication.ui.components.MessagePopup
+import com.example.myapplication.ui.components.Offline
+import com.example.myapplication.ui.components.hiddenWhen
+import com.example.myapplication.ui.events.club.ClubEventDetailsPageFirebase
+import com.example.myapplication.ui.events.club.ClubEventsPageFirebase
+import com.example.myapplication.ui.events.club.CreateEventPageFirebase
+import com.example.myapplication.ui.events.student.DiscoverPageFirebase
 import com.example.myapplication.ui.events.student.EventDetailsPageFirebase
+import com.example.myapplication.ui.notifications.NotificationsPageFirebase
+import com.example.myapplication.ui.offline.OfflineClubEventsPage
+import com.example.myapplication.ui.offline.OfflineClubPage
+import com.example.myapplication.ui.offline.OfflineProfilePage
+import com.example.myapplication.ui.theme.White
 import com.example.myapplication.ui.user.Profile
-import com.example.myapplication.ui.calendar.CalendarPage
-import com.example.myapplication.ui.calendar.CalendarViewModel
+import com.example.myapplication.ui.user.ViewAsSection
+import kotlinx.coroutines.launch
 
 /**
  * The logged-in app: the student app or the committee app, chosen by the role. It also sets the reminders of the
@@ -95,6 +102,40 @@ fun MainApp(
         }
     }
 
+    //While online, save the profile and events that have not ended, so they can be seen offline
+    LaunchedEffect(online, role, clubId) {
+        val uid = AuthManager.currentUserId()
+        if (online && uid != null) {
+            // Everyone's own profile, and for committee also the club's events
+            OfflineCache.refresh(uid, null)
+            // Every committee club, so switching still has its events without signal
+            for (membership in OfflineCache.load(uid, null)?.committeeClubs ?: emptyList()) {
+                OfflineCache.refresh(uid, membership.clubId)
+            }
+        }
+    }
+
+    //Tell the server about a role switch made without signal
+    LaunchedEffect(online) {
+        val uid = AuthManager.currentUserId()
+        if (online && uid != null && AuthManager.isRoleSwitchWaiting()) {
+            try {
+                // Committee membership may have been removed while offline
+                val stillCommittee = role != Role.COMMITTEE ||
+                        MembershipManager.getCommitteeClubs(uid).any { it.clubId == clubId }
+                if (stillCommittee) {
+                    AuthManager.switchRole(role, clubId) { _, _ -> }
+                } else {
+                    AuthManager.switchRoleOffline(Role.STUDENT, null)
+                    AuthManager.switchRole(Role.STUDENT, null) { _, _ -> }
+                    onRoleChange(Role.STUDENT, null)
+                }
+            } catch (e: Exception) {
+                print("Error: $e")
+            }
+        }
+    }
+
     //Each role has its own footer and pages
     if (role == Role.STUDENT) {
         StudentApp(
@@ -117,11 +158,14 @@ fun MainApp(
             onRoleChange = onRoleChange
         )
     }
+
+    //Scans made before logging in go to the account now logged in. Last, so its message is drawn on top
+    SignedOutScans()
 }
 
 /**
  * The student app: its own footer (Discover, Calendar, Scan, Clubs, Profile) and the page of the selected tab.
- * Without internet only the Scan tab works, the other tabs show the offline page.
+ * Without internet Scan works, Profile shows what is saved on the phone and the other tabs show the offline page.
  *
  * @param role The role the user is acting as.
  * @param clubId The club saved with the session, or null.
@@ -155,7 +199,9 @@ private fun StudentApp(
         contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize()) {
-            if (!online && tab != AppTab.Scan) {
+            if (!online && tab == AppTab.Profile) {
+                OfflineProfilePage(role = role, clubId = clubId, onRoleChange = onRoleChange)
+            } else if (!online && tab != AppTab.Scan) {
                 Offline(onScanAttendance = { tab = AppTab.Scan })
             } else if (tab == AppTab.Discover) {
                 discoverPage()
@@ -224,6 +270,10 @@ private fun CommitteeApp(
                 if (!online && scanningOffline) {
                     BackHandler { scanningOffline = false }
                     AttendancePage()
+                } else if (!online && tab == CommitteeTab.Events) {
+                    OfflineClubEventsPage(clubId = clubId)
+                } else if (!online && tab == CommitteeTab.Club) {
+                    OfflineClubPage(role = role, clubId = clubId, onRoleChange = onRoleChange)
                 } else if (!online) {
                     Offline(onScanAttendance = { scanningOffline = true })
                 } else if (tab == CommitteeTab.Events) {
@@ -277,26 +327,29 @@ private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, S
     }
 
     Box(Modifier.fillMaxSize()) {
-        if (clubId == null) {
-            ComingSoon("Club")
-        } else {
-            key(clubId) {
-                ClubPageFirebase(
-                    clubId = clubId,
-                    showBack = false,
-                    canEdit = true,
-                    showEdit = isPresident,
-                    onEdit = { club -> editingClub = club },
-                    onEventClick = { event, _ -> openedEvent = event },
-                    footer = {
-                        ViewAsSection(
-                            role = role,
-                            clubId = clubId,
-                            onRoleChange = onRoleChange,
-                            onSwitchingChange = { isSwitching -> switching = isSwitching }
-                        )
-                    }
-                )
+        // Only one page is shown: the club's page, or the one opened from it
+        Box(Modifier.fillMaxSize().hiddenWhen(editingClub != null || openedEvent != null)) {
+            if (clubId == null) {
+                ComingSoon("Club")
+            } else {
+                key(clubId) {
+                    ClubPageFirebase(
+                        clubId = clubId,
+                        showBack = false,
+                        canEdit = true,
+                        showEdit = isPresident,
+                        onEdit = { club -> editingClub = club },
+                        onEventClick = { event, _ -> openedEvent = event },
+                        footer = {
+                            ViewAsSection(
+                                role = role,
+                                clubId = clubId,
+                                onRoleChange = onRoleChange,
+                                onSwitchingChange = { isSwitching -> switching = isSwitching }
+                            )
+                        }
+                    )
+                }
             }
         }
 
@@ -349,6 +402,7 @@ private fun CommitteeEventsTab(clubId: String?) {
         ClubEventsPageFirebase(
             clubId = clubId,
             refreshKey = refreshKey,
+            modifier = Modifier.hiddenWhen(showNotifications || creating || openedEvent != null),
             onBellClick = { showNotifications = true },
             onEventClick = { picked -> openedEvent = picked },
             onCreateClick = { creating = true }
@@ -475,7 +529,7 @@ fun LoggedOutApp(onGoToLogin: () -> Unit = {}) {
  */
 @Composable
 private fun AttendancePage() {
-    ComingSoon("Scan Attendance")
+    ScanPage()
 }
 
 /**
@@ -512,21 +566,24 @@ private sealed class OpenPage {
  */
 @Composable
 private fun OpenPages(pages: List<OpenPage>, onOpen: (OpenPage) -> Unit, onClose: () -> Unit) {
-    for (page in pages) {
+    for ((index, page) in pages.withIndex()) {
         key(page) {
-            if (page is OpenPage.EventPage) {
-                EventDetailsPageFirebase(
-                    event = page.event,
-                    club = page.club,
-                    onBack = onClose,
-                    onClubClick = { club -> onOpen(OpenPage.ClubPage(club.id)) }
-                )
-            } else if (page is OpenPage.ClubPage) {
-                ClubPageFirebase(
-                    clubId = page.clubId,
-                    onBack = onClose,
-                    onEventClick = { event, club -> onOpen(OpenPage.EventPage(event, club)) }
-                )
+            // Only the newest page is shown, the ones before it are kept for going back
+            Box(Modifier.fillMaxSize().hiddenWhen(index != pages.lastIndex)) {
+                if (page is OpenPage.EventPage) {
+                    EventDetailsPageFirebase(
+                        event = page.event,
+                        club = page.club,
+                        onBack = onClose,
+                        onClubClick = { club -> onOpen(OpenPage.ClubPage(club.id)) }
+                    )
+                } else if (page is OpenPage.ClubPage) {
+                    ClubPageFirebase(
+                        clubId = page.clubId,
+                        onBack = onClose,
+                        onEventClick = { event, club -> onOpen(OpenPage.EventPage(event, club)) }
+                    )
+                }
             }
         }
     }
@@ -569,6 +626,7 @@ private fun DiscoverTab() {
     //Discover stays underneath, so going back returns to the same row or See all page
     Box(Modifier.fillMaxSize()) {
         DiscoverPageFirebase(
+            modifier = Modifier.hiddenWhen(showNotifications || pages.isNotEmpty()),
             onEventClick = { picked, club -> pages = withPage(pages, OpenPage.EventPage(picked, club)) },
             onBellClick = { showNotifications = true }
         )
@@ -602,6 +660,7 @@ private fun ProfileTab(
     //Profile stays underneath, so going back returns to the same place
     Box(Modifier.fillMaxSize()) {
         Profile(
+            modifier = Modifier.hiddenWhen(pages.isNotEmpty()),
             role = role,
             clubId = clubId,
             onRoleChange = onRoleChange,
@@ -660,13 +719,15 @@ private fun ClubsTab() {
 
     //The list stays underneath, so going back returns to the same place
     Box(Modifier.fillMaxSize()) {
-        ViewAllClubsPage(
-            clubs = clubs,
-            isLoading = isLoading,
-            joinedClubIds = joinedClubIds,
-            memberCounts = memberCounts,
-            onClubClick = { club -> pages = withPage(pages, OpenPage.ClubPage(club.id)) }
-        )
+        Box(Modifier.fillMaxSize().hiddenWhen(pages.isNotEmpty())) {
+            ViewAllClubsPage(
+                clubs = clubs,
+                isLoading = isLoading,
+                joinedClubIds = joinedClubIds,
+                memberCounts = memberCounts,
+                onClubClick = { club -> pages = withPage(pages, OpenPage.ClubPage(club.id)) }
+            )
+        }
         OpenPages(pages, onOpen = { page -> pages = withPage(pages, page) }, onClose = { pages = withoutTop(pages) })
     }
 }

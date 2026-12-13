@@ -77,7 +77,9 @@ fun ClubDetailPage(
     canEdit: Boolean = false,
     showEdit: Boolean = canEdit,
     onEdit: () -> Unit = {},
-    footer: @Composable () -> Unit = {}
+    footer: @Composable () -> Unit = {},
+    // False without signal: the page is the club only, with no event rows
+    showEvents: Boolean = true
 ) {
     val inPreviewPane = LocalInspectionMode.current
     var roles by remember { mutableStateOf<Set<MembershipRole>>(emptySet()) }
@@ -223,29 +225,31 @@ fun ClubDetailPage(
                 Spacer(Modifier.height(12.dp))
             }
 
-            SectionDivider()
+            if (showEvents) {
+                SectionDivider()
 
-            //Display event sections if any exist
-            Spacer(Modifier.height(16.dp))
-            EventRow(
-                title = "Upcoming Events",
-                events = soonestFirst,
-                filter = upcoming,
-                clubs = clubs,
-                posters = posters,
-                onSeeAll = { onSeeAll(SeeAllSection("Upcoming Events", soonestFirst, upcoming, startPickedClubs = thisClub)) },
-                onEventClick = onEventClick
-            )
-            Spacer(Modifier.height(24.dp))
-            EventRow(
-                title = "Previous Events",
-                events = newestFirst,
-                filter = previous,
-                clubs = clubs,
-                posters = posters,
-                onSeeAll = { onSeeAll(SeeAllSection("Previous Events", newestFirst, previous, startPickedClubs = thisClub)) },
-                onEventClick = onEventClick
-            )
+                //Display event sections if any exist
+                Spacer(Modifier.height(16.dp))
+                EventRow(
+                    title = "Upcoming Events",
+                    events = soonestFirst,
+                    filter = upcoming,
+                    clubs = clubs,
+                    posters = posters,
+                    onSeeAll = { onSeeAll(SeeAllSection("Upcoming Events", soonestFirst, upcoming, startPickedClubs = thisClub)) },
+                    onEventClick = onEventClick
+                )
+                Spacer(Modifier.height(24.dp))
+                EventRow(
+                    title = "Previous Events",
+                    events = newestFirst,
+                    filter = previous,
+                    clubs = clubs,
+                    posters = posters,
+                    onSeeAll = { onSeeAll(SeeAllSection("Previous Events", newestFirst, previous, startPickedClubs = thisClub)) },
+                    onEventClick = onEventClick
+                )
+            }
 
             //Leave button (shown to members)
             if (joined && !canEdit) {

@@ -14,6 +14,7 @@ Session
 */
 
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { initializeApp } = require("firebase-admin/app");
 const { getFirestore, FieldValue, Timestamp } = require("firebase-admin/firestore");
 const crypto = require("crypto");
@@ -245,3 +246,8 @@ exports.revokeSession = onCall({ region: REGION }, async (request) => {
   }
   return { ok: true };
 });
+
+// Attendance: QR codes, phone registration and check in (see attendance.js)
+Object.assign(exports, require("./attendance")({
+  onCall, onSchedule, HttpsError, db, FieldValue, Timestamp, region: REGION, checkCommittee,
+}));

@@ -324,10 +324,10 @@ object EventRules {
      * @param participation The user's sign-up.
      * @param event The event to check.
      * @param now The current time, in milliseconds.
-     * @return True if the user attended and the event has ended.
+     * @return True if the user signed in and out and the event has ended.
      */
     fun isPreviouslyJoined(participation: Participants, event: Event, now: Long): Boolean {
-        return participation.eventId == event.id && participation.attended && event.endTime <= now
+        return participation.eventId == event.id && participation.isComplete && event.endTime <= now
     }
 
     /**

@@ -4,6 +4,7 @@
  */
 package com.example.myapplication.ui.club.student
 
+import com.example.myapplication.ui.components.hiddenWhen
 import androidx.compose.runtime.DisposableEffect
 import com.example.myapplication.clubs.ClubManager
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -115,24 +116,26 @@ fun ClubPageFirebase(
     }
 
     Box(modifier.fillMaxSize()) {
-        ClubDetailPage(
-            club = club,
-            events = events,
-            onBack = onBack,
-            posters = posters,
-            onSeeAll = { picked -> seeAll = picked },
-            onEventClick = { picked -> onEventClick(picked, club) },
-            showBack = showBack,
-            canEdit = canEdit,
-            showEdit = showEdit,
-            onEdit = {
-                val loadedClub = club
-                if (loadedClub != null) {
-                    onEdit(loadedClub)
-                }
-            },
-            footer = footer
-        )
+        Box(Modifier.fillMaxSize().hiddenWhen(seeAll != null)) {
+            ClubDetailPage(
+                club = club,
+                events = events,
+                onBack = onBack,
+                posters = posters,
+                onSeeAll = { picked -> seeAll = picked },
+                onEventClick = { picked -> onEventClick(picked, club) },
+                showBack = showBack,
+                canEdit = canEdit,
+                showEdit = showEdit,
+                onEdit = {
+                    val loadedClub = club
+                    if (loadedClub != null) {
+                        onEdit(loadedClub)
+                    }
+                },
+                footer = footer
+            )
+        }
 
         // See all for one of the club's rows
         val section = seeAll

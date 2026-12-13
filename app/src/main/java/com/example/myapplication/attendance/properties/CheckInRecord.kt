@@ -1,13 +1,15 @@
-package com.example.myapplication.attendance
+/*
+ * What the phone signs for a scan, and the checks made on it.
+ */
+package com.example.myapplication.attendance.properties
 
 import java.security.SecureRandom
 import java.util.Random
 
-// A random number that makes every attendance record unique, so a copy of a record
-// that was already accepted can be recognised and rejected (a "replay").
-//
-// 8 digits = 100 million values. That is plenty to tell one student's few records apart.
-// It is NOT a secret and it does not stop forgery: the signature does that.
+/**
+ * A random number that makes every record unique, so a copy of one already accepted is
+ * recognised. It is not a secret and does not stop forgery, the signature does that.
+ */
 object Nonce {
     const val LENGTH = 8
 
@@ -19,9 +21,17 @@ object Nonce {
         nonce.length == LENGTH && nonce.all { it in '0'..'9' }
 }
 
-// What the student's phone creates after a scan and the biometric prompt.
-// The Android Keystore key signs canonicalMessage(), the server checks the signature
-// over exactly the same text.
+/**
+ * What the phone makes after a scan. Its key signs signedMessage, and
+ * the server checks the signature over the same text.
+ *
+ * @property studentId Id of the user, empty while logged out.
+ * @property eventId Id of the event.
+ * @property purpose Sign in or sign out.
+ * @property slot The slot of the scanned QR, not of the phone's clock.
+ * @property code The code that was scanned or typed.
+ * @property nonce The record's random number.
+ */
 data class CheckInRecord(
     val studentId: String,
     val eventId: String,
@@ -36,8 +46,17 @@ data class CheckInRecord(
         return listOf("SCPD1", studentId, eventId, purpose.name, slot.toString(), code, nonce)
             .joinToString("|")
     }
+
+    // What the phone actually signs: the record and when it was scanned, so a saved scan can not be edited.
+    // scanElapsed is the time since the phone was switched on, which changing the clock does not affect.
+    // The server builds the same text (functions/attendanceRules.js).
+    fun signedMessage(scanWall: Long, scanElapsed: Long, bootCount: Int): String =
+        canonicalMessage() + "|" + scanWall + "|" + scanElapsed + "|" + bootCount
 }
 
+/**
+ * What the checks on a record found.
+ */
 enum class VerifyResult {
     OK,
     MALFORMED_NONCE,
@@ -47,7 +66,9 @@ enum class VerifyResult {
     EXPIRED
 }
 
-// The rules the server applies to a record AFTER it has checked the signature.
+/**
+ * The rules applied to a record after its signature has been checked.
+ */
 object CheckInVerifier {
 
     // usedNonces: the nonces already accepted for this student.

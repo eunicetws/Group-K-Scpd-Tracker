@@ -4,6 +4,7 @@
  */
 package com.example.myapplication.ui.events.club
 
+import com.example.myapplication.ui.offline.OfflineSection
 import com.example.myapplication.ui.events.component.EventRow
 import com.example.myapplication.ui.events.component.SeeAllEventsPage
 import com.example.myapplication.ui.events.component.SeeAllSection
@@ -60,6 +61,8 @@ import com.example.myapplication.ui.theme.White
  * @param onSeeAll Called with the row to open as See all.
  * @param onEventClick Called with the event that was tapped.
  * @param onCreateClick Called when + is tapped.
+ * @param offlineNote Null while online. Without signal, the note to show at the top: only approved events are shown
+ * and no event can be made.
  */
 @Composable
 fun DraftPage(
@@ -70,8 +73,12 @@ fun DraftPage(
     onBellClick: () -> Unit = {},
     onSeeAll: (SeeAllSection) -> Unit = {},
     onEventClick: (Event) -> Unit = {},
-    onCreateClick: () -> Unit = {}
+    onCreateClick: () -> Unit = {},
+    offlineNote: String? = null
 ) {
+    // Approved events are listed by start date, newest first
+    val newestFirst = events.sortedByDescending { event -> event.startTime }
+
     // Each row's filter, shared with its See all page
     val drafts: (Event) -> Boolean = { event -> EventRules.isDraft(event) }
     val pending: (Event) -> Boolean = { event -> EventRules.isPending(event) }
@@ -96,67 +103,85 @@ fun DraftPage(
                 if (message != null) {
                     Text(message, style = ErrorStyle, modifier = Modifier.padding(end = 20.dp, bottom = 12.dp))
                 }
+                if (offlineNote != null) {
+                    Text(offlineNote, style = ErrorStyle, modifier = Modifier.padding(end = 20.dp, bottom = 12.dp))
+                }
 
-                EventRow(
-                    title = "Drafts",
-                    events = events,
-                    filter = drafts,
-                    clubs = emptyMap(),
-                    posters = posters,
-                    emptyText = "No drafts yet",
-                    onSeeAll = { onSeeAll(SeeAllSection("Drafts", events, drafts)) },
-                    onEventClick = onEventClick
-                )
+                if (offlineNote == null) {
+                    EventRow(
+                        title = "Drafts",
+                        events = events,
+                        filter = drafts,
+                        clubs = emptyMap(),
+                        posters = posters,
+                        emptyText = "No drafts yet",
+                        onSeeAll = { onSeeAll(SeeAllSection("Drafts", events, drafts)) },
+                        onEventClick = onEventClick
+                    )
+                } else {
+                    OfflineSection("Drafts", "your drafts")
+                }
                 Spacer(Modifier.height(28.dp))
-                EventRow(
-                    title = "Pending Approval",
-                    events = events,
-                    filter = pending,
-                    clubs = emptyMap(),
-                    posters = posters,
-                    emptyText = "No events waiting for approval",
-                    onSeeAll = { onSeeAll(SeeAllSection("Pending Approval", events, pending)) },
-                    onEventClick = onEventClick
-                )
+                if (offlineNote == null) {
+                    EventRow(
+                        title = "Pending Approval",
+                        events = events,
+                        filter = pending,
+                        clubs = emptyMap(),
+                        posters = posters,
+                        emptyText = "No events waiting for approval",
+                        onSeeAll = { onSeeAll(SeeAllSection("Pending Approval", events, pending)) },
+                        onEventClick = onEventClick
+                    )
+                } else {
+                    OfflineSection("Pending Approval", "events waiting for approval")
+                }
                 Spacer(Modifier.height(28.dp))
                 EventRow(
                     title = "Approved",
-                    events = events,
+                    events = newestFirst,
                     filter = approved,
                     clubs = emptyMap(),
                     posters = posters,
                     emptyText = "No approved events yet",
-                    onSeeAll = { onSeeAll(SeeAllSection("Approved", events, approved)) },
+                    onSeeAll = { onSeeAll(SeeAllSection("Approved", newestFirst, approved)) },
                     onEventClick = onEventClick
                 )
                 Spacer(Modifier.height(28.dp))
-                EventRow(
-                    title = "Denied",
-                    events = events,
-                    filter = denied,
-                    clubs = emptyMap(),
-                    posters = posters,
-                    emptyText = "No denied events",
-                    onSeeAll = { onSeeAll(SeeAllSection("Denied", events, denied)) },
-                    onEventClick = onEventClick
-                )
+                if (offlineNote == null) {
+                    EventRow(
+                        title = "Denied",
+                        events = events,
+                        filter = denied,
+                        clubs = emptyMap(),
+                        posters = posters,
+                        emptyText = "No denied events",
+                        onSeeAll = { onSeeAll(SeeAllSection("Denied", events, denied)) },
+                        onEventClick = onEventClick
+                    )
+                } else {
+                    OfflineSection("Denied", "denied events")
+                }
             }
         }
 
-        FloatingActionButton(
-            onClick = onCreateClick,
-            shape = CircleShape,
-            containerColor = Navy,
-            contentColor = White,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(20.dp)
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.icon_document_add),
-                contentDescription = "Create event",
-                modifier = Modifier.size(28.dp)
-            )
+        // Making an event needs signal
+        if (offlineNote == null) {
+            FloatingActionButton(
+                onClick = onCreateClick,
+                shape = CircleShape,
+                containerColor = Navy,
+                contentColor = White,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(20.dp)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.icon_document_add),
+                    contentDescription = "Create event",
+                    modifier = Modifier.size(28.dp)
+                )
+            }
         }
     }
 }

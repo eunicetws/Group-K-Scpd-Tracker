@@ -1,5 +1,6 @@
 package com.example.myapplication.clubs
 
+import com.example.myapplication.events.properties.withSessionDates
 import com.example.myapplication.clubs.properties.Club
 import com.example.myapplication.clubs.properties.ClubRules
 import com.example.myapplication.events.properties.Event
@@ -91,7 +92,7 @@ object ClubManager {
                         try {
                             val event = doc.toObject(Event::class.java)
                             if (event != null) {
-                                events.add(event.copy(id = doc.id))
+                                events.add(event.copy(id = doc.id).withSessionDates())
                             }
                         } catch (readError: Exception) {
                             print("Error: $readError")

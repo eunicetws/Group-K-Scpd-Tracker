@@ -1,5 +1,6 @@
 package com.example.myapplication.events.properties
 
+import java.util.Date
 import com.example.myapplication.events.ParticipantsManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,7 +14,7 @@ class ParticipationTest {
     private val end = start + 120 * minute
     private val event = Event(id = "event1", startTime = start, endTime = end, status = EventStatus.APPROVED)
     private val signedUp = Participants(uid = "user1", eventId = "event1", attended = false)
-    private val attended = Participants(uid = "user1", eventId = "event1", attended = true)
+    private val attended = Participants(uid = "user1", eventId = "event1", attended = true, checkIn = Date(1L), checkOut = Date(2L))
 
     // participationId
 
@@ -50,7 +51,7 @@ class ParticipationTest {
 
     @Test
     fun otherEventsParticipation_doesNotCount() {
-        val other = Participants(uid = "user1", eventId = "event2", attended = true)
+        val other = Participants(uid = "user1", eventId = "event2", attended = true, checkIn = Date(1L), checkOut = Date(2L))
         assertFalse(EventRules.isStillRegistered(other, event, start))
         assertFalse(EventRules.isPreviouslyJoined(other, event, end))
     }

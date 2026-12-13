@@ -26,7 +26,7 @@ import com.example.myapplication.ui.theme.White
 import com.example.myapplication.ui.theme.PageTitleStyle
 
 @Composable
-fun ComingSoon(page: String, modifier: Modifier = Modifier) {
+fun ComingSoon(page: String, modifier: Modifier = Modifier, caption: String = "$page Coming soon") {
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -47,7 +47,7 @@ fun ComingSoon(page: String, modifier: Modifier = Modifier) {
                 modifier = Modifier.size(130.dp)
             )
             Spacer(Modifier.height(16.dp))
-            Text("$page Coming soon", style = PageTitleStyle, textAlign = TextAlign.Center)
+            Text(caption, style = PageTitleStyle, textAlign = TextAlign.Center)
         }
     }
 }

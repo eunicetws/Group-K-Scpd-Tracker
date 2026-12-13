@@ -1,5 +1,6 @@
 package com.example.myapplication.events
 
+import com.example.myapplication.events.properties.withSessionDates
 import com.example.myapplication.events.properties.EventRules
 import android.util.Base64
 import com.example.myapplication.events.properties.Event
@@ -601,8 +602,8 @@ object EventManager {
                 throw IllegalStateException("This event is ${status.name.lowercase()} and cannot be cancelled")
             }
             // An event that is over can not be cancelled
-            val endTime = document.getLong("endTime")
-            if (endTime != null && !EventRules.canCancelAt(status, endTime, System.currentTimeMillis())) {
+            val endTime = toEvent(document)?.endTime
+            if (endTime != null && endTime > 0L && !EventRules.canCancelAt(status, endTime, System.currentTimeMillis())) {
                 throw IllegalStateException("This event is over and cannot be cancelled")
             }
             tx.update(ref, "status", EventStatus.CANCELLED.name)
@@ -706,7 +707,7 @@ object EventManager {
      * @return The event, or null if the document can not be read as one.
      */
     private fun toEvent(doc: DocumentSnapshot): Event? =
-        doc.toObject(Event::class.java)?.copy(id = doc.id)
+        doc.toObject(Event::class.java)?.copy(id = doc.id)?.withSessionDates()
 
     /**
      * Turns event documents into Event objects, skipping any that can not be read, soonest first.

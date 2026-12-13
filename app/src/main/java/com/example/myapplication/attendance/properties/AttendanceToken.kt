@@ -1,26 +1,24 @@
-package com.example.myapplication.attendance
+/*
+ * The rotating codes of the QR, and the timing rules around them.
+ */
+package com.example.myapplication.attendance.properties
 
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
+/**
+ * Whether a scan signs in or out.
+ */
 enum class Purpose { IN, OUT }
 
-// The rotating code shown in the club's QR.
-//
-// ALGORITHM (the server must implement exactly the same thing):
-//   slot = floor(unixTimeMillis / 7000)
-//   hash = HMAC-SHA256(key = secret as UTF-8, message = "<eventId>|<IN or OUT>|<slot>")
-//   code = for the first 8 bytes of hash: ALPHABET[byte % 32]
-//
-// TIMING RULES (also the same on the server):
-//   The QR for slot S is on the projector from  S*7s  to  (S+1)*7s.
-//   A student must scan it during that time.
-//   After the scan, the biometric prompt can take a while, so the record is still
-//   accepted until the slot has ended plus BIOMETRIC_GRACE_MILLIS (the grace period).
-//   The clocks of the club phone and the server are never exactly equal, so a record
-//   up to CLOCK_SKEW_MILLIS "early" is accepted too.
+/**
+ * The rotating code shown in the club's QR. The server does the same in functions/attendanceRules.js.
+ * 
+ * slot = the time in milliseconds divided by 7000. code = the first 8 bytes of
+ * HMAC-SHA256(secret, "eventId|IN or OUT|slot"), each picking a character of ALPHABET.
+ */
 object AttendanceToken {
 
     const val SLOT_MILLIS = 7_000L
@@ -35,6 +33,9 @@ object AttendanceToken {
     const val CLOCK_SKEW_MILLIS = 2_000L
 
     const val CODE_LENGTH = 8
+
+    // A typed code is the first 6 characters of the QR's code, the same as functions/attendanceRules.js
+    const val TYPED_LENGTH = 6
 
     // 32 characters, with the look-alikes 0, O, 1 and I removed so a code is easy to type.
     const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"

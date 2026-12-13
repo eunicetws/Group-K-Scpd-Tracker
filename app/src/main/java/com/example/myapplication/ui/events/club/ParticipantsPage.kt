@@ -98,12 +98,15 @@ fun ParticipantsPage(
     var editing by remember { mutableStateOf<SignUps?>(null) }
     var checkInText by remember { mutableStateOf("") }
     var checkOutText by remember { mutableStateOf("") }
+    // Which of the two times the open popup changes
+    var editingSignIn by remember { mutableStateOf(true) }
     var editError by remember { mutableStateOf<String?>(null) }
     var saving by remember { mutableStateOf(false) }
     var actionError by remember { mutableStateOf<String?>(null) }
 
     val participants = ParticipantsManager.participants(people)
-    var shown = Filter.search(participants, query) { person -> listOf(person.name, person.studentId) }
+    // Everyone who signed in is listed, so a missing sign out can be added. Only those with both are counted
+    var shown = Filter.search(ParticipantsManager.signedIn(people), query) { person -> listOf(person.name, person.studentId) }
     if (showSignUps) {
         shown = Filter.search(people, query) { person -> listOf(person.name, person.studentId) }
     }
@@ -165,11 +168,7 @@ fun ParticipantsPage(
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Name", style = SmallTitleStyle, modifier = Modifier.weight(1.3f))
                 Text("Student ID", style = SmallTitleStyle, modifier = Modifier.weight(1.1f))
-                if (!showSignUps) {
-                    Text("In", style = SmallTitleStyle, modifier = Modifier.weight(1f))
-                    Text("Out", style = SmallTitleStyle, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.width(36.dp))
-                } else if (removing) {
+                if (showSignUps && removing) {
                     Spacer(Modifier.width(64.dp))
                 }
             }
@@ -188,37 +187,37 @@ fun ParticipantsPage(
             } else {
                 LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     items(shown, key = { person -> person.uid }) { person ->
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .padding(vertical = 8.dp)
                         ) {
-                            Text(person.name, style = BodyStyle, modifier = Modifier.weight(1.3f))
-                            Text(person.studentId, style = BodyStyle, modifier = Modifier.weight(1.1f))
+                            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(person.name, style = BodyStyle, modifier = Modifier.weight(1.3f))
+                                Text(person.studentId, style = BodyStyle, modifier = Modifier.weight(1.1f))
+                                if (showSignUps && removing) {
+                                    Text(
+                                        "Remove",
+                                        style = BodyStyle.copy(color = Red),
+                                        modifier = Modifier
+                                            .width(64.dp)
+                                            .clickable { askToRemove = person }
+                                    )
+                                }
+                            }
                             if (!showSignUps) {
-                                Text(Format.formatTime(person.checkIn), style = HintStyle, modifier = Modifier.weight(1f))
-                                Text(Format.formatTime(person.checkOut), style = HintStyle, modifier = Modifier.weight(1f))
-                                Text(
-                                    "Edit",
-                                    style = BodyStyle,
-                                    modifier = Modifier
-                                        .width(36.dp)
-                                        .clickable {
-                                            editing = person
-                                            checkInText = Format.formatForInput(person.checkIn)
-                                            checkOutText = Format.formatForInput(person.checkOut)
-                                            editError = null
-                                        }
-                                )
-                            } else if (removing) {
-                                Text(
-                                    "Remove",
-                                    style = BodyStyle.copy(color = Red),
-                                    modifier = Modifier
-                                        .width(64.dp)
-                                        .clickable { askToRemove = person }
-                                )
+                                val edit: (Boolean) -> Unit = { signIn ->
+                                    editing = person
+                                    editingSignIn = signIn
+                                    checkInText = Format.formatForInput(person.checkIn)
+                                    checkOutText = Format.formatForInput(person.checkOut)
+                                    editError = null
+                                }
+                                TimeLine("Sign in", person.checkIn, onEdit = { edit(true) })
+                                TimeLine("Sign out", person.checkOut, onEdit = { edit(false) })
+                                if (!person.isComplete) {
+                                    Text("Not counted ", style = ErrorStyle)
+                                }
                             }
                         }
                         HorizontalDivider(thickness = 1.dp, color = LightBlue)
@@ -272,7 +271,7 @@ fun ParticipantsPage(
                         singleLine = true,
                         label = { Text("Student ID") }
                     )
-                    Text("They are checked in now", style = HintStyle)
+                    Text("They are signed in now, and count once signed out", style = HintStyle)
                     val shownAddError = addError
                     if (shownAddError != null) {
                         Spacer(Modifier.height(6.dp))
@@ -320,26 +319,20 @@ fun ParticipantsPage(
             title = { Text(personToEdit.name) },
             text = {
                 Column {
+                    // Only the time whose Edit was tapped, the other one stays as it is
                     OutlinedTextField(
-                        value = checkInText,
+                        value = if (editingSignIn) checkInText else checkOutText,
                         onValueChange = { text ->
-                            checkInText = text
+                            if (editingSignIn) {
+                                checkInText = text
+                            } else {
+                                checkOutText = text
+                            }
                             editError = null
                         },
                         singleLine = true,
-                        label = { Text("Check in") },
+                        label = { Text(if (editingSignIn) "Sign in" else "Sign out") },
                         placeholder = { Text("2026-10-24 10:30") }
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = checkOutText,
-                        onValueChange = { text ->
-                            checkOutText = text
-                            editError = null
-                        },
-                        singleLine = true,
-                        label = { Text("Check out") },
-                        placeholder = { Text("2026-10-24 11:30") }
                     )
                     val shownEditError = editError
                     if (shownEditError != null) {
@@ -400,6 +393,32 @@ fun ParticipantsPage(
             dismissButton = {
                 TextButton(onClick = { askToRemove = null }) { Text("Keep") }
             }
+        )
+    }
+}
+
+/**
+ * One of a participant's two times, with its Edit beside it.
+ *
+ * @param label "Sign in" or "Sign out".
+ * @param millis The time, or null if there is none.
+ * @param onEdit Called when Edit is tapped.
+ */
+@Composable
+private fun TimeLine(label: String, millis: Long?, onEdit: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label + ": " + Format.formatTime(millis), style = HintStyle, modifier = Modifier.weight(1f))
+        Text(
+            "Edit",
+            style = BodyStyle.copy(color = Navy),
+            modifier = Modifier
+                .clickable { onEdit() }
+                .padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
 }

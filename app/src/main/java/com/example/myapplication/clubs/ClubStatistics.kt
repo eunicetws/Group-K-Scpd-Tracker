@@ -43,8 +43,10 @@ object ClubStatistics {
             }
             var participants = 0
             var memberParticipants = 0
-            for ((uid, eventId) in signUps) {
-                if (eventId == event.id) {
+            for (signUp in signUps) {
+                // Only those who signed in and signed out took part
+                val uid = signUp.uid
+                if (signUp.eventId == event.id && signUp.isComplete) {
                     participants += 1
                     if (memberUids.contains(uid)) {
                         memberParticipants += 1

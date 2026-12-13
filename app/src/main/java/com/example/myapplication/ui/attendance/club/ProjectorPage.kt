@@ -1,4 +1,7 @@
-package com.example.myapplication.ui.attendance
+/*
+ * The committee's QR screen. Used by AttendanceTab.
+ */
+package com.example.myapplication.ui.attendance.club
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,20 +29,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.example.myapplication.attendance.ProjectorDisplay
-import com.example.myapplication.attendance.ProjectorLogic
-import com.example.myapplication.attendance.Purpose
+import com.example.myapplication.attendance.properties.ProjectorDisplay
+import com.example.myapplication.attendance.properties.ProjectorLogic
+import com.example.myapplication.attendance.properties.Purpose
+import com.example.myapplication.ui.attendance.component.QrCodeImage
 import com.example.myapplication.ui.theme.MyApplicationTheme
+import com.example.myapplication.ui.theme.PageTitleStyle
 import kotlinx.coroutines.delay
 
-// Stateful: keeps the clock ticking and recomputes the code. Everything it shows
-// comes from ProjectorLogic, which is unit tested.
+/**
+ * The demo QR screen: it keeps the clock and makes the codes itself.
+ *
+ * @param eventId Id of the event.
+ * @param eventTitle The event's title.
+ * @param secret The secret the codes are made from.
+ * @param modifier Layout changes from the caller.
+ */
 @Composable
 fun ProjectorScreen(
     eventId: String,
@@ -79,7 +87,19 @@ fun ProjectorScreen(
     )
 }
 
-// Stateless: just draws what it is given, so previews can use fixed values.
+/**
+ * The QR screen as it looks. It only draws what it is given.
+ *
+ * @param display The QR, code and seconds left.
+ * @param purpose Sign in or out.
+ * @param eventTitle The event's title.
+ * @param onPurposeChange Called when the other button is tapped.
+ * @param modifier Layout changes from the caller.
+ * @param backupVisible True while the typed code is shown under the QR.
+ * @param onToggleBackup Called to show or hide that code.
+ * @param showBackup False hides the button for the typed code.
+ * @param showQr False without signal: only the code and the buttons are shown.
+ */
 @Composable
 fun ProjectorPage(
     display: ProjectorDisplay,
@@ -88,7 +108,11 @@ fun ProjectorPage(
     onPurposeChange: (Purpose) -> Unit,
     modifier: Modifier = Modifier,
     backupVisible: Boolean = false,
-    onToggleBackup: () -> Unit = {}
+    onToggleBackup: () -> Unit = {},
+    // False hides the button for the typed backup code
+    showBackup: Boolean = true,
+    // False without signal: only the code and the check-in and check-out buttons are shown
+    showQr: Boolean = true
 ) {
     Column(
         modifier = modifier
@@ -96,39 +120,48 @@ fun ProjectorPage(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        // The code alone sits in the middle of the page
+        verticalArrangement = Arrangement.spacedBy(12.dp, if (showQr) Alignment.Top else Alignment.CenterVertically)
     ) {
-        Text(eventTitle, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-        Text(
-            if (purpose == Purpose.IN) "Scan to CHECK IN" else "Scan to CHECK OUT",
-            style = MaterialTheme.typography.titleMedium
-        )
+        if (showQr) {
+            Text(eventTitle, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+            Text(
+                if (purpose == Purpose.IN) "Scan to CHECK IN" else "Scan to CHECK OUT",
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
 
-        // White card with padding
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .background(Color.White)
-                .padding(20.dp)
-        ) {
-            QrCodeImage(display.qrText, Modifier.fillMaxWidth())
+        if (showQr) {
+            // White card with padding
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Color.White)
+                    .padding(20.dp)
+            ) {
+                QrCodeImage(display.qrText, Modifier.fillMaxWidth())
+            }
         }
 
         // The backup code is hidden by default so it is not visible to the whole room.
         // The committee reveals it only for a student whose camera is not working.
-        if (backupVisible) {
-            Text("Backup code (for students whose camera fails)", style = MaterialTheme.typography.bodyMedium)
+        if (backupVisible || !showQr) {
+            if (showQr) {
+                Text("Backup code (for students whose camera fails)", style = MaterialTheme.typography.bodyMedium)
+            }
             Text(
                 display.backupCode,
-                fontSize = 36.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace
+                style = if (showQr) PageTitleStyle else MaterialTheme.typography.displaySmall
             )
         }
-        OutlinedButton(onClick = onToggleBackup) {
-            Text(if (backupVisible) "Hide backup code" else "Show backup code")
+        if (showBackup && showQr) {
+            OutlinedButton(onClick = onToggleBackup) {
+                Text(if (backupVisible) "Hide backup code" else "Show backup code")
+            }
         }
-        Text("Changes in ${display.secondsLeft}s", style = MaterialTheme.typography.bodyMedium)
+        if (showQr) {
+            Text("Changes in ${display.secondsLeft}s", style = MaterialTheme.typography.bodyMedium)
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PurposeButton("Check-in", purpose == Purpose.IN) { onPurposeChange(Purpose.IN) }

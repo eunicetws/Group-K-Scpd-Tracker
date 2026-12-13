@@ -15,6 +15,7 @@ object SecureSessionStore { // one shared store for the whole app
     private const val KEY_SESSION_ID = "session_id" // entry that holds the encrypted session id
     private const val KEY_ROLE = "role"
     private const val KEY_CLUB_ID = "club_id"
+    private const val KEY_ROLE_WAITING = "role_waiting"
 
     private var prefs: SharedPreferences? = null
 
@@ -74,7 +75,29 @@ object SecureSessionStore { // one shared store for the whole app
             remove(KEY_SESSION_ID) // delete the saved id
             remove(KEY_ROLE)
             remove(KEY_CLUB_ID)
+            remove(KEY_ROLE_WAITING)
         }
+    }
+
+    /**
+     * Saves whether the role was switched without signal, so the server has not been told yet.
+     *
+     * @param waiting True until the server has made a session for the saved role.
+     */
+    fun saveRoleWaiting(waiting: Boolean) {
+        val preferences = prefs ?: return
+        preferences.edit {
+            putBoolean(KEY_ROLE_WAITING, waiting)
+        }
+    }
+
+    /**
+     * Reads whether a role switch made without signal is still to be sent.
+     *
+     * @return True if the server has not been told about the saved role.
+     */
+    fun isRoleWaiting(): Boolean {
+        return prefs?.getBoolean(KEY_ROLE_WAITING, false) ?: false
     }
 
     /**
