@@ -118,10 +118,6 @@ fun DraftPage(
                         onClick = { onSeeAll(SeeAllSection("Pending Approval", events, pending)) },
                         modifier = Modifier.fillMaxWidth().padding(end = 20.dp)
                     ) { Text("Track approval requests") }
-                    OutlinedButton(
-                        onClick = { onSeeAll(SeeAllSection("Approved events - select an event", newestFirst, approved)) },
-                        modifier = Modifier.fillMaxWidth().padding(end = 20.dp)
-                    ) { Text("Manage event attendance") }
                     Spacer(Modifier.height(16.dp))
                     EventRow(
                         title = "Drafts",

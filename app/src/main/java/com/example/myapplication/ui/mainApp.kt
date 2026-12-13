@@ -6,13 +6,20 @@ package com.example.myapplication.ui
 
 import android.util.Log
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -53,6 +60,10 @@ import com.example.myapplication.ui.notifications.NotificationsPageFirebase
 import com.example.myapplication.ui.offline.OfflineClubEventsPage
 import com.example.myapplication.ui.offline.OfflineClubPage
 import com.example.myapplication.ui.offline.OfflineProfilePage
+import com.example.myapplication.ui.theme.Pink
+import com.example.myapplication.ui.theme.Black
+import com.example.myapplication.ui.theme.Navy
+import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.White
 import com.example.myapplication.ui.user.Profile
 import com.example.myapplication.ui.user.ViewAsSection
@@ -155,6 +166,7 @@ fun MainApp(
             online = online,
             popup = popup,
             onClosePopup = { popup = null },
+            onSignOut = onSignOut,
             onRoleChange = onRoleChange
         )
     }
@@ -243,6 +255,7 @@ private fun CommitteeApp(
     online: Boolean,
     popup: String?,
     onClosePopup: () -> Unit,
+    onSignOut: () -> Unit,
     onRoleChange: (Role, String?) -> Unit
 ) {
     // After switching to Committee the user lands on the club's page
@@ -285,7 +298,7 @@ private fun CommitteeApp(
                 } else if (tab == CommitteeTab.Statistics) {
                     ClubStatisticsPageFirebase(clubId = clubId)
                 } else if (tab == CommitteeTab.Club) {
-                    CommitteeClubTab(role = role, clubId = clubId, onRoleChange = onRoleChange)
+                    CommitteeClubTab(role = role, clubId = clubId, onRoleChange = onRoleChange, onSignOut = onSignOut)
                 }
 
                 if (popup != null) {
@@ -305,7 +318,7 @@ private fun CommitteeApp(
  * @param onRoleChange Called with the new role and club.
  */
 @Composable
-private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, String?) -> Unit) {
+private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, String?) -> Unit, onSignOut: () -> Unit) {
     var editingClub by remember { mutableStateOf<Club?>(null) }
     var openedEvent by remember { mutableStateOf<Event?>(null) }
     // Only the club's president (isPresident on their committee membership) can edit the club's details
@@ -347,6 +360,19 @@ private fun CommitteeClubTab(role: Role, clubId: String?, onRoleChange: (Role, S
                                 onRoleChange = onRoleChange,
                                 onSwitchingChange = { isSwitching -> switching = isSwitching }
                             )
+                            Spacer(Modifier.height(16.dp))
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Button(
+                                    onClick = { AuthManager.logOut(); onSignOut() },
+                                    modifier = Modifier.size(width = 125.dp, height = 52.dp),
+                                    shape = RoundedCornerShape(50),
+                                    colors = ButtonDefaults.buttonColors(containerColor = Pink, contentColor = Black),
+                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                                    border = BorderStroke(1.5.dp, Navy)
+                                ) {
+                                    Text("Sign Out", style = SectionTitleStyle, color = Black)
+                                }
+                            }
                         }
                     )
                 }

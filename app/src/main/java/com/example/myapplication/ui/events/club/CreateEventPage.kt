@@ -85,6 +85,8 @@ import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.SmallTitleStyle
 import com.example.myapplication.ui.theme.BodyStyle
 import com.example.myapplication.clubs.ClubManager
+import com.example.myapplication.clubs.MembershipManager
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -493,7 +495,10 @@ fun CreateEventPage(
     onAddAttachment: () -> Unit = {},
     onRemoveAttachment: (Int) -> Unit = {},
     onAddSessions: (List<EventSession>) -> Unit = {},
-    onRemoveSession: (Int) -> Unit = {}
+    onRemoveSession: (Int) -> Unit = {},
+    clubChoices: Map<String, String> = emptyMap(),
+    selectedClubId: String? = null,
+    onClubSelected: (String) -> Unit = {}
 ) {
     var posterIndex by remember { mutableIntStateOf(0) }
     var showFull by remember { mutableStateOf(false) }
@@ -587,7 +592,21 @@ fun CreateEventPage(
                 )
             }
             Spacer(Modifier.height(12.dp))
-            ClubRow(clubName)
+            if (clubChoices.size > 1) {
+                Text("Organising club", style = LabelStyle)
+                Column {
+                    clubChoices.forEach { (id, name) ->
+                        FilterChip(
+                            selected = selectedClubId == id,
+                            onClick = { onClubSelected(id) },
+                            enabled = !state.isSubmitting,
+                            label = { ClubRow(name) }
+                        )
+                    }
+                }
+            } else {
+                ClubRow(clubName)
+            }
 
             SectionDivider()
 
@@ -1269,6 +1288,8 @@ fun CreateEventPageFirebase(
     val inPreviewPane = LocalInspectionMode.current
     val viewModel = remember { CreateEventViewModel() }
     var clubName by remember { mutableStateOf("") }
+    var clubChoices by remember(clubId, event?.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var selectedClubId by remember(clubId, event?.id) { mutableStateOf(event?.clubId ?: clubId) }
     var loadingEvent by remember { mutableStateOf(event != null) }
     val actionScope = rememberCoroutineScope()
 
@@ -1310,19 +1331,27 @@ fun CreateEventPageFirebase(
         }
     }
 
-    // Load the name of the club the committee member is acting for
-    LaunchedEffect(clubId) {
-        if (inPreviewPane || clubId == null) {
-            return@LaunchedEffect
-        }
+    // Only offer clubs where the signed-in user has a committee membership.
+    // Existing events retain their original organising club.
+    LaunchedEffect(clubId, event?.id) {
+        if (inPreviewPane) return@LaunchedEffect
         try {
-            val club = ClubManager.getClub(clubId)
-            if (club != null && club.name.isNotEmpty()) {
-                clubName = club.name
+            val uid = FirebaseAuth.getInstance().currentUser?.uid
+            val ids = if (event != null) listOf(event.clubId) else if (uid != null) {
+                MembershipManager.getCommitteeClubs(uid).map { it.clubId }.distinct()
+            } else emptyList()
+            val names = linkedMapOf<String, String>()
+            for (id in ids) {
+                names[id] = ClubManager.getClub(id)?.name?.takeIf { it.isNotBlank() } ?: id
             }
+            clubChoices = names
+            if (!names.containsKey(selectedClubId ?: "")) selectedClubId = ids.firstOrNull()
         } catch (e: Exception) {
-            print("Error: $e")
+            viewModel.showMessage(e.message ?: "Could not load organising clubs")
         }
+    }
+    LaunchedEffect(selectedClubId, clubChoices) {
+        clubName = clubChoices[selectedClubId ?: ""] ?: ""
     }
 
     var pickPoster: () -> Unit = {}
@@ -1404,17 +1433,19 @@ fun CreateEventPageFirebase(
             state = viewModel.ui,
             onChange = viewModel::onFieldChange,
             onSubmit = {
-                if (clubId == null) {
-                    viewModel.showMessage("Only Committee can submit")
+                val selected = selectedClubId
+                if (selected == null || selected !in clubChoices.keys) {
+                    viewModel.showMessage("Select an organising club first")
                 } else {
-                    viewModel.submit(clubId)
+                    viewModel.submit(selected)
                 }
             },
             onSaveDraft = {
-                if (clubId == null) {
-                    viewModel.showMessage("Only Committee can save a draft")
+                val selected = selectedClubId
+                if (selected == null || selected !in clubChoices.keys) {
+                    viewModel.showMessage("Select an organising club first")
                 } else {
-                    viewModel.saveDraft(clubId)
+                    viewModel.saveDraft(selected)
                 }
             },
             status = eventStatus,
@@ -1455,6 +1486,9 @@ fun CreateEventPageFirebase(
                 }
             },
             clubName = clubName,
+            clubChoices = clubChoices,
+            selectedClubId = selectedClubId,
+            onClubSelected = { selectedClubId = it },
             onBack = onBack,
             onAddPoster = pickPoster,
             onRemovePoster = viewModel::removePoster,

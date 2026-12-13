@@ -51,7 +51,7 @@ fun LoginPage(
     val passwordState = rememberTextFieldState()
     var message by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
-    var selectedRole by remember { mutableStateOf(Role.STUDENT) }
+    var adminLogin by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -103,12 +103,12 @@ fun LoginPage(
 
                 Text("Sign in as", fontWeight = FontWeight.Bold, color = Navy)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = selectedRole == Role.STUDENT,
-                        onClick = { selectedRole = Role.STUDENT }, enabled = !loading,
-                        label = { Text("Student / Admin") })
-                    FilterChip(selected = selectedRole == Role.COMMITTEE,
-                        onClick = { selectedRole = Role.COMMITTEE }, enabled = !loading,
-                        label = { Text("Committee") })
+                    FilterChip(selected = !adminLogin,
+                        onClick = { adminLogin = false }, enabled = !loading,
+                        label = { Text("Student/Committee") })
+                    FilterChip(selected = adminLogin,
+                        onClick = { adminLogin = true }, enabled = !loading,
+                        label = { Text("Admin") })
                 }
                 Button(
                     onClick = {
@@ -121,11 +121,19 @@ fun LoginPage(
                         }
                         loading = true
                         message = ""
-                        AuthManager.logIn(selectedRole, email, password) { success, error ->
-                            loading = false
+                        AuthManager.logIn(Role.STUDENT, email, password) { success, error ->
                             if (success) {
-                                onLoginSuccess(selectedRole)
+                                com.example.myapplication.events.AdminEventManager.isAdmin { allowed, failure ->
+                                    loading = false
+                                    if (failure != null || allowed != adminLogin) {
+                                        AuthManager.logOut()
+                                        message = failure ?: if (adminLogin) "This account is not an admin" else "Use Admin login for this account"
+                                    } else {
+                                        onLoginSuccess(Role.STUDENT)
+                                    }
+                                }
                             } else {
+                                loading = false
                                 message = LoginRules.failureMessage(error)
                             }
                         }
