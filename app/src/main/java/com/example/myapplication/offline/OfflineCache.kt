@@ -4,6 +4,8 @@
  */
 package com.example.myapplication.offline
 
+import com.google.firebase.firestore.Source
+import com.example.myapplication.attendance.properties.AttendanceRules
 import com.example.myapplication.attendance.CodeStore
 import com.example.myapplication.attendance.LocalStore
 import com.example.myapplication.clubs.ClubManager
@@ -46,6 +48,20 @@ object OfflineCache {
     }
 
     /**
+     * Keeps what the offline pages still show. A student's events go once they end. The committee's stay until
+     * attendance closes, 24 hours after the end, so the code can still be shown.
+     *
+     * @param events Any events.
+     * @param now The time to check against, in milliseconds.
+     * @param clubId The committee club, or null for a student.
+     * @return The events to keep.
+     */
+    private fun stillNeeded(events: List<Event>, now: Long, clubId: String?): List<Event> {
+        val extra = if (clubId == null) 0L else AttendanceRules.CLOSE_AFTER_MILLIS
+        return notEnded(events, now - extra)
+    }
+
+    /**
      * Loads the profile and events from Firebase and saves them. What can not be loaded keeps its saved value.
      *
      * @param uid Id of the user.
@@ -59,14 +75,15 @@ object OfflineCache {
                 val signUps = ParticipantsManager.getSignUps(uid)
                 EventManager.getEventsByIds(signUps.map { it.eventId })
             } else {
-                EventManager.getClubEvents(clubId)
+                // Only the server's list replaces the saved one, without signal Firestore can answer with part of it
+                EventManager.getClubEvents(clubId, Source.SERVER)
             }
         } catch (e: Exception) {
             print("Error: $e")
             saved?.events ?: return
         }
         val now = System.currentTimeMillis()
-        val kept = notEnded(events, now)
+        val kept = stillNeeded(events, now, clubId)
         var committeeClubs = saved?.committeeClubs ?: emptyList()
         if (clubId == null) {
             try {
@@ -244,9 +261,8 @@ object OfflineCache {
                     )
                 }
             } ?: emptyList()
-            OfflineData(
-                profile, notEnded(events, System.currentTimeMillis()), json.getLong("savedAt"), clubs, committeeClubs
-            )
+            val kept = stillNeeded(events, System.currentTimeMillis(), clubId)
+            OfflineData(profile, kept, json.getLong("savedAt"), clubs, committeeClubs)
         } catch (e: Exception) {
             print("Error: $e")
             null

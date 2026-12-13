@@ -3,6 +3,11 @@
  */
 package com.example.myapplication.ui.attendance.club
 
+import com.example.myapplication.ui.theme.SmallTitleStyle
+import com.example.myapplication.ui.theme.SectionTitleStyle
+import com.example.myapplication.ui.theme.LightBlue
+import com.example.myapplication.ui.theme.BodyStyle
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -167,6 +172,58 @@ fun ProjectorPage(
             PurposeButton("Check-in", purpose == Purpose.IN) { onPurposeChange(Purpose.IN) }
             PurposeButton("Check-out", purpose == Purpose.OUT) { onPurposeChange(Purpose.OUT) }
         }
+
+        // Without signal the screen is only the code and the buttons
+        if (showQr) {
+            ShareSteps()
+        }
+    }
+}
+
+/**
+ * How to mirror the phone to a laptop, under a divider. A picture of the QR would not do, it keeps changing.
+ */
+@Composable
+private fun ShareSteps() {
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp), thickness = 2.dp, color = LightBlue)
+        Text("How to share this QR to your laptop", style = SectionTitleStyle)
+        Text(
+            "Your laptop shows what is on your phone, so the QR keeps changing there too. You need a Windows " +
+                "laptop. Turn Wi-Fi on for both. They connect to each other directly, so it does not matter which " +
+                "network they are on, and eduroam is fine.",
+            style = BodyStyle
+        )
+
+        Text("First, on your laptop", style = SmallTitleStyle)
+        Text("1. Press the Windows key, type Projecting to this PC and open it.", style = BodyStyle)
+        Text(
+            "2. If it asks you to add Wireless Display, select Optional features, add it, then come back.",
+            style = BodyStyle
+        )
+        Text("3. Set the first box to Available everywhere on secure networks.", style = BodyStyle)
+        Text(
+            "4. Press the Windows key, type Wireless Display (or Connect), open it and leave it open.",
+            style = BodyStyle
+        )
+
+        Text("Then, on this phone", style = SmallTitleStyle)
+        Text("5. Swipe down twice from the top of the screen.", style = BodyStyle)
+        Text("6. Tap Smart View. On some phones it is called Cast or Screen cast.", style = BodyStyle)
+        Text("7. Tap your laptop's name, then Start now. Accept on the laptop if it asks.", style = BodyStyle)
+        Text("8. Come back to this screen. On the laptop, make the window full screen.", style = BodyStyle)
+
+        Text("Good to know", style = SmallTitleStyle)
+        Text(
+            "If your laptop does not appear, connect the phone with a USB cable and use a screen mirroring " +
+                "program such as scrcpy.",
+            style = BodyStyle
+        )
+        Text(
+            "Everything on your phone is shown, so turn on Do Not Disturb to hide your messages.",
+            style = BodyStyle
+        )
+        Text("To stop, swipe down, tap Smart View, then Disconnect.", style = BodyStyle)
     }
 }
 
