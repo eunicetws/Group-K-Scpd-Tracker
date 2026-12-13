@@ -1,4 +1,4 @@
-package com.example.myapplication.attendance
+package com.example.myapplication.attendance.properties
 
 import java.util.Random
 import org.junit.Assert.assertEquals

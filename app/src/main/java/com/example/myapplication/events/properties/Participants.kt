@@ -19,7 +19,11 @@ data class Participants(
     val attended: Boolean = false,
     val checkIn: Date? = null,
     val checkOut: Date? = null
-)
+) {
+    /** True once signed in and signed out, only then does the person count as a participant. */
+    val isComplete: Boolean
+        get() = checkIn != null && checkOut != null
+}
 
 /**
  * One person who signed up for an event, with what is known about them.
@@ -42,7 +46,11 @@ data class SignUps(
     val attended: Boolean,
     val checkIn: Long?,
     val checkOut: Long?
-)
+) {
+    /** True once signed in and signed out, only then does the person count as a participant. */
+    val isComplete: Boolean
+        get() = checkIn != null && checkOut != null
+}
 
 
 /**

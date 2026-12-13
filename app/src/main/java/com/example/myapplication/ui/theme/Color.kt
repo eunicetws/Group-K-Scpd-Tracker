@@ -19,6 +19,12 @@ val Red = Color(0xFFB3261E)
 val Pink = Color(0xFFEFB8C8)
 val DarkYellow = Color(0xFF8A7A00)
 val Green = Color(0xFF2E7D32)
+val Orange = Color(0xFFD96A29)
+
+// Scan page background, a soft grey sheen
+val ScanGreyDark = Color(0xFFA6A6A6)
+val ScanGrey = Color(0xFFBDBDBD)
+val ScanGreyLight = Color(0xFFD9D9D9)
 
 // Calendar
 val CalendarCellBlue = Color(0xFFC8D9EE)

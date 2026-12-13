@@ -1,5 +1,6 @@
 package com.example.myapplication.clubs
 
+import java.util.Date
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.Participants
@@ -53,14 +54,13 @@ class ClubStatisticsTest {
     }
 
     private fun attended(uid: String, eventId: String): Participants {
-        return Participants(uid = uid, eventId = eventId, attended = true)
+        return Participants(uid = uid, eventId = eventId, attended = true, checkIn = Date(1L), checkOut = Date(2L))
     }
 
     // buildEventStats
 
-    // attendance is not taken in the app yet, so a sign-up is what counts
     @Test
-    fun everyoneWhoSignedUp_isCounted_attendedOrNot() {
+    fun onlyThoseWhoSignedInAndOut_areCounted() {
         val events = listOf(event("1", january2000))
         val participations = listOf(
             attended("a", "1"),
@@ -70,16 +70,13 @@ class ClubStatisticsTest {
 
         val stats = ClubStatistics.buildEventStats(events, participations, emptySet(), now)
 
-        assertEquals(3, stats[0].participants)
+        assertEquals(2, stats[0].participants)
     }
 
     @Test
     fun signUpsWhoAreNotMembers_areNotCountedAsMembers() {
         val events = listOf(event("1", january2000))
-        val participations = listOf(
-            Participants(uid = "a", eventId = "1", attended = false),
-            Participants(uid = "b", eventId = "1", attended = false)
-        )
+        val participations = listOf(attended("a", "1"), attended("b", "1"))
 
         val stats = ClubStatistics.buildEventStats(events, participations, setOf("a"), now)
 

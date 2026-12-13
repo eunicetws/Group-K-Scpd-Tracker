@@ -9,6 +9,7 @@ import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.myapplication.attendance.LocalStore
 import com.example.myapplication.login.session.SecureSessionStore
 import com.example.myapplication.login.session.SessionApi
 import com.example.myapplication.login.session.properties.AccessToken
@@ -205,7 +206,8 @@ object AuthManager {
                     SecureSessionStore.save(rotatedSessionId)
                 }
                 val serverRole = validated.role
-                if (serverRole != null) {
+                // A switch made without signal is newer than the server's session, it is sent by MainApp
+                if (serverRole != null && !SecureSessionStore.isRoleWaiting()) {
                     SecureSessionStore.saveRole(serverRole)
                     SecureSessionStore.saveClubId(validated.clubId)
                 }
@@ -236,6 +238,7 @@ object AuthManager {
                 SecureSessionStore.save(sessionId)
                 SecureSessionStore.saveRole(newRole)
                 SecureSessionStore.saveClubId(sessionClubId)
+                SecureSessionStore.saveRoleWaiting(false)
                 accessToken = null
                 if (oldSessionId != null) {
                     SessionApi.revoke(oldSessionId) {}
@@ -243,6 +246,28 @@ object AuthManager {
                 onResult(true, null)
             }
         }
+    }
+
+    /**
+     * Switches role or club without signal. It only changes what the app shows: the server checks committee
+     * membership itself on every request, and is told about the switch once the phone is online.
+     *
+     * @param newRole The role to switch to.
+     * @param clubId The committee club, or null for a student.
+     */
+    fun switchRoleOffline(newRole: Role, clubId: String?) {
+        SecureSessionStore.saveRole(newRole)
+        SecureSessionStore.saveClubId(clubId)
+        SecureSessionStore.saveRoleWaiting(true)
+    }
+
+    /**
+     * Checks whether a role switch made without signal is still to be sent to the server.
+     *
+     * @return True if it is.
+     */
+    fun isRoleSwitchWaiting(): Boolean {
+        return SecureSessionStore.isRoleWaiting()
     }
 
     /**
@@ -328,6 +353,7 @@ object AuthManager {
         val sessionId = SecureSessionStore.load()
         val uid = auth.currentUser?.uid
         SecureSessionStore.clear()
+        LocalStore.clearForLogout()
         accessToken = null
         if (sessionId == null) {
             auth.signOut()

@@ -1,4 +1,7 @@
-package com.example.myapplication.ui.attendance
+/*
+ * Draws a QR code. Used by the committee's QR screen.
+ */
+package com.example.myapplication.ui.attendance.component
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.aspectRatio
@@ -13,9 +16,12 @@ import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 
-// Draws a QR code for `text` as black squares. Put it on a white background with some
-// padding, because scanners need a light border around the code (the "quiet zone").
-// Uses the ZXing core library, credit it in the README.
+/**
+ * A QR code of a text.
+ *
+ * @param text What the QR holds.
+ * @param modifier Layout changes from the caller.
+ */
 @Composable
 fun QrCodeImage(text: String, modifier: Modifier = Modifier) {
     // Only rebuilt when the text changes (every 15 seconds), not on every redraw.

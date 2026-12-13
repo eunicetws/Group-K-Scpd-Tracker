@@ -1,9 +1,13 @@
 package com.example.myapplication
 
+import com.example.myapplication.login.isOnline
+import android.net.ConnectivityManager
 import android.util.Log
 import android.os.Bundle
 import androidx.activity.compose.BackHandler
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import com.example.myapplication.attendance.LocalStore
+import com.example.myapplication.attendance.ScanQueue
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,11 +23,14 @@ import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.login.LoginPage
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
-class MainActivity : ComponentActivity() {
+// A FragmentActivity, because the fingerprint prompt needs one
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         SecureSessionStore.init(applicationContext)
+        LocalStore.init(applicationContext)
+        ScanQueue.upload(applicationContext)
         PhoneNotifications.createChannel(applicationContext)
         setContent {
             MyApplicationTheme {
@@ -36,7 +43,12 @@ class MainActivity : ComponentActivity() {
                     var checking by remember { mutableStateOf(AuthManager.hasSavedSession()) }
 
                     LaunchedEffect(Unit) {
-                        if (checking) {
+                        if (checking && !isOnline(getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager)) {
+                            // Without signal the saved login is used at once, not after waiting for the server
+                            clubId = AuthManager.currentClubId()
+                            role = SecureSessionStore.loadRole() ?: Role.STUDENT
+                            checking = false
+                        } else if (checking) {
                             AuthManager.validateSavedSession { sessionRole ->
                                 clubId = AuthManager.currentClubId()
                                 role = sessionRole

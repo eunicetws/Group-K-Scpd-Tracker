@@ -4,6 +4,7 @@
  */
 package com.example.myapplication.ui.user
 
+import com.example.myapplication.offline.OfflineCache
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,7 +50,9 @@ fun ViewAsSection(
     clubId: String?,
     onRoleChange: (Role, String?) -> Unit,
     modifier: Modifier = Modifier,
-    onSwitchingChange: (Boolean) -> Unit = {}
+    onSwitchingChange: (Boolean) -> Unit = {},
+    // True without signal: the clubs saved on the phone are offered, and the switch is sent once online
+    offline: Boolean = false
 ) {
     val inPreviewPane = LocalInspectionMode.current
     var committeeClubs by remember { mutableStateOf<List<Membership>>(emptyList()) }
@@ -61,6 +64,12 @@ fun ViewAsSection(
     LaunchedEffect(Unit) {
         val user = AuthManager.currentUser
         if (inPreviewPane || user == null) {
+            return@LaunchedEffect
+        }
+        if (offline) {
+            val saved = OfflineCache.load(user.uid, null)
+            committeeClubs = saved?.committeeClubs ?: emptyList()
+            clubNames = saved?.clubs?.mapValues { it.value.name } ?: emptyMap()
             return@LaunchedEffect
         }
         try {
@@ -77,7 +86,12 @@ fun ViewAsSection(
     }
 
     // Ask the server for a new session with the role and club
-    val switchTo: (Role, String?) -> Unit = { newRole, newClubId ->
+    val switchTo: (Role, String?) -> Unit = switch@{ newRole, newClubId ->
+        if (offline) {
+            AuthManager.switchRoleOffline(newRole, newClubId)
+            onRoleChange(newRole, newClubId)
+            return@switch
+        }
         switching = true
         onSwitchingChange(true)
         message = ""

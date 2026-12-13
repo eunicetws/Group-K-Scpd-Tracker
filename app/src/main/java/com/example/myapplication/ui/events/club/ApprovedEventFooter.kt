@@ -16,10 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.ui.components.ComingSoon
 import com.example.myapplication.ui.EventNavigationBar
 import com.example.myapplication.ui.EventTab
 import com.example.myapplication.ui.LocalHideCommitteeFooter
+import com.example.myapplication.ui.attendance.club.AttendanceTab
 
 /**
  * An approved event with its own footer: its details, attendance, sign-ups and participants, and statistics.
@@ -65,8 +65,7 @@ fun ApprovedEventFooter(
                     )
                 }
                 EventTab.Attendance -> {
-                    //The rotating QR code and check in code need a server to check them, so this page is not built yet
-                    ComingSoon("Attendance")
+                    AttendanceTab(event = event, onBack = onBack)
                 }
                 EventTab.People -> {
                     EventPeoplePageFirebase(event = event, clubId = clubId, onBack = onBack)

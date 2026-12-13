@@ -4,6 +4,7 @@
  */
 package com.example.myapplication.ui.user
 
+import com.example.myapplication.ui.components.hiddenWhen
 import com.example.myapplication.ui.events.component.SectionDivider
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -189,7 +190,7 @@ fun Profile(
         ProfileContent(
             profile = profile,
             message = message,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().hiddenWhen(seeAll != null),
             role = role,
             clubId = clubId,
             committeeClubs = committeeClubs,
@@ -318,6 +319,8 @@ private fun loadProfileEvents(
  * @param clubs Every club by its id, for names and logos.
  * @param posters Each event's first poster by the event id.
  * @param now The time used to decide which events are registered and previously joined, in milliseconds.
+ * @param offlineNote Null while online. Without signal, the note to show at the top: the registered and previously
+ * joined events and Sign Out are then not shown.
  * @param onSeeAll Called with the row to open in full.
  * @param onEventClick Called with a tapped event.
  */
@@ -338,6 +341,8 @@ fun ProfileContent(
     clubs: Map<String, Club> = emptyMap(),
     posters: Map<String, PosterUpload> = emptyMap(),
     now: Long = System.currentTimeMillis(),
+    // Set without signal: shown at the top, and the parts that need signal are replaced or hidden
+    offlineNote: String? = null,
     onSeeAll: (SeeAllSection) -> Unit = {},
     onEventClick: (Event) -> Unit = {}
 ) {
@@ -371,6 +376,10 @@ fun ProfileContent(
                 if (profile == null) {
                     InfoText(message, MaterialTheme.colorScheme.error)
                 } else {
+                    if (offlineNote != null) {
+                        InfoText(offlineNote, MaterialTheme.colorScheme.error)
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
                     Text(profile.name, style = PageTitleStyle, color = Black)
                     Spacer(modifier = Modifier.height(8.dp))
                     InfoText("Student ID: " + profile.studentID)
@@ -379,9 +388,11 @@ fun ProfileContent(
                     SectionDivider()
 
                     TitleText("School, Course and Year:")
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     InfoText(profile.schoolName)
+                    Spacer(modifier = Modifier.height(10.dp))
                     InfoText(profile.courseName)
+                    Spacer(modifier = Modifier.height(10.dp))
                     InfoText("Year " + profile.year)
 
                     SectionDivider()
@@ -424,40 +435,46 @@ fun ProfileContent(
                         SectionDivider()
                     }
 
-                    EventRow(
-                        title = "Events you have Registered",
-                        events = soonestFirst,
-                        filter = registered,
-                        clubs = clubs,
-                        posters = posters,
-                        onSeeAll = { onSeeAll(SeeAllSection("Events you have Registered", soonestFirst, registered)) },
-                        onEventClick = onEventClick
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    EventRow(
-                        title = "Events You Have Previously Joined",
-                        events = newestFirst,
-                        filter = previouslyJoined,
-                        clubs = clubs,
-                        posters = posters,
-                        onSeeAll = { onSeeAll(SeeAllSection("Events You Have Previously Joined", newestFirst, previouslyJoined)) },
-                        onEventClick = onEventClick
-                    )
+                    // The events need signal
+                    if (offlineNote == null) {
+                        EventRow(
+                            title = "Events you have Registered",
+                            events = soonestFirst,
+                            filter = registered,
+                            clubs = clubs,
+                            posters = posters,
+                            onSeeAll = { onSeeAll(SeeAllSection("Events you have Registered", soonestFirst, registered)) },
+                            onEventClick = onEventClick
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        EventRow(
+                            title = "Events You Have Previously Joined",
+                            events = newestFirst,
+                            filter = previouslyJoined,
+                            clubs = clubs,
+                            posters = posters,
+                            onSeeAll = { onSeeAll(SeeAllSection("Events You Have Previously Joined", newestFirst, previouslyJoined)) },
+                            onEventClick = onEventClick
+                        )
 
-                    SectionDivider()
+                        SectionDivider()
+                    }
 
-                    Button(
-                        onClick = onSignOut,
-                        modifier = Modifier.size(width = 125.dp, height = 52.dp),
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Pink,
-                            contentColor = Black
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
-                        border = BorderStroke(1.5.dp, Navy)
-                    ) {
-                        TitleText("Sign Out")
+                    // Signing out needs the server, without it the user could not get back in
+                    if (offlineNote == null) {
+                        Button(
+                            onClick = onSignOut,
+                            modifier = Modifier.size(width = 125.dp, height = 52.dp),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Pink,
+                                contentColor = Black
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp),
+                            border = BorderStroke(1.5.dp, Navy)
+                        ) {
+                            TitleText("Sign Out")
+                        }
                     }
 
                     // Without View As the message has no dropdown to sit under, so it is at the bottom

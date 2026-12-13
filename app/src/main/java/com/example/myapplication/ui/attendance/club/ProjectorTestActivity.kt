@@ -1,4 +1,7 @@
-package com.example.myapplication.ui.attendance
+/*
+ * A screen for trying the QR on its own.
+ */
+package com.example.myapplication.ui.attendance.club
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -7,8 +10,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.ui.Modifier
 import com.example.myapplication.ui.theme.MyApplicationTheme
 
-// Temporary host for running the projector screen on the emulator with a fake event.
-// The real version will take the event and its secret from Firestore.
+/**
+ * Opens the demo QR screen.
+ */
 class ProjectorTestActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

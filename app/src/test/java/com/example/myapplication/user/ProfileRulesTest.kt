@@ -1,5 +1,6 @@
 package com.example.myapplication.user
 
+import java.util.Date
 import com.example.myapplication.Role
 import com.example.myapplication.clubs.Membership
 import com.example.myapplication.clubs.MembershipRole
@@ -74,7 +75,7 @@ class ProfileRulesTest {
 
     @Test
     fun isPreviouslyJoined_attendedAndEnded_isTrue() {
-        val signUps = listOf(Participants(uid = "user1", eventId = "event2", attended = true))
+        val signUps = listOf(Participants(uid = "user1", eventId = "event2", attended = true, checkIn = Date(1L), checkOut = Date(2L)))
         assertTrue(ProfileRules.isPreviouslyJoined(signUps, finished, now))
     }
 

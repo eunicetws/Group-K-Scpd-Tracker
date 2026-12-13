@@ -28,7 +28,11 @@ class EventStatisticsTest {
         checkIn: Long? = null,
         checkOut: Long? = null
     ): SignUps {
-        return SignUps(uid, name, studentId, course, isClubMember, attended, checkIn, checkOut)
+        // Someone marked as attended took part, so they have both times unless the test gives its own
+        val bothMissing = attended && checkIn == null && checkOut == null
+        val signIn = if (bothMissing) day + 10 * hour else checkIn
+        val signOut = if (bothMissing) day + 12 * hour else checkOut
+        return SignUps(uid, name, studentId, course, isClubMember, attended, signIn, signOut)
     }
 
     private fun uids(people: List<SignUps>): List<String> {
@@ -40,6 +44,18 @@ class EventStatisticsTest {
     }
 
     // participants, search and sort
+
+    @Test
+    fun participants_needBothSignInAndSignOut() {
+        val both = person("1", attended = true, checkIn = day, checkOut = day + hour)
+        val signInOnly = person("2", attended = true, checkIn = day)
+        val signOutOnly = person("3", attended = true, checkOut = day + hour)
+        val neither = person("4")
+        val people = listOf(both, signInOnly, signOutOnly, neither)
+
+        assertEquals(listOf("1"), uids(ParticipantsManager.participants(people)))
+        assertEquals(listOf("1", "2", "3"), uids(ParticipantsManager.signedIn(people)))
+    }
 
     @Test
     fun participants_areThoseMarkedAsAttended() {

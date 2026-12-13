@@ -1,5 +1,7 @@
 package com.example.myapplication.events
 
+import com.example.myapplication.events.properties.withSessionDates
+import com.example.myapplication.events.properties.Event
 import com.example.myapplication.courses.CourseManager
 import com.example.myapplication.Filter
 import com.example.myapplication.events.properties.SignUps
@@ -78,7 +80,7 @@ object ParticipantsManager {
     }
 
     /**
-     * Counts the people who signed up for the event and attended it.
+     * Counts the participants of the event: the people with both a sign in and a sign out.
      *
      * @param eventId id of the event.
      * @return How many people attended.
@@ -90,7 +92,7 @@ object ParticipantsManager {
             .whereEqualTo("attended", true)
             .get()
             .await()
-        return snapshot.size()
+        return snapshot.documents.count { it.get("checkIn") != null && it.get("checkOut") != null }
     }
 
     /**
@@ -230,8 +232,8 @@ object ParticipantsManager {
             if (capacity in 1..booked) {
                 throw IllegalStateException("This event is full")
             }
-            val endTime = event.getLong("endTime")
-            if (endTime != null && endTime <= System.currentTimeMillis()) {
+            val endTime = event.toObject(Event::class.java)?.withSessionDates()?.endTime
+            if (endTime != null && endTime > 0L && endTime <= System.currentTimeMillis()) {
                 throw IllegalStateException("This event has ended")
             }
 
@@ -333,8 +335,8 @@ object ParticipantsManager {
     /**
      * Marks a person as a participant of the event, with the times they checked in and out.
      *
-     * If they had signed up, their row is updated. If not, a row is made for them. A time of null takes that
-     * time away.
+     * If they had signed up, their row is updated. If not, a row is made for them and they are added to the event's
+     * sign-up count, even if it is full, because they are there. A time of null takes that time away.
      *
      * @param eventId id of the event.
      * @param uid id of the person.
@@ -351,8 +353,12 @@ object ParticipantsManager {
     ) {
         val participationRef = db.collection(PARTICIPANTS).document(participationId(eventId, uid))
 
+        val eventRef = db.collection("events").document(eventId)
+
         db.runTransaction { transaction ->
+            // A transaction reads everything before it writes
             val existing = transaction.get(participationRef)
+            val event = transaction.get(eventRef)
 
             if (existing.exists()) {
                 // Change the times of a sign-up, a time that is null is taken away
@@ -383,6 +389,9 @@ object ParticipantsManager {
                     data["checkOut"] = Timestamp(Date(checkOut))
                 }
                 transaction.set(participationRef, data)
+                if (event.exists()) {
+                    transaction.update(eventRef, "bookedCount", (event.getLong("bookedCount") ?: 0L) + 1)
+                }
             }
             null
         }
@@ -440,19 +449,24 @@ object ParticipantsManager {
 
 
     /**
-     * Picks the people marked as participants of the event.
+     * Picks the people who count as participants of the event: those with both a sign in and a sign out.
      *
      * @param people Everyone who signed up for the event.
-     * @return The people who attended, in the order they were given.
+     * @return The participants, in the order they were given.
      */
     fun participants(people: List<SignUps>): List<SignUps> {
-        val result = mutableListOf<SignUps>()
-        for (person in people) {
-            if (person.attended) {
-                result.add(person)
-            }
-        }
-        return result
+        return people.filter { it.isComplete }
+    }
+
+    /**
+     * Picks the people listed on the Participants tab: everyone who has signed in, so a missing sign out can be
+     * filled in. Only those in participants count.
+     *
+     * @param people Everyone who signed up for the event.
+     * @return The people who signed in, in the order they were given.
+     */
+    fun signedIn(people: List<SignUps>): List<SignUps> {
+        return people.filter { it.attended || it.checkIn != null }
     }
 
     /**

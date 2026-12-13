@@ -94,3 +94,16 @@ data class Event(
     // Posted
     val createdAt: Date? = null
 )
+
+/**
+ * Decides the dates of an event. With sessions they are the earliest session start and the latest session end,
+ * without any they are the saved start and end time. Every event is passed through this as it is loaded.
+ *
+ * @return The event with the start and end time to use.
+ */
+fun Event.withSessionDates(): Event {
+    if (sessions.isEmpty()) {
+        return this
+    }
+    return copy(startTime = sessions.minOf { it.startTime }, endTime = sessions.maxOf { it.endTime })
+}
