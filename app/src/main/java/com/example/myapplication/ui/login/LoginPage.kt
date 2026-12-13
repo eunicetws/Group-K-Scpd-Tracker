@@ -51,6 +51,7 @@ fun LoginPage(
     val passwordState = rememberTextFieldState()
     var message by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var selectedRole by remember { mutableStateOf(Role.STUDENT) }
 
     Column(
         modifier = modifier
@@ -100,6 +101,15 @@ fun LoginPage(
                     imeAction = ImeAction.Done
                 )
 
+                Text("Sign in as", fontWeight = FontWeight.Bold, color = Navy)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = selectedRole == Role.STUDENT,
+                        onClick = { selectedRole = Role.STUDENT }, enabled = !loading,
+                        label = { Text("Student / Admin") })
+                    FilterChip(selected = selectedRole == Role.COMMITTEE,
+                        onClick = { selectedRole = Role.COMMITTEE }, enabled = !loading,
+                        label = { Text("Committee") })
+                }
                 Button(
                     onClick = {
                         val email = emailState.text.toString()
@@ -111,10 +121,10 @@ fun LoginPage(
                         }
                         loading = true
                         message = ""
-                        AuthManager.logIn(Role.STUDENT, email, password) { success, error ->
+                        AuthManager.logIn(selectedRole, email, password) { success, error ->
                             loading = false
                             if (success) {
-                                onLoginSuccess(Role.STUDENT)
+                                onLoginSuccess(selectedRole)
                             } else {
                                 message = LoginRules.failureMessage(error)
                             }

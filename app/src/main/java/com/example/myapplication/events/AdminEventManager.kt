@@ -2,12 +2,15 @@ package com.example.myapplication.events
 
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventStatus
+
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 
-
+// The s-CPD office's side: see the pending events, approve or reject them.
+// Same callback style as EventManager. The Firestore rules are the real protection
 // (only a user whose users/{uid} document has role = "ADMIN" may change an event's
 // status), the admin check here only gives a clear message.
 object AdminEventManager {
@@ -29,7 +32,7 @@ object AdminEventManager {
             return
         }
         db.collection("users").document(uid)
-            .get()
+            .get(Source.SERVER)
             .addOnSuccessListener { user -> result(user.getString("role") == ADMIN_ROLE, null) }
             .addOnFailureListener { e -> result(false, e.message) }
     }

@@ -16,6 +16,16 @@ object SecureSessionStore { // one shared store for the whole app
     private const val KEY_ROLE = "role"
     private const val KEY_CLUB_ID = "club_id"
     private const val KEY_ROLE_WAITING = "role_waiting"
+    private const val KEY_ADMIN_UID = "verified_admin_uid"
+
+    // Only a UI hint for offline routing; never grants admin permissions.
+    fun wasAdmin(uid: String?): Boolean = uid != null && prefs?.getString(KEY_ADMIN_UID, null) == uid
+
+    fun saveAdminHint(uid: String?) {
+        prefs?.edit {
+            if (uid == null) remove(KEY_ADMIN_UID) else putString(KEY_ADMIN_UID, uid)
+        }
+    }
 
     private var prefs: SharedPreferences? = null
 
@@ -76,6 +86,7 @@ object SecureSessionStore { // one shared store for the whole app
             remove(KEY_ROLE)
             remove(KEY_CLUB_ID)
             remove(KEY_ROLE_WAITING)
+            remove(KEY_ADMIN_UID)
         }
     }
 
