@@ -13,5 +13,3 @@ Building the app as a team on one shared codebase and one shared database raised
 5. **Preventing regression issues.** Frequent changes to the shared codebase introduced the risk of breaking existing functionality. Automated unit tests and integration tests were introduced to verify important application behaviours and identify potential issues during development.
 
 6. **Limited time and no formal plan.** We did not plan the work in detail up front. Instead, we looked at which feature was still missing and a team member took it on. This kept us moving, but the lack of concrete planning left some features unfinished or unaccounted for.
-
-7. **Testing features that need real hardware.** Fingerprint verification and the camera scanner don't work properly on the emulator. We had to test on physical phones, which slowed testing.
