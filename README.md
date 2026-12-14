@@ -8,7 +8,13 @@ The s-CPD system is an Android mobile application designed to simplify the manag
 
 The main proposal outlines the project's introduction, aims and objectives, and conclusion, with links to the detailed requirements, system architecture, and design sections.
 
-[Read the Project Proposal](docs/Proposal.md)                 
+[Read the Project Proposal](docs/Proposal.md)      
+
+## Project Report
+
+The project report documents the completed application, including the delivered requirements, technical design and implementation, user testing and feedback, challenges encountered during development, and overall conclusions.
+
+[Read the Project Report](docs/Report.md)
 
 ## Group Members
 
