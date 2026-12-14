@@ -1,4 +1,4 @@
-package com.example.myapplication.ui
+package com.example.myapplication.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -136,6 +136,42 @@ fun EventNavigationBar(
     }
 }
 
+//The 4 tabs an admin sees: event approval, clubs, user management, and schools and courses
+enum class AdminTab(val label: String, val icon: Int) {
+    Events("Event approval", R.drawable.icon_document_edit),
+    Clubs("Clubs", R.drawable.icon_clubs),
+    Users("User management", R.drawable.icon_members),
+    Schools("Schools and courses", R.drawable.icon_document_add)
+}
+
+//the bar at the bottom for admins, mainApp.kt decides which page to show
+@Composable
+fun AdminNavigationBar(
+    selected: AdminTab,
+    onSelect: (AdminTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Navy)
+            .navigationBarsPadding()
+            .height(64.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        for (tab in AdminTab.entries) {
+            TabButton(
+                label = tab.label,
+                icon = tab.icon,
+                iconSize = 32.dp,
+                isSelected = tab == selected,
+                onClick = { onSelect(tab) }
+            )
+        }
+    }
+}
+
 /**
  * Lets a page opened inside the committee app hide the committee bar while it is open. It is called with
  * true when the page appears and false when it goes, and does nothing where there is no committee bar.
@@ -176,4 +212,10 @@ fun NavigationBarPreview() {
 @Composable
 fun CommitteeNavigationBarPreview() {
     CommitteeNavigationBar(selected = CommitteeTab.Events, onSelect = {})
+}
+
+@Preview
+@Composable
+fun AdminNavigationBarPreview() {
+    AdminNavigationBar(selected = AdminTab.Events, onSelect = {})
 }

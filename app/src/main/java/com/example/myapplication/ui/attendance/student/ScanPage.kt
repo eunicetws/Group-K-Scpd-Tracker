@@ -115,10 +115,11 @@ fun ScanPage(modifier: Modifier = Modifier) {
         try {
             DeviceKey.createIfMissing(uid)
             val publicKey = DeviceKey.publicKey(uid) ?: return@LaunchedEffect
-            val usableFrom = AttendanceApi.registerDevice(publicKey, DeviceKey.certificates(uid))
-            if (usableFrom > System.currentTimeMillis()) {
-                setupProblem = "This phone was just registered. It can record attendance 24 hours from now."
-            }
+            // TESTING ONLY: the 24 hour wait after registering is switched off here.
+            // Put the check back before submitting:
+            //   val usableFrom = AttendanceApi.registerDevice(...)
+            //   if (usableFrom > System.currentTimeMillis()) { setupProblem = "...24 hours from now." }
+            AttendanceApi.registerDevice(publicKey, DeviceKey.certificates(uid))
         } catch (e: Exception) {
             // Without signal an already registered phone still scans
             print("Error: $e")

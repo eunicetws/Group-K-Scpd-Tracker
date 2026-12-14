@@ -344,6 +344,37 @@ object MembershipManager {
     }
 
     /**
+     * Finds every membership document of a club, committee and members, by the clubId field and by the start of
+     * the document id, the same two ways as getClubMembers. Used when the admin makes a club active again, so it
+     * starts with nobody.
+     *
+     * @param clubId id of the club.
+     * @return The documents, each once.
+     * @throws Exception If either Firestore request fails, so a club is never made active with old people left in it.
+     */
+    suspend fun getClubMembershipReferences(clubId: String): List<DocumentReference> {
+        val found = mutableMapOf<String, DocumentReference>()
+        val byField = db.collection(MEMBERSHIPS)
+            .whereEqualTo("clubId", clubId)
+            .get()
+            .await()
+        for (doc in byField.documents) {
+            found[doc.id] = doc.reference
+        }
+        val prefix = clubId + "_"
+        val byId = db.collection(MEMBERSHIPS)
+            .orderBy(FieldPath.documentId())
+            .startAt(prefix)
+            .endAt(prefix + Char(0xF8FF))
+            .get()
+            .await()
+        for (doc in byId.documents) {
+            found[doc.id] = doc.reference
+        }
+        return found.values.toList()
+    }
+
+    /**
      * Adds the memberships of one club from a search to the ones found so far, each document once.
      *
      * @param snapshot The search's documents.
@@ -569,6 +600,37 @@ object MembershipManager {
         }
         for (reference in fromReferences.values) {
             batch.update(reference, "isPresident", false, "position", fromNewPosition)
+        }
+        batch.commit().await()
+    }
+
+    /**
+     * For the admin: makes toUid the president, and either gives the old president a new committee position or
+     * takes them off the committee. Everything is saved in one write, so the club never has two presidents or none.
+     * A member role of the old president is not touched.
+     *
+     * @param clubId id of the club.
+     * @param fromUid id of the president now.
+     * @param toUid id of the next president, who must be on the committee.
+     * @param fromNewPosition The old president's new position, or null to take them off the committee.
+     * @throws Exception If either is not on the committee, or the save fails.
+     */
+    suspend fun replacePresident(clubId: String, fromUid: String, toUid: String, fromNewPosition: String?) {
+        val fromReferences = findRoleDocuments(fromUid, clubId, MembershipRole.COMMITTEE)
+        val toReferences = findRoleDocuments(toUid, clubId, MembershipRole.COMMITTEE)
+        if (fromReferences.isEmpty() || toReferences.isEmpty()) {
+            throw Exception("Could not find both committee members")
+        }
+        val batch = db.batch()
+        for (reference in toReferences.values) {
+            batch.update(reference, "isPresident", true, "position", MemberRules.PRESIDENT)
+        }
+        for (reference in fromReferences.values) {
+            if (fromNewPosition == null) {
+                batch.delete(reference)
+            } else {
+                batch.update(reference, "isPresident", false, "position", fromNewPosition)
+            }
         }
         batch.commit().await()
     }

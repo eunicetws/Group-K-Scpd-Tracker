@@ -1,4 +1,4 @@
-package com.example.myapplication.ui.admin
+package com.example.myapplication.ui.courses.admin
 
 import com.example.myapplication.Filter
 import androidx.compose.foundation.layout.*
@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
  * @return Nothing. This function draws the page.
  */
 @Composable
-fun Courses(modifier: Modifier = Modifier) {
+fun AddSchool(modifier: Modifier = Modifier) {
     var schools by remember { mutableStateOf<List<School>>(emptyList()) }
     var message by remember { mutableStateOf("") }
 
@@ -62,7 +62,8 @@ fun Courses(modifier: Modifier = Modifier) {
     var schoolCode by remember { mutableStateOf("") }
     var schoolName by remember { mutableStateOf("") }
 
-    Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+    // The admin app's header and footer already leave room for the phone's bars
+    Scaffold(modifier = modifier.fillMaxSize(), contentWindowInsets = WindowInsets(0, 0, 0, 0)) { innerPadding ->
 
         // Add School
         Column(
@@ -231,6 +232,6 @@ fun Courses(modifier: Modifier = Modifier) {
 @Composable
 fun AddSchoolPreview() {
     MyApplicationTheme {
-        Courses()
+        AddSchool()
     }
 }

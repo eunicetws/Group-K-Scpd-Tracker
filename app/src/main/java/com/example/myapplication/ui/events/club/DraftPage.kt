@@ -22,6 +22,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -108,6 +110,15 @@ fun DraftPage(
                 }
 
                 if (offlineNote == null) {
+                    Text("Club committee dashboard", style = androidx.compose.material3.MaterialTheme.typography.headlineSmall)
+                    Button(onClick = onCreateClick, modifier = Modifier.fillMaxWidth().padding(end = 20.dp)) {
+                        Text("Create event / request points")
+                    }
+                    OutlinedButton(
+                        onClick = { onSeeAll(SeeAllSection("Pending Approval", events, pending)) },
+                        modifier = Modifier.fillMaxWidth().padding(end = 20.dp)
+                    ) { Text("Track approval requests") }
+                    Spacer(Modifier.height(16.dp))
                     EventRow(
                         title = "Drafts",
                         events = events,

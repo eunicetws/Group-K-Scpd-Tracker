@@ -51,6 +51,7 @@ fun LoginPage(
     val passwordState = rememberTextFieldState()
     var message by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var adminLogin by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -100,6 +101,15 @@ fun LoginPage(
                     imeAction = ImeAction.Done
                 )
 
+                Text("Sign in as", fontWeight = FontWeight.Bold, color = Navy)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !adminLogin,
+                        onClick = { adminLogin = false }, enabled = !loading,
+                        label = { Text("Student/Committee") })
+                    FilterChip(selected = adminLogin,
+                        onClick = { adminLogin = true }, enabled = !loading,
+                        label = { Text("Admin") })
+                }
                 Button(
                     onClick = {
                         val email = emailState.text.toString()
@@ -112,10 +122,22 @@ fun LoginPage(
                         loading = true
                         message = ""
                         AuthManager.logIn(Role.STUDENT, email, password) { success, error ->
-                            loading = false
                             if (success) {
-                                onLoginSuccess(Role.STUDENT)
+                                com.example.myapplication.events.AdminEventManager.isAdmin { allowed, failure ->
+                                    loading = false
+                                    if (failure != null || allowed != adminLogin) {
+                                        AuthManager.logOut()
+                                        message = failure ?: if (adminLogin) "This account is not an admin" else "Use Admin login for this account"
+                                    } else {
+                                        // Remembered so this phone knows to wait for the admin check
+                                        com.example.myapplication.login.session.SecureSessionStore.saveAdminHint(
+                                            if (allowed) AuthManager.currentUserId() else null
+                                        )
+                                        onLoginSuccess(Role.STUDENT)
+                                    }
+                                }
                             } else {
+                                loading = false
                                 message = LoginRules.failureMessage(error)
                             }
                         }

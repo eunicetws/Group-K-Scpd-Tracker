@@ -30,8 +30,8 @@ import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.events.component.EventRow
 import com.example.myapplication.ui.events.component.SeeAllSection
-import com.example.myapplication.ui.AppTab
-import com.example.myapplication.ui.NavigationBar
+import com.example.myapplication.ui.components.AppTab
+import com.example.myapplication.ui.components.NavigationBar
 import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.theme.Black

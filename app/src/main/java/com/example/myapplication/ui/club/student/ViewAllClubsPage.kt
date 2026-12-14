@@ -73,6 +73,8 @@ import com.example.myapplication.ui.theme.White
  * @param onClubClick Called with the club that was tapped.
  * @param joinedClubIds Ids of the clubs the user joined, for Joined Clubs.
  * @param memberCounts Number of members of each club, by club id, for sorting by popularity.
+ * @param title The title above the grid.
+ * @param belowSearch Shown below the search box, for example the admin's Active and Inactive switch.
  */
 @Composable
 fun ViewAllClubsPage(
@@ -80,7 +82,9 @@ fun ViewAllClubsPage(
     isLoading: Boolean = false,
     onClubClick: (Club) -> Unit,
     joinedClubIds: Set<String> = emptySet(),
-    memberCounts: Map<String, Int> = emptyMap()
+    memberCounts: Map<String, Int> = emptyMap(),
+    title: String = "Clubs & Society",
+    belowSearch: @Composable () -> Unit = {}
 ) {
     //Search, filter and sort state
     var query by remember { mutableStateOf("") }
@@ -139,6 +143,7 @@ fun ViewAllClubsPage(
                 Icon(Icons.Default.FilterList, contentDescription = "Filter", tint = Black)
             }
         }
+        belowSearch()
 
         //Title and clubs, with the filter panel on top when open
         Box(
@@ -149,7 +154,7 @@ fun ViewAllClubsPage(
             Column(Modifier.fillMaxSize()) {
                 //Page section title
                 Text(
-                    "Clubs & Society",
+                    title,
                     style = SectionTitleStyle,
                     textAlign = TextAlign.Center,
                     modifier = Modifier

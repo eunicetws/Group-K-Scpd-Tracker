@@ -1,6 +1,13 @@
-package com.example.myapplication.ui.admin
+package com.example.myapplication.ui.user.admin
 
 import com.example.myapplication.clubs.MemberRules
+import com.example.myapplication.Filter
+import com.example.myapplication.user.UserManager
+import com.example.myapplication.user.properties.UserSummary
+import com.example.myapplication.ui.theme.Navy
+import com.example.myapplication.ui.theme.SectionTitleStyle
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -28,7 +35,8 @@ import com.example.myapplication.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.launch
 
 /**
- * Admin page for creating a user with a name, email, password, school, course, year, library number and club.
+ * Admin page for creating a user with a name, email, password, school, course, year, library number and club,
+ * with the existing users listed below, like the schools list on the Add School page.
  * A user given a club is on its committee and needs a position. Only here can someone be made President,
  * the club's president is the only committee member who can change its members and positions.
  *
@@ -99,6 +107,25 @@ fun AddUser(modifier: Modifier = Modifier) {
 
     val scope = rememberCoroutineScope()
 
+    var users by remember { mutableStateOf<List<UserSummary>>(emptyList()) }
+    var userSearch by rememberSaveable { mutableStateOf("") }
+    var usersMessage by remember { mutableStateOf("") }
+    val shownUsers = Filter.search(users, userSearch) { user -> listOf(user.name, user.email, user.studentId) }
+
+    /**
+     * Loads every user into the list below the form, sorted by name from A to Z.
+     */
+    fun loadUsers() {
+        scope.launch {
+            try {
+                users = Filter.sortByText(UserManager.getUsers(), true) { user -> user.name }
+                usersMessage = ""
+            } catch (e: Exception) {
+                usersMessage = "Could not load users: " + e.message
+            }
+        }
+    }
+
     /**
      * Loads the active courses of the chosen school into the course dropdown.
      */
@@ -113,6 +140,7 @@ fun AddUser(modifier: Modifier = Modifier) {
     }
 
     LaunchedEffect(Unit) {
+        loadUsers()
         AuthManager.getClubs { list, error ->
             clubs = list
             if (error != null) {
@@ -126,13 +154,21 @@ fun AddUser(modifier: Modifier = Modifier) {
         }
     }
 
-    Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+    // The admin app's header and footer already leave room for the phone's bars
+    Scaffold(modifier = modifier.fillMaxSize(), contentWindowInsets = WindowInsets(0, 0, 0, 0)) { innerPadding ->
         Column(
             modifier = Modifier
                 .padding(innerPadding)
-                .padding(16.dp),
+                .padding(16.dp)
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Text(
+                text = "Add User",
+                style = SectionTitleStyle,
+                color = Navy
+            )
+
             OutlinedTextField(
                 value = name,
                 onValueChange = { newName -> name = newName },
@@ -475,6 +511,7 @@ fun AddUser(modifier: Modifier = Modifier) {
                             clubId = null
                             clubSearch = ""
                             position = ""
+                            loadUsers()
                         } else {
                             message = "Failed: $result"
                         }
@@ -488,6 +525,78 @@ fun AddUser(modifier: Modifier = Modifier) {
             if (message.isNotEmpty()) {
                 Text(message)
             }
+
+            HorizontalDivider()
+
+            Text(
+                text = "Existing Users",
+                style = SectionTitleStyle,
+                color = Navy
+            )
+
+            OutlinedTextField(
+                value = userSearch,
+                onValueChange = { text -> userSearch = text },
+                label = { Text("Search by name, email or student ID") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            if (usersMessage.isNotEmpty()) {
+                Text(usersMessage)
+            } else if (shownUsers.isEmpty()) {
+                Text("No users")
+            }
+
+            for (user in shownUsers) {
+                UserCard(user)
+            }
+        }
+    }
+}
+
+/**
+ * One user in the Existing Users list: name, email, student ID, school, course and year, and whether they are
+ * an admin. Details that are not saved are left out.
+ *
+ * @param user The user to show.
+ */
+@Composable
+private fun UserCard(user: UserSummary) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                text = user.name.ifBlank { "No name" },
+                style = MaterialTheme.typography.titleMedium,
+                color = Navy
+            )
+            if (user.email.isNotBlank()) {
+                Text(user.email, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            val details = mutableListOf<String>()
+            if (user.studentId.isNotBlank()) {
+                details.add("Student ID: " + user.studentId)
+            }
+            if (user.course.isNotBlank()) {
+                details.add(user.course)
+            } else if (user.school.isNotBlank()) {
+                details.add(user.school)
+            }
+            if (user.year != null) {
+                details.add("Year " + user.year)
+            }
+            // One detail per line
+            for (detail in details) {
+                Text(detail, style = MaterialTheme.typography.bodySmall)
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = if (user.isAdmin) "Admin" else "Student",
+                style = MaterialTheme.typography.labelMedium,
+                color = Navy
+            )
         }
     }
 }

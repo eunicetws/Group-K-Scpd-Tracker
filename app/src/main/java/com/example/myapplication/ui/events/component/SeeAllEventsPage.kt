@@ -4,8 +4,6 @@
  */
 package com.example.myapplication.ui.events.component
 
-import com.example.myapplication.SortType
-import com.example.myapplication.Filter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,27 +51,28 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
+import com.example.myapplication.Filter
+import com.example.myapplication.Format
 import com.example.myapplication.R
+import com.example.myapplication.SortType
+import com.example.myapplication.clubs.properties.Club
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
-import com.example.myapplication.clubs.properties.Club
 import com.example.myapplication.ui.club.component.ClubLogo
 import com.example.myapplication.ui.components.HeaderBack
 import com.example.myapplication.ui.components.SearchBar
-import com.example.myapplication.ui.events.component.EventPoster
-import com.example.myapplication.ui.events.component.samplePoster
+import com.example.myapplication.ui.theme.BigTagStyle
 import com.example.myapplication.ui.theme.Black
 import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.LightBlue
+import com.example.myapplication.ui.theme.MediumTagStyle
 import com.example.myapplication.ui.theme.MyApplicationTheme
 import com.example.myapplication.ui.theme.Navy
 import com.example.myapplication.ui.theme.PageTitleStyle
 import com.example.myapplication.ui.theme.SmallStyle
 import com.example.myapplication.ui.theme.SmallTitleStyle
-import com.example.myapplication.ui.theme.BigTagStyle
-import com.example.myapplication.ui.theme.MediumTagStyle
 import com.example.myapplication.ui.theme.White
 import java.util.Date
 
@@ -127,7 +126,9 @@ fun SeeAllEventsPage(
     startSort: SortType = SortType.NONE,
     startPickedClubs: Set<String> = emptySet(),
     onBack: () -> Unit = {},
-    onEventClick: (Event) -> Unit = {}
+    onEventClick: (Event) -> Unit = {},
+    // True on the approval pages, each event then says when it was created
+    showCreated: Boolean = false
 ) {
     var query by remember { mutableStateOf("") }
     var showFilters by remember { mutableStateOf(false) }
@@ -221,6 +222,7 @@ fun SeeAllEventsPage(
                             event = event,
                             club = clubs[event.clubId],
                             poster = posters[event.id],
+                            showCreated = showCreated,
                             onClick = { onEventClick(event) }
                         )
                         Spacer(Modifier.height(24.dp))
@@ -236,10 +238,10 @@ fun SeeAllEventsPage(
                     onJoinedOnlyChange = { checked -> joinedOnly = checked },
                     sort = sort,
                     onSortChange = { picked ->
-                        if (sort == picked) {
-                            sort = SortType.NONE
+                        sort = if (sort == picked) {
+                            SortType.NONE
                         } else {
-                            sort = picked
+                            picked
                         }
                     },
                     highestFirst = highestFirst,
@@ -269,7 +271,13 @@ private fun toggle(items: Set<String>, item: String): Set<String> {
 
 // One large poster with the event's name, club, Scpd and sign-ups under it
 @Composable
-private fun EventListCard(event: Event, club: Club?, poster: PosterUpload?, onClick: () -> Unit) {
+private fun EventListCard(
+    event: Event,
+    club: Club?,
+    poster: PosterUpload?,
+    showCreated: Boolean,
+    onClick: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth(0.75f)
@@ -286,6 +294,10 @@ private fun EventListCard(event: Event, club: Club?, poster: PosterUpload?, onCl
         // Event name
         Text(event.title, style = BigTagStyle, maxLines = 2, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
+        if (showCreated) {
+            Text("Created " + Format.formatTime(event.createdAt?.time), style = MediumTagStyle)
+            Spacer(Modifier.height(8.dp))
+        }
 
         // Club
         if (club != null) {
