@@ -2,35 +2,20 @@
 
 ## 5.1 User Testing and Feedback
 
-The s-**CPD** Tracker was evaluated by six participants, consisting of three individuals with no prior experience using the university's s-**CPD** system and three existing s-**CPD** users. This allowed the application to be assessed from the perspectives of both first-time users and individuals familiar with the current process.
-
-Each testing session followed the same procedure to maintain consistency.
+The s-**CPD** Tracker was evaluated by six participants: three with no prior experience using the university's s-**CPD** system and three existing users. This allowed the application to be assessed by both first-time users and individuals familiar with the current process.
 
 ### 5.1.1 Testing Procedure
 
-1. **Preparation:** The application was launched using either the Pixel 2 emulator or a test device. Each participant used the same test account, which provided access to both student and committee interfaces.
+Each participant used the application on a Pixel 2 emulator or test device, with a test account providing access to both student and committee interfaces. Participants were encouraged to think aloud while completing tasks independently, with assistance provided only when necessary.
 
-2. **Introduction:** Participants were encouraged to think aloud while navigating the application independently. Assistance was only provided when a participant encountered difficulty completing a task.
+The testing covered the following tasks:
 
-3. **Student Tasks:** Using the student interface, participants were asked to:
-    - Find an event on the Discover page and open its details.
-    - Search for a club and view its information page.
-    - Register for an event and subsequently cancel the registration.
-    - Locate their registered event on the personal calendar.
-    - Check in to an event by scanning a QR code and completing fingerprint verification.
-    - View their profile and attendance history.
+- **Student:** Discover and search for events and clubs, register and cancel an event, locate registrations in the calendar, scan an attendance QR code with fingerprint verification, and view profile and attendance history.
+- **Committee:** Create and submit an event for approval, display an approved event's check-in QR code, and view club statistics.
 
-4. **Committee Tasks:** After switching to the committee interface through the Profile page, participants were asked to:
-    - Create an event and save it as a draft.
-    - Submit the draft for approval.
-    - Open an ongoing approved event and display its check-in QR code.
-    - Access and review the club statistics dashboard.
-
-5. **Feedback Collection:** Following task completion, participants were asked to provide feedback on the application's usability, functionality and overall experience. Existing s-**CPD** users were additionally asked to compare the application with the university's current process.
+After completing the tasks, participants provided feedback on usability and functionality. Existing s-**CPD** users were also asked to compare the application with the current process.
 
 ### 5.1.2 Testing Results
-
-The following table summarises the participants' backgrounds, positive feedback and suggested improvements.
 
 | Tester | Background | Positive Feedback | Suggested Improvements |
 |---|---|---|---|
@@ -41,25 +26,7 @@ The following table summarises the participants' backgrounds, positive feedback 
 | T5 | Existing s-CPD user | Appreciated having a single platform for tracking co-curricular activities and participation records. | Provide a breakdown of s-CPD points earned from individual events and a progress indicator showing the remaining points required. |
 | T6 | Existing s-CPD user | Found the application easy to use and visually appealing, with event registration being easier than the current process. | Make it clearer that event details are displayed below the calendar grid. Improve the arrangement of pie chart labels on the Event Statistics page. |
 
-### 5.1.3 Discussion of Results
-
-The testing results indicate that the s-**CPD** Tracker provides an accessible and generally intuitive user experience for both new and existing s-**CPD** users. Participants were able to explore the application's main functionalities and identify several areas where the interface could be improved.
-
-**Usability:** The three participants without prior s-**CPD** experience found the application easy to navigate. This suggests that the interface is reasonably intuitive for first-time users without requiring extensive guidance.
-
-**Convenience and User Experience:** Existing s-**CPD** users highlighted the convenience of combining event discovery, registration, calendar management and participation tracking within one application. This supports the project's objective of centralising co-curricular activity management.
-
-**Interaction Feedback:** One recurring area for improvement was the lack of visual confirmation following certain actions. Participants T2 and T3 suggested clearer registration and cancellation confirmations, as well as visual feedback when buttons are pressed. Although the actions could be completed, additional feedback would help users understand whether their interactions were successful.
-
-**Interface and Layout:** Participants also identified several interface-related issues. These included the unnecessary search bar on certain committee event tabs (T1), the placement of event details below the calendar grid (T6) and the presentation of pie chart labels on the statistics page (T6). While these issues did not prevent task completion, addressing them could improve overall usability.
-
-**Points Tracking:** Participant T5 requested a more detailed breakdown of points earned from individual events and an indication of remaining points. This highlights an opportunity to improve the visibility of student progress and is relevant to the project's points-tracking objectives.
-
-Overall, the feedback suggests that the application provides a useful foundation for managing co-curricular activities, while also identifying specific improvements that could make the experience clearer and more responsive.
-
-### 5.1.4 Future Improvements
-
-No application changes were made as a direct result of this user evaluation. However, the feedback provides several recommendations for future development.
+### 5.1.3 Discussion and Future Improvements
 
 | Area | Recommended Improvement | Feedback Source |
 |---|---|---|
@@ -70,20 +37,26 @@ No application changes were made as a direct result of this user evaluation. How
 | Upcoming Events | Provide a clearer overview of upcoming registered events. Make existing event reminders more visible. | T4 |
 | Points Tracking | Display a breakdown of points earned from individual events and a progress indicator for remaining points. | T5 |
 
-The application already supports event reminders at 30 minutes before an event and at its scheduled start time. Future improvements could focus on making these reminders more noticeable to users.
+Overall, participants found the application accessible and easy to navigate. New users experienced little difficulty completing tasks, while existing users appreciated having event discovery, registration and participation tracking in one platform.
 
-In addition to the usability improvements identified during testing, certain functionalities from the original project scope remain incomplete.
+The main improvements identified concerned interaction feedback and interface clarity. T2 and T3 requested clearer confirmations and button feedback, while T1 and T6 identified minor layout issues. T5 also highlighted the need for more detailed s-**CPD** points tracking.
 
-**Point History (**S12**):** The application does not yet provide a detailed history explaining why previously awarded s-**CPD** points may have been removed. Implementing this functionality would improve transparency and allow students to better understand changes to their accumulated points.
+No changes were made following this evaluation. The feedback will guide future development, including:
+
+- Adding registration and cancellation confirmations and button pressed states.
+- Removing or implementing the unused committee search bar.
+- Improving calendar event visibility and statistics chart labels.
+- Making upcoming events and existing reminders more noticeable.
+- Providing individual event point breakdowns and progress tracking.
+
+Additionally, **Point History (**S12**)** remains incomplete, as the application does not provide a detailed explanation of why previously awarded points may have been removed.
 
 ## 5.2 Limitations of Testing
 
-Although the evaluation provided useful insights into the application's usability, several limitations should be considered when interpreting the results.
+The evaluation had several limitations:
 
-1. **Limited Participant Sample:** The evaluation involved only six participants. Therefore, the findings may not fully represent the experiences and expectations of the wider university student population.
+1. **Small sample size:** Only six participants were involved, so the findings may not represent the wider student population.
+2. **Subjective feedback:** General comments were collected instead of using a standardised questionnaire such as the System Usability Scale (**SUS**).
+3. **Limited attendance testing:** QR scanning and fingerprint verification were tested on a small scale. Performance during large events with many simultaneous scans remains unverified.
 
-2. **Subjective Feedback:** Feedback was collected through general comments and observations rather than a standardised usability questionnaire, such as the System Usability Scale (**SUS**). Consequently, the results are primarily qualitative and cannot be directly compared with standardised usability scores from other applications.
-
-3. **Limited Attendance Testing:** QR attendance scanning and fingerprint verification were evaluated on a small scale. The system has not yet been extensively tested during large events with many simultaneous attendance scans. Its performance and reliability under higher usage conditions therefore remain to be evaluated.
-
-Overall, further testing involving a larger and more diverse group of participants, standardised usability assessments and realistic event conditions would provide a more comprehensive evaluation of the s-**CPD** Tracker.
+Further testing with more participants, standardised usability assessments and realistic event conditions would provide a more comprehensive evaluation of the s-**CPD** Tracker.
