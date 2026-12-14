@@ -205,6 +205,37 @@ object MemberRules {
         return president != null && president.uid == uid
     }
 
+    /**
+     * Checks whether the admin can take someone off the committee. The president can not be taken off, so a club
+     * always has a president: another committee member has to be made president first.
+     *
+     * @param person The committee member.
+     * @return The message to show, or null if they can be taken off.
+     */
+    fun removeCommitteeError(person: ClubMembers): String? {
+        if (isPresident(person)) {
+            return "Make another committee member president first"
+        }
+        return null
+    }
+
+    /**
+     * Checks what the admin chose for the old president when the presidency moves to someone else.
+     *
+     * @param keepOnCommittee True to keep them on the committee, false to take them off it.
+     * @param position Their new position, only used when they stay on the committee.
+     * @return The message to show, or null if the choice can be saved.
+     */
+    fun oldPresidentError(keepOnCommittee: Boolean, position: String): String? {
+        if (!keepOnCommittee) {
+            return null
+        }
+        if (position.trim().equals(PRESIDENT, ignoreCase = true)) {
+            return "Pick a position other than President"
+        }
+        return positionError(position)
+    }
+
     const val UNBLOCK_MONTH = Calendar.SEPTEMBER
 
     /**

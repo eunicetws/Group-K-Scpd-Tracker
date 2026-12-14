@@ -1,5 +1,6 @@
 package com.example.myapplication.clubs
 
+import com.example.myapplication.Filter
 import com.example.myapplication.events.properties.withSessionDates
 import com.example.myapplication.clubs.properties.Club
 import com.example.myapplication.clubs.properties.ClubRules
@@ -22,6 +23,32 @@ object ClubManager {
 
     private val db: FirebaseFirestore
         get() = FirebaseFirestore.getInstance()
+
+    /**
+     * Listens to the active clubs only, for the students' clubs list, so a club the admin makes inactive
+     * disappears from it straight away. A club counts as active only when its isActive field is true.
+     * They are sorted by name here rather than by Firestore, which would need an extra index for the filter.
+     *
+     * @param onChange Called with the active clubs sorted by name and null, or an empty list and the error message.
+     * @return A function that stops listening, call it when the page is closed.
+     */
+    fun listenToActiveClubs(onChange: (List<Club>, String?) -> Unit): () -> Unit {
+        val listener = db.collection(CLUBS)
+            .whereEqualTo("isActive", true)
+            .addSnapshotListener { snapshot, e ->
+                if (e != null) {
+                    print("Error: $e")
+                    onChange(emptyList(), e.message)
+                    return@addSnapshotListener
+                }
+                var clubs = emptyList<Club>()
+                if (snapshot != null) {
+                    clubs = Filter.sortByText(snapshot.toObjects(Club::class.java), true) { club -> club.name }
+                }
+                onChange(clubs, null)
+            }
+        return { listener.remove() }
+    }
 
     /**
      * Listens to every club, so the clubs list updates when a club changes.

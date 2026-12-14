@@ -16,6 +16,41 @@ class ClubPeopleTest {
     private val lily = ClubMembers("u3", "Lily Johnson", "20617074", MembershipRole.MEMBER)
     private val everyone = listOf(alex, bernice, lily)
 
+    // removeCommitteeError
+
+    @Test
+    fun removeCommitteeError_presidentCanNotBeRemoved() {
+        val president = alex.copy(isPresident = true, position = "President")
+        assertEquals("Make another committee member president first", MemberRules.removeCommitteeError(president))
+    }
+
+    @Test
+    fun removeCommitteeError_otherCommitteeCanBeRemoved() {
+        assertNull(MemberRules.removeCommitteeError(bernice))
+    }
+
+    // oldPresidentError
+
+    @Test
+    fun oldPresidentError_takenOffTheCommittee_needsNoPosition() {
+        assertNull(MemberRules.oldPresidentError(false, ""))
+    }
+
+    @Test
+    fun oldPresidentError_stayingNeedsAPosition() {
+        assertEquals("Enter a position", MemberRules.oldPresidentError(true, "  "))
+    }
+
+    @Test
+    fun oldPresidentError_stayingCanNotStillBePresident() {
+        assertEquals("Pick a position other than President", MemberRules.oldPresidentError(true, "president"))
+    }
+
+    @Test
+    fun oldPresidentError_stayingWithANewPosition_isAllowed() {
+        assertNull(MemberRules.oldPresidentError(true, "Vice President"))
+    }
+
     private fun uids(people: List<ClubMembers>): List<String> {
         val result = mutableListOf<String>()
         for (person in people) {

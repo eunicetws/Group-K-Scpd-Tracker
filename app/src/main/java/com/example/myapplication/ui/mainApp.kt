@@ -43,6 +43,13 @@ import com.example.myapplication.ui.attendance.student.ScanPage
 import com.example.myapplication.ui.attendance.student.SignedOutScans
 import com.example.myapplication.ui.calendar.CalendarPage
 import com.example.myapplication.ui.calendar.CalendarViewModel
+import com.example.myapplication.ui.events.component.PillButton
+import com.example.myapplication.ui.club.admin.AddClubPage
+import com.example.myapplication.ui.club.admin.AdminClubStatus
+import com.example.myapplication.clubs.AdminClubManager
+import com.example.myapplication.clubs.properties.ClubRules
+import androidx.compose.material3.FilterChip
+import com.example.myapplication.ui.club.admin.AdminClubCommittee
 import com.example.myapplication.ui.club.committee.ClubEditPage
 import com.example.myapplication.ui.club.committee.ClubMembersPageFirebase
 import com.example.myapplication.ui.club.committee.ClubStatisticsPageFirebase
@@ -612,7 +619,7 @@ private fun CommitteeEventsTab(clubId: String?) {
  * The admin app: the admin footer and the page of the chosen tab.
  *
  * Event approval - Pending, approved and denied events, where the admin approves or rejects them.
- * Clubs          - Every club and its page, the same list students see.
+ * Clubs          - Every club, with Add Club, and each club's page with Edit and its committee.
  * Users          - Add a user, with the existing users listed below.
  * Schools        - Add a school or a course, picked with the dropdown at the top.
  *
@@ -634,7 +641,7 @@ private fun AdminApp(onSignOut: () -> Unit, vm: AdminApprovalViewModel) {
                     AdminApprovalScreen(onSignOut = onSignOut, vm = vm)
                 }
                 AdminTab.Clubs -> {
-                    ClubsTab()
+                    AdminClubsTab()
                 }
                 AdminTab.Users -> {
                     AdminPage(title = "User Management") {
@@ -650,12 +657,140 @@ private fun AdminApp(onSignOut: () -> Unit, vm: AdminApprovalViewModel) {
 }
 
 /**
+ * The admin Clubs tab. The list shows the active or the inactive clubs, picked at the top, and has an Add Club
+ * button. Tapping a club opens its page, the same profile students see but with Edit, then its status with Make
+ * Active or Make Inactive, and its committee and members.
+ */
+@Composable
+private fun AdminClubsTab() {
+    var clubs by remember { mutableStateOf<List<Club>>(emptyList()) }
+    var activeFlags by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+    var showActive by rememberSaveable { mutableStateOf(true) }
+    var isLoading by remember { mutableStateOf(true) }
+    var memberCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
+    var openedClubId by remember { mutableStateOf<String?>(null) }
+    var editingClub by remember { mutableStateOf<Club?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    // Goes up when a club is made active, so its committee and members load again, now empty
+    var peopleVersion by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
+
+    //Listen to every club and its status while the tab is open, so a new or changed club shows straight away
+    DisposableEffect(Unit) {
+        val stopListening = ClubManager.listenToClubs { loadedClubs, error ->
+            isLoading = false
+            if (error == null) {
+                clubs = loadedClubs
+            }
+        }
+        val stopFlags = AdminClubManager.listenToActiveFlags { flags, error ->
+            if (error == null) {
+                activeFlags = flags
+            }
+        }
+        onDispose {
+            stopListening()
+            stopFlags()
+        }
+    }
+    LaunchedEffect(openedClubId == null) {
+        try {
+            memberCounts = MembershipManager.getMemberCounts()
+        } catch (e: Exception) {
+            print("Error: $e")
+        }
+    }
+
+    val opened = openedClubId
+    val editing = editingClub
+    if (adding) {
+        AddClubPage(
+            onBack = { adding = false },
+            onAdded = { clubId ->
+                adding = false
+                openedClubId = clubId
+            }
+        )
+    } else if (editing != null) {
+        //The club page keeps listening to its club, so it shows the saved details after going back
+        ClubEditPage(
+            club = editing,
+            onBack = { editingClub = null },
+            onSaved = { editingClub = null }
+        )
+    } else if (opened != null) {
+        ClubPageFirebase(
+            clubId = opened,
+            onBack = { openedClubId = null },
+            canEdit = true,
+            showEdit = true,
+            onEdit = { club -> editingClub = club },
+            footer = {
+                val clubName = clubs.firstOrNull { club -> club.id == opened }?.name ?: "this club"
+                AdminClubStatus(
+                    clubName = clubName,
+                    isActive = activeFlags[opened] == true,
+                    onChange = { active, done ->
+                        scope.launch {
+                            try {
+                                AdminClubManager.setActive(opened, active)
+                                peopleVersion++
+                                done(null)
+                            } catch (e: Exception) {
+                                done(e.message ?: "Could not change the club's status")
+                            }
+                        }
+                    }
+                )
+                key(peopleVersion) {
+                    AdminClubCommittee(clubId = opened)
+                }
+            }
+        )
+    } else {
+        Box(Modifier.fillMaxSize()) {
+            ViewAllClubsPage(
+                clubs = ClubRules.withStatus(clubs, activeFlags, showActive),
+                isLoading = isLoading,
+                memberCounts = memberCounts,
+                onClubClick = { club -> openedClubId = club.id },
+                title = if (showActive) "Active Clubs" else "Inactive Clubs",
+                belowSearch = {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = showActive,
+                            onClick = { showActive = true },
+                            label = { Text("Active") }
+                        )
+                        FilterChip(
+                            selected = !showActive,
+                            onClick = { showActive = false },
+                            label = { Text("Inactive") }
+                        )
+                    }
+                }
+            )
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(20.dp)
+            ) {
+                PillButton(text = "Add Club", onClick = { adding = true })
+            }
+        }
+    }
+}
+
+/**
  * The Schools and Courses tab: a dropdown at the top picks Add School or Add Course.
  */
 @Composable
 private fun SchoolsAndCoursesTab() {
     val options = listOf("Schools", "Courses")
-    var picked by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    var picked by rememberSaveable { mutableIntStateOf(0) }
 
     AdminPage(title = "Schools and Courses") {
         Dropdown(
@@ -681,7 +816,7 @@ private fun SchoolsAndCoursesTab() {
  * @param content The page below the header.
  */
 @Composable
-private fun AdminPage(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun AdminPage(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -870,21 +1005,22 @@ private fun ProfileTab(
 }
 
 /**
- * The Clubs tab: the list of every club, with clubs and events opened on top. It listens to the clubs while
- * open, and loads the clubs the user joined and the member counts again whenever the list is shown.
- * Used by the student app and by the admin app.
+ * The Clubs tab: the list of every active club, with clubs and events opened on top. Inactive clubs are not shown.
+ * It listens to the clubs while open, and loads the clubs the user joined and the member counts again whenever the
+ * list is shown.
+ * Used by the student app. The admin app has its own, AdminClubsTab.
  */
 @Composable
-fun ClubsTab() {
+private fun ClubsTab() {
     var clubs by remember { mutableStateOf<List<Club>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var pages by remember { mutableStateOf<List<OpenPage>>(emptyList()) }
     var joinedClubIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var memberCounts by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
 
-    //Listen to every club while the Clubs tab is open, so a new or changed club shows straight away
+    //Listen to the active clubs while the Clubs tab is open, so a new, changed or deactivated club shows straight away
     DisposableEffect(Unit) {
-        val stopListening = ClubManager.listenToClubs { loadedClubs, error ->
+        val stopListening = ClubManager.listenToActiveClubs { loadedClubs, error ->
             isLoading = false
             if (error == null) {
                 clubs = loadedClubs
