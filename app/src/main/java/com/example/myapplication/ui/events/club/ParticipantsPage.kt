@@ -5,6 +5,8 @@
  */
 package com.example.myapplication.ui.events.club
 
+import com.example.myapplication.ui.components.SmallPillButton
+import com.example.myapplication.ui.components.SwitchOption
 import com.example.myapplication.Filter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -141,9 +143,9 @@ fun ParticipantsPage(
                     if (removing) {
                         removeText = "Done"
                     }
-                    SmallButton(text = removeText, onClick = { removing = !removing })
+                    SmallPillButton(text = removeText, onClick = { removing = !removing })
                 } else {
-                    SmallButton(text = "Add", onClick = {
+                    SmallPillButton(text = "Add", onClick = {
                         addText = ""
                         addError = null
                         showAdd = true
@@ -424,38 +426,8 @@ private fun TimeLine(label: String, millis: Long?, onEdit: () -> Unit) {
 }
 
 // A small rounded button as tall as the search box beside it
-@Composable
-private fun SmallButton(text: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(containerColor = LightBlue, contentColor = Black),
-        elevation = null,
-        border = BorderStroke(1.dp, Navy),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-        modifier = Modifier.height(36.dp)
-    ) {
-        Text(text, style = SmallTitleStyle)
-    }
-}
 
 // One side of the Sign Ups / Participants switch, light blue when it is the one showing
-@Composable
-private fun SwitchOption(text: String, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    var background = White
-    if (isSelected) {
-        background = LightBlue
-    }
-    Box(
-        modifier = modifier
-            .background(background)
-            .clickable { onClick() }
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text, style = SmallTitleStyle)
-    }
-}
 
 /**
  * Loads the event's sign-ups and saves Remove, Add and Edit to Firestore, then loads the people again.

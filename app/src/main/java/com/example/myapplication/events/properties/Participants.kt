@@ -18,7 +18,9 @@ data class Participants(
     val registeredAt: Date? = null,
     val attended: Boolean = false,
     val checkIn: Date? = null,
-    val checkOut: Date? = null
+    val checkOut: Date? = null,
+    // Why an admin invalidated the attendance, or null
+    val invalidReason: String? = null
 ) {
     /** True once signed in and signed out, only then does the person count as a participant. */
     val isComplete: Boolean

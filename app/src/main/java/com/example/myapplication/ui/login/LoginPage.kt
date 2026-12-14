@@ -28,11 +28,13 @@ import com.example.myapplication.ui.theme.LightGrey
 import com.example.myapplication.ui.theme.DarkGrey
 import com.example.myapplication.ui.theme.White
 import com.example.myapplication.ui.theme.Black
-
-// Email: hfysj7@notts.edu.my
+//Student
+// Email: hfyal1@notts.edu.my
 // Password: A1234567890.
-// Login sucessful doesn't show anything currently
-//
+
+//Admin
+// Email: hfyew1@notts.edu.my
+// Password: A1234567890.
 
 /**
  * The login page: an email box, a password box and a Login button. It logs in as a student, a committee member

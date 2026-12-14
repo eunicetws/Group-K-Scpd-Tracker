@@ -97,6 +97,16 @@ object EventForm {
             }
         }
 
+        var minimumMinutes = EventRules.DEFAULT_MINIMUM_MINUTES
+        if (input.minimumMinutes.isNotBlank()) {
+            val minimumResult = input.minimumMinutes.trim().toIntOrNull()
+            if (minimumResult == null) {
+                errors[EventField.MINIMUM_MINUTES] = EventRules.MINIMUM_NOT_NUMBER
+            } else {
+                minimumMinutes = minimumResult
+            }
+        }
+
         val event = NewEvent(
             title = input.title.trim(),
             description = input.description.trim(),
@@ -108,7 +118,8 @@ object EventForm {
             sessions = sessions,
             targetParticipants = targetParticipants,
             category = input.category.trim(),
-            activityType = input.activityType.trim()
+            activityType = input.activityType.trim(),
+            minimumMinutes = minimumMinutes
         )
 
         return EventFormResult(errors, event)
@@ -216,6 +227,11 @@ object EventForm {
         if (sessions.isEmpty() && event.startTime > 0L) {
             sessions = listOf(EventSession(event.startTime, event.endTime))
         }
+        // The default is left blank, the same as before anything was typed
+        var minimumText = ""
+        if (event.minimumMinutes != EventRules.DEFAULT_MINIMUM_MINUTES) {
+            minimumText = numberToText(event.minimumMinutes)
+        }
         return EventFormInput(
             title = event.title,
             description = event.description,
@@ -225,7 +241,8 @@ object EventForm {
             points = numberToText(event.pointsRequested),
             targetParticipants = numberToText(event.targetParticipants),
             category = event.category,
-            activityType = event.activityType
+            activityType = event.activityType,
+            minimumMinutes = minimumText
         )
     }
 

@@ -8,6 +8,12 @@ object EventRules {
     const val MAX_CAPACITY = 1000
     const val MAX_POINTS = 100
 
+    // S11: how long a student has to stay to earn the points, unless the club sets another time
+    const val DEFAULT_MINIMUM_MINUTES = 20
+    const val MAX_MINIMUM_MINUTES = 24 * 60
+    const val MINIMUM_NOT_NUMBER = "Minimum stay must be a whole number of minutes"
+    const val MINIMUM_OUT_OF_RANGE = "Minimum stay must be between 1 and $MAX_MINIMUM_MINUTES minutes"
+
     // Shown when the typed text is not a number at all, for example "abc"
     const val CAPACITY_NOT_NUMBER = "Capacity must be a whole number"
     const val POINTS_NOT_NUMBER = "Points must be a whole number"
@@ -51,6 +57,9 @@ object EventRules {
         if (event.pointsRequested !in 0..MAX_POINTS) {
             addError(errors, EventField.POINTS, "Points requested must be between 0 and $MAX_POINTS")
         }
+        if (event.minimumMinutes !in 1..MAX_MINIMUM_MINUTES) {
+            addError(errors, EventField.MINIMUM_MINUTES, MINIMUM_OUT_OF_RANGE)
+        }
         if (event.targetParticipants < 1) {
             addError(errors, EventField.TARGET_PARTICIPANTS, "Target participants must be at least 1")
         }
@@ -77,6 +86,9 @@ object EventRules {
         }
         if (event.pointsRequested !in 0..MAX_POINTS) {
             addError(errors, EventField.POINTS, "Points requested must be between 0 and $MAX_POINTS")
+        }
+        if (event.minimumMinutes !in 1..MAX_MINIMUM_MINUTES) {
+            addError(errors, EventField.MINIMUM_MINUTES, MINIMUM_OUT_OF_RANGE)
         }
         if (event.targetParticipants < 0) {
             addError(errors, EventField.TARGET_PARTICIPANTS, "Target participants cannot be negative")

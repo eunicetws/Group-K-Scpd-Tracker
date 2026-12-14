@@ -579,33 +579,7 @@ object MembershipManager {
     }
 
     /**
-     * Makes toUid the president and gives fromUid their new position, both in one write so either both change
-     * or neither does.
-     *
-     * @param clubId id of the club.
-     * @param fromUid id of the president now.
-     * @param toUid id of the next president.
-     * @param fromNewPosition The old president's position afterwards.
-     * @throws Exception If either is not on the committee, or the save fails.
-     */
-    suspend fun passPresidency(clubId: String, fromUid: String, toUid: String, fromNewPosition: String) {
-        val fromReferences = findRoleDocuments(fromUid, clubId, MembershipRole.COMMITTEE)
-        val toReferences = findRoleDocuments(toUid, clubId, MembershipRole.COMMITTEE)
-        if (fromReferences.isEmpty() || toReferences.isEmpty()) {
-            throw Exception("Could not find both committee members")
-        }
-        val batch = db.batch()
-        for (reference in toReferences.values) {
-            batch.update(reference, "isPresident", true, "position", MemberRules.PRESIDENT)
-        }
-        for (reference in fromReferences.values) {
-            batch.update(reference, "isPresident", false, "position", fromNewPosition)
-        }
-        batch.commit().await()
-    }
-
-    /**
-     * For the admin: makes toUid the president, and either gives the old president a new committee position or
+     * Makes toUid the president, used when the president passes it on and when the admin changes it. It either gives the old president a new committee position or
      * takes them off the committee. Everything is saved in one write, so the club never has two presidents or none.
      * A member role of the old president is not touched.
      *

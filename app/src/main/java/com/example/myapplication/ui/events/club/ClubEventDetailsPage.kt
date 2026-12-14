@@ -268,6 +268,9 @@ fun ClubEventReadOnlyPage(
             ClubViewRow("Target Participants", null) {
                 Text(event.targetParticipants.toString(), style = BodyStyle)
             }
+            ClubViewRow("Minimum Stay", null) {
+                Text(event.minimumMinutes.toString() + " minutes", style = BodyStyle)
+            }
             ClubViewRow("Maximum Sign Up", null) {
                 var maximumText = event.capacity.toString()
                 if (event.capacity <= 0) {

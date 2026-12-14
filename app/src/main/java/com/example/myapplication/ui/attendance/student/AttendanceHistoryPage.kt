@@ -58,6 +58,7 @@ import com.example.myapplication.ui.events.component.EventPoster
 import com.example.myapplication.ui.theme.CalendarCardBlue
 import com.example.myapplication.ui.theme.DarkYellow
 import com.example.myapplication.ui.theme.Green
+import com.example.myapplication.ui.theme.Orange
 import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.LightBlue
 import com.example.myapplication.ui.theme.MyApplicationTheme
@@ -129,7 +130,7 @@ fun AttendanceHistoryContent(
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(shown, key = { card -> card.entry.eventId }) { card ->
-                        val failed = card.entry.status == HistoryStatus.FAILED
+                        val failed = card.entry.status == HistoryStatus.FAILED || card.entry.status == HistoryStatus.INCOMPLETE
                         HistoryRow(
                             card = card,
                             poster = posters[card.entry.eventId],
@@ -198,6 +199,7 @@ private fun statusLook(status: HistoryStatus): Pair<String, Color> {
     return when (status) {
         HistoryStatus.PENDING -> "Pending" to DarkYellow
         HistoryStatus.SUCCESS -> "Success" to Green
+        HistoryStatus.INCOMPLETE -> "Incomplete" to Orange
         HistoryStatus.FAILED -> "Failed" to Red
     }
 }
@@ -235,7 +237,10 @@ fun AttendanceHistoryPage(onBack: () -> Unit, modifier: Modifier = Modifier) {
         val clubs = loadOr(emptyMap()) { ClubManager.getAllClubs() }
 
         cards = AttendanceHistory
-            .entries(participations, scans, events.mapValues { it.value.endTime }, System.currentTimeMillis())
+            .entries(
+                participations, scans, events.mapValues { it.value.endTime }, System.currentTimeMillis(),
+                events.mapValues { it.value.minimumMinutes }
+            )
             .map { entry -> HistoryCard(entry, events[entry.eventId], clubs[events[entry.eventId]?.clubId]) }
         loading = false
 

@@ -17,6 +17,7 @@ enum class EventField{
     CAPACITY,
     POINTS,
     TARGET_PARTICIPANTS,
+    MINIMUM_MINUTES,
     CATEGORY,
     ACTIVITY_TYPE,
     EPF
@@ -52,7 +53,9 @@ data class EventFormInput(
     val points: String = "",
     val targetParticipants: String = "",
     val category: String = "",
-    val activityType: String = ""
+    val activityType: String = "",
+    // Blank means EventRules.DEFAULT_MINIMUM_MINUTES
+    val minimumMinutes: String = ""
 )
 
 /**
@@ -85,7 +88,8 @@ data class NewEvent(
     val sessions: List<EventSession> = emptyList(),
     val targetParticipants: Int = 0,
     val category: String = "",
-    val activityType: String = ""
+    val activityType: String = "",
+    val minimumMinutes: Int = EventRules.DEFAULT_MINIMUM_MINUTES
 )
 
 /**
