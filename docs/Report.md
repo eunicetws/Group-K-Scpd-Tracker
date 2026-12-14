@@ -26,7 +26,7 @@ This section describes the technical design and implementation of the s-**CPD** 
 
 This section presents the testing and evaluation conducted to assess the functionality, reliability and usability of the s-CPD Tracker. It covers the testing methods, validation of key system requirements, test results and feedback gathered from participants. It also discusses the application's strengths, identified usability issues and potential improvements based on the evaluation.
 
-- [Testing and Validation](Part%202/user-testing.md)
+- [Testing and Validation](Part%202/testing-validation.md)
 
 ## 5. Analysis of Challenges and Solutions
 
