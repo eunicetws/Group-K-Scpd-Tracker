@@ -2,6 +2,8 @@ package com.example.myapplication.attendance.properties
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AttendanceRulesTest {
@@ -9,6 +11,28 @@ class AttendanceRulesTest {
     private val hour = 60 * 60 * 1000L
     private val start = 100 * hour
     private val end = 103 * hour
+
+    // alreadyScanned
+
+    private val minute = 60_000L
+
+    @Test
+    fun checkIn_isAllowedOnce() {
+        assertFalse(AttendanceRules.alreadyScanned(Purpose.IN, emptyList(), emptyList(), 20))
+        assertTrue(AttendanceRules.alreadyScanned(Purpose.IN, listOf(0L), emptyList(), 20))
+    }
+
+    @Test
+    fun checkIn_isAllowedAgainAfterLeavingTooEarly() {
+        assertFalse(AttendanceRules.alreadyScanned(Purpose.IN, listOf(0L), listOf(10 * minute), 20))
+        assertTrue(AttendanceRules.alreadyScanned(Purpose.IN, listOf(0L), listOf(20 * minute), 20))
+    }
+
+    @Test
+    fun checkOut_afterCheckingInAgain_isAllowed() {
+        assertFalse(AttendanceRules.alreadyScanned(Purpose.OUT, listOf(0L, 15 * minute), listOf(10 * minute), 20))
+        assertTrue(AttendanceRules.alreadyScanned(Purpose.OUT, listOf(0L), listOf(10 * minute), 20))
+    }
 
     // phase
 

@@ -17,6 +17,7 @@ Collections only these functions can touch (see firestore.rules):
 
 const crypto = require("crypto");
 const rules = require("./attendanceRules");
+const { minimumMinutes, canCheckInAgain } = require("./pointsRules");
 
 const NEW_PHONE_WAIT_MILLIS = 24 * 60 * 60 * 1000;
 // Codes are sent for the whole event, so the committee phone can show them without signal
@@ -250,15 +251,21 @@ module.exports = ({ onCall, onSchedule, HttpsError, db, FieldValue, Timestamp, r
       if (scan.purpose === "OUT" && !checkedIn) {
         return answer("REJECTED", "Check in first, then check out");
       }
-      // Each event is signed in once and out once
-      if (scan.purpose === "IN" && checkedIn) {
+      // Each event is signed in once and out once, unless they left before the minimum stay
+      const checkedOut = participant.exists && participant.get("checkOut");
+      const minutes = minimumMinutes(current.data());
+      const again = scan.purpose === "IN" && checkedIn && checkedOut &&
+        canCheckInAgain(checkedIn.toMillis(), checkedOut.toMillis(), judged.time, minutes);
+      if (scan.purpose === "IN" && checkedIn && !again) {
         return answer("DUPLICATE", "You have already signed in for this event");
       }
-      if (scan.purpose === "OUT" && participant.get("checkOut")) {
+      if (scan.purpose === "OUT" && checkedOut) {
         return answer("DUPLICATE", "You have already signed out for this event");
       }
 
       const changes = scan.purpose === "IN" ? { attended: true, checkIn: time } : { checkOut: time };
+      // The new visit starts without the earlier check out
+      if (again) changes.checkOut = FieldValue.delete();
       if (flags.length) changes.flags = FieldValue.arrayUnion(...flags);
       if (participant.exists) {
         tx.update(participantRef, changes);
@@ -270,7 +277,11 @@ module.exports = ({ onCall, onSchedule, HttpsError, db, FieldValue, Timestamp, r
         tx.update(eventRef, { bookedCount: (current.get("bookedCount") || 0) + 1 });
       }
       tx.set(nonceRef, { uid, eventId: scan.eventId, at: FieldValue.serverTimestamp() });
-      return answer("OK", scan.purpose === "IN" ? "Checked in" : "Checked out");
+      if (scan.purpose === "IN") return answer("OK", "Checked in");
+      if (judged.time - checkedIn.toMillis() < minutes * 60000) {
+        return answer("OK", `Checked out. You stayed less than ${minutes} minutes, check in again to earn the points`);
+      }
+      return answer("OK", "Checked out");
     });
   }
 

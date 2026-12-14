@@ -81,6 +81,30 @@ object AttendanceRules {
     }
 
     /**
+     * Checks whether a scan would repeat one already made. An event is signed in once and out once, except that a
+     * student who checked out before the minimum stay may check in again. The server applies the same rule.
+     *
+     * @param purpose Whether the new scan signs in or out.
+     * @param checkIns The times already checked in, on the server or waiting on the phone, in milliseconds.
+     * @param checkOuts The times already checked out, in milliseconds.
+     * @param minimumMinutes The event's minimum stay.
+     * @return True if the new scan should be refused.
+     */
+    fun alreadyScanned(purpose: Purpose, checkIns: List<Long>, checkOuts: List<Long>, minimumMinutes: Int): Boolean {
+        val checkIn = checkIns.maxOrNull()
+        // A check out from before the latest check in belongs to an earlier visit
+        val checkOut = checkOuts.maxOrNull()?.takeIf { checkIn == null || it >= checkIn }
+        if (purpose == Purpose.OUT) {
+            return checkOut != null
+        }
+        if (checkIn == null) {
+            return false
+        }
+        val leftTooEarly = checkOut != null && checkOut - checkIn < minimumMinutes * 60_000L
+        return !leftTooEarly
+    }
+
+    /**
      * Gets the caption for a phase in which the QR is not shown.
      *
      * @param phase The phase.

@@ -47,3 +47,12 @@ test("only approved events give points", () => {
 test("the balance is the sum of the ledger entries", () => {
   assert.deepStrictEqual(rules.balance([credited, { points: -5, events: -1 }]), nothing);
 });
+
+test("a student who left too early can check in again", () => {
+  const checkIn = 1000;
+  assert.ok(rules.canCheckInAgain(checkIn, checkIn + 10 * MINUTE, checkIn + 15 * MINUTE, 20));
+  assert.ok(!rules.canCheckInAgain(checkIn, checkIn + 20 * MINUTE, checkIn + 25 * MINUTE, 20));
+  assert.ok(!rules.canCheckInAgain(checkIn, null, checkIn + 15 * MINUTE, 20));
+  // An older scan arriving late does not replace the visit
+  assert.ok(!rules.canCheckInAgain(checkIn, checkIn + 10 * MINUTE, checkIn + 5 * MINUTE, 20));
+});

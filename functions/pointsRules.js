@@ -13,6 +13,11 @@ function minimumMinutes(event) {
   return Number.isInteger(minutes) && minutes > 0 ? minutes : DEFAULT_MINIMUM_MINUTES;
 }
 
+// A student who checked out before the minimum stay may check in again, with a later scan
+function canCheckInAgain(checkIn, checkOut, time, minutes) {
+  return !!checkIn && !!checkOut && checkOut - checkIn < minutes * 60000 && time > checkOut;
+}
+
 // What a student has already been given for one event: the sum of its ledger entries
 function balance(entries) {
   return entries.reduce(
@@ -49,5 +54,5 @@ function adjustment(current, attendance, event, invalidReason) {
 }
 
 module.exports = {
-  DEFAULT_MINIMUM_MINUTES, minimumMinutes, balance, adjustment,
+  DEFAULT_MINIMUM_MINUTES, minimumMinutes, balance, adjustment, canCheckInAgain,
 };
