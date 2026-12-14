@@ -20,7 +20,7 @@ This section evaluates the completed application against the original project re
 
 This section describes the technical design and implementation of the s-**CPD** Tracker, including its system architecture, technologies, database structure, authentication, attendance mechanisms and the main components of the Android application.
 
-- [Technical Design and Implementation](Part%202/technical-design.md)
+- [Technical Design and Implementation](Part%202/technical-design-and-implementation.md)
 
 ## 4. Testing and Validation and User Feedback
 
