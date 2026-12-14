@@ -15,31 +15,31 @@ The primary objective of this project is to provide a convenient and accessible 
 
 This section evaluates the completed application against the original project requirements, identifies additional features implemented by the team and discusses functionality that remains incomplete.
 
-- [Delivered Requirements, Additional Features and Not Yet Delivered](docs/Part%202/Delivered%20Scope.md)
+- [Delivered Requirements, Additional Features and Not Yet Delivered](Part%202/Delivered%20Scope.md)
 
 ## 3. Technical Design and Implementation
 
 This section describes the technical design and implementation of the s-**CPD** Tracker, including its system architecture, technologies, database structure, authentication, attendance mechanisms and the main components of the Android application.
 
-- [Technical Design and Implementation](docs/Part%202/technical-design.md)
+- [Technical Design and Implementation](Part%202/technical-design.md)
 
 ## 4. Testing and Validation
 
 This section talks about the testing and validation conducted to evaluate the functionality, reliability and usability of the s-CPD Tracker. It covers the testing methods, test results, validation of key system requirements and feedback gathered from users to identify areas for improvement.
 
-- [Testing and Validation](docs/Part%202/testing-and-validation.md)
+- [Testing and Validation](Part%202/testing-and-validation.md)
 
 ## 5. User Testing and Feedback
 
 This section is about the user testing and evaluation conducted on the completed application. It discusses the testing approach, participant feedback, observed strengths, usability issues and improvements identified through the evaluation.
 
-- [User Testing and Feedback](docs/Part%202/user-testing.md)
+- [User Testing and Feedback](Part%202/user-testing.md)
 
 ## 6. Analysis of Challenges and Solutions
 
 This section discusses the main technical and collaborative challenges encountered during development, the solutions adopted by the team and the lessons learned throughout the project.
 
-- [Analysis of Challenges and Solutions](docs/Part%202/Analysis%20of%20Challenges%20and%20Solutions.md)
+- [Analysis of Challenges and Solutions](Part%202/Analysis%20of%20Challenges%20and%20Solutions.md)
 
 ## 7. Conclusion
 
