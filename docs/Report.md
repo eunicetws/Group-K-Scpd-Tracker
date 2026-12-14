@@ -23,19 +23,25 @@ This section describes the technical design and implementation of the s-**CPD** 
 
 - [Technical Design and Implementation](docs/Part%202/technical-design.md)
 
-## 4. User Testing and Feedback
+## 4. Testing and Validation
 
-This section presents the testing and evaluation conducted on the completed application. It discusses the testing approach, participant feedback, observed strengths, usability issues and improvements identified through the evaluation.
+This section talks about the testing and validation conducted to evaluate the functionality, reliability and usability of the s-CPD Tracker. It covers the testing methods, test results, validation of key system requirements and feedback gathered from users to identify areas for improvement.
+
+- [Testing and Validation](docs/Part%202/testing-and-validation.md)
+
+## 5. User Testing and Feedback
+
+This section is about the user testing and evaluation conducted on the completed application. It discusses the testing approach, participant feedback, observed strengths, usability issues and improvements identified through the evaluation.
 
 - [User Testing and Feedback](docs/Part%202/user-testing.md)
 
-## 5. Analysis of Challenges and Solutions
+## 6. Analysis of Challenges and Solutions
 
 This section discusses the main technical and collaborative challenges encountered during development, the solutions adopted by the team and the lessons learned throughout the project.
 
 - [Analysis of Challenges and Solutions](docs/Part%202/Analysis%20of%20Challenges%20and%20Solutions.md)
 
-## 6. Conclusion
+## 7. Conclusion
 
 In conclusion, the s-CPD Tracker was developed to simplify the management of co-curricular activities at the University of Nottingham Malaysia. The application successfully integrates event discovery, registration, club management, personal calendars, attendance recording and statistical analysis into a single mobile platform. These features provide students and committee members with a more convenient and organised approach to managing co-curricular activities.
 
