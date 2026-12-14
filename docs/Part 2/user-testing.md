@@ -1,12 +1,12 @@
-# 4. Testing and Validation
+# 5. User Testing
 
-## 4.1 User Testing and Feedback
+## 5.1 User Testing and Feedback
 
 The s-**CPD** Tracker was evaluated by six participants, consisting of three individuals with no prior experience using the university's s-**CPD** system and three existing s-**CPD** users. This allowed the application to be assessed from the perspectives of both first-time users and individuals familiar with the current process.
 
 Each testing session followed the same procedure to maintain consistency.
 
-### 4.1.1 Testing Procedure
+### 5.1.1 Testing Procedure
 
 1. **Preparation:** The application was launched using either the Pixel 2 emulator or a test device. Each participant used the same test account, which provided access to both student and committee interfaces.
 
@@ -28,7 +28,7 @@ Each testing session followed the same procedure to maintain consistency.
 
 5. **Feedback Collection:** Following task completion, participants were asked to provide feedback on the application's usability, functionality and overall experience. Existing s-**CPD** users were additionally asked to compare the application with the university's current process.
 
-### 4.1.2 Testing Results
+### 5.1.2 Testing Results
 
 The following table summarises the participants' backgrounds, positive feedback and suggested improvements.
 
@@ -41,7 +41,7 @@ The following table summarises the participants' backgrounds, positive feedback 
 | T5 | Existing s-CPD user | Appreciated having a single platform for tracking co-curricular activities and participation records. | Provide a breakdown of s-CPD points earned from individual events and a progress indicator showing the remaining points required. |
 | T6 | Existing s-CPD user | Found the application easy to use and visually appealing, with event registration being easier than the current process. | Make it clearer that event details are displayed below the calendar grid. Improve the arrangement of pie chart labels on the Event Statistics page. |
 
-### 4.1.3 Discussion of Results
+### 5.1.3 Discussion of Results
 
 The testing results indicate that the s-**CPD** Tracker provides an accessible and generally intuitive user experience for both new and existing s-**CPD** users. Participants were able to explore the application's main functionalities and identify several areas where the interface could be improved.
 
@@ -57,7 +57,7 @@ The testing results indicate that the s-**CPD** Tracker provides an accessible a
 
 Overall, the feedback suggests that the application provides a useful foundation for managing co-curricular activities, while also identifying specific improvements that could make the experience clearer and more responsive.
 
-### 4.1.4 Future Improvements
+### 5.1.4 Future Improvements
 
 No application changes were made as a direct result of this user evaluation. However, the feedback provides several recommendations for future development.
 
@@ -76,7 +76,7 @@ In addition to the usability improvements identified during testing, certain fun
 
 **Point History (**S12**):** The application does not yet provide a detailed history explaining why previously awarded s-**CPD** points may have been removed. Implementing this functionality would improve transparency and allow students to better understand changes to their accumulated points.
 
-## 4.2 Limitations of Testing
+## 5.2 Limitations of Testing
 
 Although the evaluation provided useful insights into the application's usability, several limitations should be considered when interpreting the results.
 
