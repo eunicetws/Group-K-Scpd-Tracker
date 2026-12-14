@@ -136,5 +136,5 @@ function judgeScanTime({ now, slot, scanElapsed, elapsedNow, bootCount, bootCoun
 
 module.exports = {
   SLOT_MILLIS, CODE_LENGTH, PURPOSES, OPEN_BEFORE_MILLIS, CLOSE_AFTER_MILLIS,
-  TYPED_LENGTH, codeFor, isCodeValid, findTypedCode, eventDates, phase, isKeyExpired, signedMessage, isWellFormed, verifySignature, judgeScanTime,
+  TYPED_LENGTH, ALPHABET, codeFor, isCodeValid, findTypedCode, eventDates, phase, isKeyExpired, signedMessage, isWellFormed, verifySignature, judgeScanTime,
 };

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<!--
+  Shows an event's attendance QR on a laptop. The committee taps "Show on laptop" in the app and types the code here.
+  The codes come from the cloud functions getProjectorCodes (functions/attendance.js), a few minutes at a time.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>s-CPD attendance QR</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+  <style>
+    body { margin: 0; font-family: system-ui, sans-serif; text-align: center; color: #000; background: #fff; }
+    header { background: #14294a; color: #fff; padding: 12px; font-size: 20px; }
+    main { padding: 16px; }
+    input { font-size: 32px; width: 9em; padding: 8px; text-align: center; text-transform: uppercase; }
+    button { font-size: 18px; padding: 10px 24px; margin: 4px; border: 2px solid #14294a; border-radius: 30px;
+             background: #fff; color: #14294a; cursor: pointer; }
+    button.chosen { background: #14294a; color: #fff; }
+    #qr svg { width: min(90vw, 65vh); height: min(90vw, 65vh); }
+    #problem { color: #b3261e; min-height: 1.4em; }
+    [hidden] { display: none; }
+  </style>
+</head>
+<body>
+<header>s-CPD attendance</header>
+<main>
+  <form id="enter">
+    <p>Type the code shown in the app</p>
+    <input id="code" maxlength="9" autocomplete="off" autofocus>
+    <p><button type="submit">Show QR</button></p>
+  </form>
+
+  <section id="show" hidden>
+    <h1 id="title"></h1>
+    <h2 id="what"></h2>
+    <div id="qr"></div>
+    <p id="left"></p>
+    <button id="in" class="chosen">Check-in</button>
+    <button id="out">Check-out</button>
+    <button id="full">Full screen</button>
+  </section>
+
+  <p id="problem"></p>
+</main>
+
+<script>
+  const FUNCTION = "https://us-central1-group-k-scpd-tracker-7a60f.cloudfunctions.net/getProjectorCodes";
+  const SLOT_MILLIS = 7000;
+  const CODE_LENGTH = 8;
+  const byId = (id) => document.getElementById(id);
+
+  let code = "";
+  let batch = null;     // the last answer of the server
+  let offset = 0;       // server time minus this laptop's
+  let purpose = "IN";
+  let drawn = "";       // what the QR on screen holds
+
+  async function load() {
+    try {
+      const reply = await fetch(FUNCTION, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data: { code } }),
+      });
+      const body = await reply.json();
+      if (body.error) throw new Error(body.error.message);
+      batch = body.result;
+      offset = batch.serverTime - Date.now();
+      byId("problem").textContent = "";
+      byId("enter").hidden = true;
+      byId("show").hidden = false;
+    } catch (e) {
+      // Once showing, the codes already here keep the QR going
+      byId("problem").textContent = e.message === "Failed to fetch" ? "No internet connection" : e.message;
+    }
+    draw();
+  }
+
+  function draw() {
+    if (!batch) return;
+    byId("title").textContent = batch.title;
+    const now = Date.now() + offset;
+    const slot = Math.floor(now / SLOT_MILLIS);
+    let text = "";
+    if (batch.phase === "OPEN") {
+      const from = (slot - batch.startSlot) * CODE_LENGTH;
+      const current = from < 0 ? "" : batch.codes[purpose].substr(from, CODE_LENGTH);
+      if (current.length === CODE_LENGTH) text = `SCPD1:${batch.eventId}:${purpose}:${slot}:${current}`;
+    }
+    const action = purpose === "IN" ? "CHECK IN" : "CHECK OUT";
+    byId("what").textContent = batch.phase === "NOT_STARTED" ? "Event has not started"
+      : batch.phase === "ENDED" ? "Event has ended"
+      : text ? "Scan to " + action : "Waiting for the connection";
+    byId("left").textContent = text ? "Changes in " + Math.ceil((SLOT_MILLIS - (now % SLOT_MILLIS)) / 1000) + "s" : "";
+    if (text !== drawn) {
+      drawn = text;
+      if (text) {
+        const qr = qrcode(0, "M");
+        qr.addData(text);
+        qr.make();
+        byId("qr").innerHTML = qr.createSvgTag({ scalable: true });
+      } else {
+        byId("qr").innerHTML = "";
+      }
+    }
+  }
+
+  function choose(picked) {
+    purpose = picked;
+    byId("in").className = picked === "IN" ? "chosen" : "";
+    byId("out").className = picked === "OUT" ? "chosen" : "";
+    draw();
+  }
+
+  byId("enter").addEventListener("submit", (event) => {
+    event.preventDefault();
+    code = byId("code").value.trim().toUpperCase();
+    load();
+  });
+  byId("in").addEventListener("click", () => choose("IN"));
+  byId("out").addEventListener("click", () => choose("OUT"));
+  byId("full").addEventListener("click", () => document.documentElement.requestFullscreen());
+  setInterval(draw, 250);
+  setInterval(() => { if (batch) load(); }, 30000);
+</script>
+</body>
+</html>

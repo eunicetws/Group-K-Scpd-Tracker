@@ -212,7 +212,12 @@ private fun UserApp(
     LaunchedEffect(online, role, clubId) {
         val uid = AuthManager.currentUserId()
         if (online && uid != null) {
-            // Everyone's own profile, and for committee also the club's events
+            // The club being viewed goes first, so it is saved even if signal is lost soon after
+            val current = if (role == Role.COMMITTEE) clubId else null
+            if (current != null) {
+                OfflineCache.refresh(uid, current)
+            }
+            // Everyone's own profile
             OfflineCache.refresh(uid, null)
             // Every committee club, so switching still has its events without signal
             for ((_, clubId1) in OfflineCache.load(uid, null)?.committeeClubs ?: emptyList()) {
@@ -360,6 +365,24 @@ private fun CommitteeApp(
 
     // Offline, Scan Attendance opens the attendance page. Back, or coming online, returns to the committee pages
     var scanningOffline by remember { mutableStateOf(false) }
+
+    // In the committee pages the club's events are saved for offline by themselves: at once, and again whenever an
+    // event of the club changes, for example when it is approved
+    val scope = rememberCoroutineScope()
+    DisposableEffect(clubId, online) {
+        val uid = AuthManager.currentUserId()
+        var stopListening: () -> Unit = {}
+        if (online && uid != null && clubId != null) {
+            stopListening = ClubManager.listenToClubEvents(clubId) { _, error ->
+                if (error == null) {
+                    scope.launch { OfflineCache.refresh(uid, clubId) }
+                }
+            }
+        }
+        onDispose {
+            stopListening()
+        }
+    }
 
     // An approved event has its own footer, and asks for this one to be hidden while the event is open
     var footerHidden by remember { mutableStateOf(false) }

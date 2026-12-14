@@ -112,7 +112,9 @@ fun ProjectorPage(
     // False hides the button for the typed backup code
     showBackup: Boolean = true,
     // False without signal: only the code and the check-in and check-out buttons are shown
-    showQr: Boolean = true
+    showQr: Boolean = true,
+    // What goes under the buttons while online
+    below: @Composable () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -166,6 +168,11 @@ fun ProjectorPage(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PurposeButton("Check-in", purpose == Purpose.IN) { onPurposeChange(Purpose.IN) }
             PurposeButton("Check-out", purpose == Purpose.OUT) { onPurposeChange(Purpose.OUT) }
+        }
+
+        // Without signal the screen is only the code and the buttons
+        if (showQr) {
+            below()
         }
     }
 }

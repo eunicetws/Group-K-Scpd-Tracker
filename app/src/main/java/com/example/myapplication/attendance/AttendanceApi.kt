@@ -79,6 +79,17 @@ object AttendanceApi {
     }
 
     /**
+     * Makes a code that lets a laptop show the event's QR on the web page, without logging in there.
+     *
+     * @param eventId Id of the event.
+     * @return The code to type into the page.
+     * @throws Exception If the user is not committee of the club, the event has ended or there is no signal.
+     */
+    suspend fun createProjectorLink(eventId: String): String {
+        return call("createProjectorLink", mapOf("eventId" to eventId))["code"] as String
+    }
+
+    /**
      * Saves the public key of this phone as the one the user records attendance with.
      *
      * @param publicKey The key.
