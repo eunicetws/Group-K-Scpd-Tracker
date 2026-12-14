@@ -1,5 +1,6 @@
 package com.example.myapplication.ui.admin
 
+import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.Event
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,15 +24,17 @@ class AdminApprovalViewModelTest {
         var checks = 0
         val approved = mutableListOf<String>()
         val rejected = mutableListOf<Pair<String, String>>()
+        val comments = mutableListOf<String>()
         // when set, the call does not answer until the test calls it (simulates a slow network)
         var heldApprove: ((Boolean, String?) -> Unit)? = null
         var holdApprove = false
 
         fun vm() = AdminApprovalViewModel(
             checkAdminCall = { cb -> checks++; cb(admin, adminError) },
-            loadPendingCall = { cb -> loads++; cb(if (loadError == null) pending else emptyList(), loadError) },
-            approveCall = { id, cb ->
+            loadEventsCall = { cb -> loads++; cb(if (loadError == null) pending else emptyList(), loadError) },
+            approveCall = { id, comment, cb ->
                 approved += id
+                comments += comment
                 if (holdApprove) heldApprove = cb else cb(approveError == null, approveError)
             },
             rejectCall = { id, reason, cb -> rejected += id to reason; cb(rejectError == null, rejectError) }
@@ -85,12 +88,12 @@ class AdminApprovalViewModelTest {
         assertTrue(vm.ui.messageIsError)
     }
 
-    @Test fun approve_removesEventAndShowsMessage() {
+    @Test fun approve_movesEventToApprovedAndShowsMessage() {
         val f = Fake().apply { pending = listOf(ev("1"), ev("2")) }
         val vm = f.vm(); vm.start()
         vm.approve(ev("1"))
         assertEquals(listOf("1"), f.approved)
-        assertEquals(listOf("2"), vm.ui.events.map { it.id })
+        assertEquals(listOf(EventStatus.APPROVED, EventStatus.PENDING), vm.ui.events.map { it.status })
         assertEquals("Approved \"Event 1\"", vm.ui.message)
         assertFalse(vm.ui.messageIsError)
         assertNull(vm.ui.busyEventId)
@@ -117,70 +120,60 @@ class AdminApprovalViewModelTest {
         assertNull(vm.ui.busyEventId)
     }
 
-    @Test fun startReject_opensDialogWithEmptyReason() {
+    @Test fun approve_sendsTheTrimmedComment() {
         val f = Fake().apply { pending = listOf(ev("1")) }
         val vm = f.vm(); vm.start()
-        vm.startReject(ev("1"))
-        assertEquals("1", vm.ui.rejecting?.id)
+        vm.onReasonChange("  Well planned  ")
+        vm.approve(ev("1"))
+        assertEquals(listOf("Well planned"), f.comments)
+        assertEquals("Well planned", vm.ui.events.first().rejectionReason)
         assertEquals("", vm.ui.reason)
     }
 
-    @Test fun reject_withBlankReason_isBlockedAndNotSent() {
+    @Test fun reject_withBlankComment_isBlockedAndNotSent() {
         val f = Fake().apply { pending = listOf(ev("1")) }
         val vm = f.vm(); vm.start()
-        vm.startReject(ev("1"))
         vm.onReasonChange("   ")
-        vm.confirmReject()
+        vm.reject(ev("1"))
         assertTrue(f.rejected.isEmpty())
         assertNotNull(vm.ui.reasonError)
-        assertNotNull(vm.ui.rejecting)
     }
 
     @Test fun typingClearsReasonError() {
         val f = Fake().apply { pending = listOf(ev("1")) }
         val vm = f.vm(); vm.start()
-        vm.startReject(ev("1")); vm.confirmReject()
+        vm.reject(ev("1"))
         assertNotNull(vm.ui.reasonError)
         vm.onReasonChange("x")
         assertNull(vm.ui.reasonError)
     }
 
-    @Test fun reject_trimsReason_removesEvent_closesDialog() {
+    @Test fun reject_trimsComment_movesEventToDenied() {
         val f = Fake().apply { pending = listOf(ev("1"), ev("2")) }
         val vm = f.vm(); vm.start()
-        vm.startReject(ev("1"))
         vm.onReasonChange("  Venue clash  ")
-        vm.confirmReject()
+        vm.reject(ev("1"))
         assertEquals(listOf("1" to "Venue clash"), f.rejected)
-        assertEquals(listOf("2"), vm.ui.events.map { it.id })
-        assertNull(vm.ui.rejecting)
+        assertEquals(listOf(EventStatus.REJECTED, EventStatus.PENDING), vm.ui.events.map { it.status })
+        assertEquals("Venue clash", vm.ui.events.first().rejectionReason)
         assertEquals("Rejected \"Event 1\"", vm.ui.message)
     }
 
-    @Test fun rejectFailure_keepsDialogOpenWithError() {
+    @Test fun rejectFailure_keepsTheCommentAndShowsTheError() {
         val f = Fake().apply { pending = listOf(ev("1")); rejectError = "permission denied" }
         val vm = f.vm(); vm.start()
-        vm.startReject(ev("1")); vm.onReasonChange("No")
-        vm.confirmReject()
-        assertNotNull(vm.ui.rejecting)
-        assertEquals("permission denied", vm.ui.reasonError)
-        assertEquals(1, vm.ui.events.size)
+        vm.onReasonChange("No")
+        vm.reject(ev("1"))
+        assertEquals("permission denied", vm.ui.message)
         assertEquals("No", vm.ui.reason)
+        assertEquals(EventStatus.PENDING, vm.ui.events.first().status)
     }
 
-    @Test fun cancelReject_closesDialog() {
+    @Test fun openingAnEvent_emptiesTheComment() {
         val f = Fake().apply { pending = listOf(ev("1")) }
         val vm = f.vm(); vm.start()
-        vm.startReject(ev("1")); vm.onReasonChange("abc")
-        vm.cancelReject()
-        assertNull(vm.ui.rejecting)
+        vm.onReasonChange("abc")
+        vm.open()
         assertEquals("", vm.ui.reason)
-    }
-
-    @Test fun confirmReject_withNoDialog_doesNothing() {
-        val f = Fake()
-        val vm = f.vm(); vm.start()
-        vm.confirmReject()
-        assertTrue(f.rejected.isEmpty())
     }
 }

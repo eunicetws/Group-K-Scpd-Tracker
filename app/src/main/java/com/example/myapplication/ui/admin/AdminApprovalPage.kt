@@ -1,6 +1,21 @@
+/*
+ * The SCPD approval pages, for accounts with the ADMIN role: Pending Approval, Approved and Denied laid out like
+ * Discover, See all listing each event with when it was created, and an event's page, the same as the
+ * committee's, where the admin types a comment and approves or rejects.
+ * Used by MainActivity. The deciding is done by AdminApprovalViewModel.
+ */
 package com.example.myapplication.ui.admin
 
-import android.text.format.DateFormat
+import com.example.myapplication.ui.theme.boxColors
+import com.example.myapplication.ui.events.component.SectionDivider
+import com.example.myapplication.ui.events.component.DetailRow
+import com.example.myapplication.ui.events.club.ClubEventReadOnlyPage
+import com.example.myapplication.login.authentication.AuthManager
+import com.example.myapplication.events.properties.FileUpload
+import com.example.myapplication.events.ParticipantsManager
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,151 +24,307 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.myapplication.clubs.ClubManager
+import com.example.myapplication.clubs.properties.Club
+import com.example.myapplication.events.AdminEventManager
+import com.example.myapplication.events.EventManager
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.events.EventReview
-import java.util.Date
+import com.example.myapplication.events.properties.EventRules
+import com.example.myapplication.events.properties.EventStatus
+import com.example.myapplication.events.properties.PosterUpload
+import com.example.myapplication.ui.components.DelayedLoading
+import com.example.myapplication.ui.components.Header
+import com.example.myapplication.ui.events.component.EventRow
+import com.example.myapplication.ui.events.component.PillButton
+import com.example.myapplication.ui.events.component.SeeAllEventsPage
+import com.example.myapplication.ui.theme.BodyStyle
+import com.example.myapplication.ui.theme.ErrorStyle
+import com.example.myapplication.ui.theme.HintStyle
+import com.example.myapplication.ui.theme.White
 
-// Stateful wrapper: owns the ViewModel. Use this one in the app.
+// The three rows, each with the status it lists and what it says when empty
+private enum class ReviewSection(val title: String, val status: EventStatus, val empty: String) {
+    PENDING("Pending Approval", EventStatus.PENDING, "No events waiting for approval"),
+    APPROVED("Approved", EventStatus.APPROVED, "No approved events yet"),
+    DENIED("Denied", EventStatus.REJECTED, "No denied events")
+}
+
+/**
+ * Loads the events, clubs and posters, and shows the approval pages.
+ *
+ * @param onSignOut Called when Sign Out is tapped.
+ * @param vm Checks the user is an admin, loads the events and saves the decisions.
+ */
 @Composable
-fun AdminApprovalScreen(vm: AdminApprovalViewModel = viewModel()) {
-    LaunchedEffect(Unit) { vm.start() }
+fun AdminApprovalScreen(onSignOut: () -> Unit, vm: AdminApprovalViewModel = viewModel()) {
+    var clubs by remember { mutableStateOf<Map<String, Club>>(emptyMap()) }
+    var posters by remember { mutableStateOf<Map<String, PosterUpload>>(emptyMap()) }
+
+    LaunchedEffect(Unit) {
+        vm.start()
+        try {
+            clubs = ClubManager.getAllClubs()
+        } catch (e: Exception) {
+            print("Error: $e")
+        }
+    }
+    // New and changed events show by themselves, without Refresh
+    DisposableEffect(vm.ui.isAdmin) {
+        var stopListening: () -> Unit = {}
+        if (vm.ui.isAdmin) {
+            stopListening = AdminEventManager.listenForReviewEvents { events, error ->
+                if (error == null) {
+                    vm.show(events)
+                }
+            }
+        }
+        onDispose { stopListening() }
+    }
+    LaunchedEffect(vm.ui.events.map { it.id }) {
+        for ((id) in vm.ui.events) {
+            if (id !in posters) {
+                try {
+                    val poster = EventManager.getFirstPoster(id)
+                    if (poster != null) {
+                        posters = posters + (id to poster)
+                    }
+                } catch (e: Exception) {
+                    print("Error: $e")
+                }
+            }
+        }
+    }
+
     AdminApprovalPage(
         state = vm.ui,
+        clubs = clubs,
+        posters = posters,
         onRefresh = vm::refresh,
         onApprove = vm::approve,
-        onReject = vm::startReject,
+        onReject = vm::reject,
         onReasonChange = vm::onReasonChange,
-        onConfirmReject = vm::confirmReject,
-        onCancelReject = vm::cancelReject
+        onOpen = vm::open,
+        onSignOut = onSignOut
     )
 }
 
-// Stateless: only draws what it is given, so it is easy to preview and test.
+/**
+ * The approval pages as they look, with no Firebase.
+ *
+ * @param state The events and what is being done with them.
+ * @param clubs Every club by its id.
+ * @param posters Each event's first poster by the event id.
+ * @param onRefresh Loads the events again.
+ * @param onApprove Called with the event to approve.
+ * @param onReject Called with the event to reject.
+ * @param onReasonChange Called as the comment is typed.
+ * @param onOpen Called when an event is opened.
+ * @param onSignOut Called when Sign Out is tapped.
+ */
 @Composable
 fun AdminApprovalPage(
     state: AdminApprovalUiState,
+    clubs: Map<String, Club>,
+    posters: Map<String, PosterUpload>,
     onRefresh: () -> Unit,
     onApprove: (Event) -> Unit,
     onReject: (Event) -> Unit,
     onReasonChange: (String) -> Unit,
-    onConfirmReject: () -> Unit,
-    onCancelReject: () -> Unit
+    onOpen: () -> Unit,
+    onSignOut: () -> Unit
 ) {
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Event approvals", style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(8.dp))
+    var seeAll by remember { mutableStateOf<ReviewSection?>(null) }
+    var openedId by remember { mutableStateOf<String?>(null) }
+    // Looked up each time, so a decision shows on the open page straight away
+    val opened = state.events.firstOrNull { it.id == openedId }
+    val newestFirst = EventRules.sortByRecent(state.events, true)
+    val section = seeAll
+    val open: (Event) -> Unit = { picked ->
+        onOpen()
+        openedId = picked.id
+    }
 
-        when {
-            state.checking -> CircularProgressIndicator()
-
-            !state.isAdmin -> Text(
-                state.message ?: "This screen is only for admins.",
-                color = MaterialTheme.colorScheme.error
-            )
-
-            else -> {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("${state.events.size} waiting", Modifier.weight(1f))
-                    OutlinedButton(onClick = onRefresh, enabled = !state.loading) {
-                        Text(if (state.loading) "Loading..." else "Refresh")
+    if (opened != null) {
+        BackHandler { openedId = null }
+        ReviewEventPage(
+            event = opened,
+            club = clubs[opened.clubId],
+            state = state,
+            onBack = { openedId = null },
+            onReasonChange = onReasonChange,
+            onApprove = { onApprove(opened) },
+            onReject = { onReject(opened) }
+        )
+    } else if (section != null) {
+        BackHandler { seeAll = null }
+        SeeAllEventsPage(
+            title = section.title,
+            events = newestFirst,
+            filter = { event -> event.status == section.status },
+            clubs = clubs,
+            posters = posters,
+            joinedClubIds = emptySet(),
+            onBack = { seeAll = null },
+            onEventClick = open,
+            showCreated = true
+        )
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(White)
+        ) {
+            Header()
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 20.dp, top = 20.dp, bottom = 20.dp)
+            ) {
+                StateMessage(state)
+                if (!state.checking && state.isAdmin) {
+                    for (row in ReviewSection.entries) {
+                        EventRow(
+                            title = row.title,
+                            events = newestFirst,
+                            filter = { event -> event.status == row.status },
+                            clubs = clubs,
+                            posters = posters,
+                            emptyText = row.empty,
+                            onSeeAll = { seeAll = row },
+                            onEventClick = open
+                        )
+                        Spacer(Modifier.height(28.dp))
                     }
                 }
-                state.message?.let {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        it,
-                        color = if (state.messageIsError) MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.primary
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-
-                if (state.events.isEmpty() && !state.loading) {
-                    Text("No events are waiting for approval.")
-                } else {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(state.events, key = { it.id }) { event ->
-                            EventReviewCard(
-                                event = event,
-                                busy = state.busyEventId == event.id,
-                                anyBusy = state.busyEventId != null,
-                                onApprove = { onApprove(event) },
-                                onReject = { onReject(event) }
-                            )
-                        }
-                    }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
+                ) {
+                    PillButton(text = "Refresh", onClick = onRefresh, enabled = !state.loading)
+                    PillButton(text = "Sign Out", onClick = onSignOut)
                 }
             }
         }
     }
 
-    state.rejecting?.let { event ->
-        val busy = state.busyEventId != null
-        AlertDialog(
-            onDismissRequest = onCancelReject,
-            title = { Text("Reject \"${event.title}\"") },
-            text = {
-                OutlinedTextField(
-                    value = state.reason,
-                    onValueChange = onReasonChange,
-                    label = { Text("Reason (shown to the club)") },
-                    isError = state.reasonError != null,
-                    supportingText = {
-                        Text(state.reasonError ?: "${state.reason.length}/${EventReview.MAX_REASON_LENGTH}")
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            },
-            confirmButton = {
-                Button(onClick = onConfirmReject, enabled = !busy) { Text(if (busy) "Rejecting..." else "Reject") }
-            },
-            dismissButton = {
-                TextButton(onClick = onCancelReject, enabled = !busy) { Text("Cancel") }
-            }
-        )
-    }
+    DelayedLoading(isLoading = state.checking || state.loading)
 }
 
+// What happened last, in red if it went wrong
 @Composable
-private fun EventReviewCard(
+private fun StateMessage(state: AdminApprovalUiState) {
+    val message = state.message ?: return
+    Text(
+        message,
+        style = if (state.messageIsError) ErrorStyle else BodyStyle,
+        modifier = Modifier.padding(end = 20.dp, bottom = 12.dp)
+    )
+}
+
+// The committee's page of the event, with its posters and files. Only the comment can be edited; the name and email
+// are the admin's own
+@Composable
+private fun ReviewEventPage(
     event: Event,
-    busy: Boolean,
-    anyBusy: Boolean,
+    club: Club?,
+    state: AdminApprovalUiState,
+    onBack: () -> Unit,
+    onReasonChange: (String) -> Unit,
     onApprove: () -> Unit,
     onReject: () -> Unit
 ) {
-    fun fmt(ms: Long) = DateFormat.format("EEE d MMM yyyy, HH:mm", Date(ms)).toString()
+    val preview = LocalInspectionMode.current
+    var posters by remember(event.id) { mutableStateOf<List<PosterUpload>>(emptyList()) }
+    var files by remember(event.id) { mutableStateOf<List<FileUpload>>(emptyList()) }
+    var participants by remember(event.id) { mutableStateOf<Int?>(null) }
+    var adminName by remember { mutableStateOf("") }
+    var problem by remember(event.id) { mutableStateOf<String?>(null) }
+    val adminEmail = if (preview) "" else AuthManager.currentUser?.email.orEmpty()
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(event.title, style = MaterialTheme.typography.titleMedium)
-            Text("Club: ${event.clubId}")
-            Text("Venue: ${event.venue}")
-            Text("${fmt(event.startTime)}  to  ${fmt(event.endTime)}")
-            Text("Capacity ${event.capacity}  |  Points requested ${event.pointsRequested}")
-            if (event.description.isNotBlank()) Text(event.description)
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onApprove, enabled = !anyBusy) { Text(if (busy) "Working..." else "Approve") }
-                OutlinedButton(onClick = onReject, enabled = !anyBusy) { Text("Reject") }
+    LaunchedEffect(event.id) {
+        if (preview) {
+            return@LaunchedEffect
+        }
+        val uid = AuthManager.currentUserId()
+        if (uid != null) {
+            AuthManager.getUserDetails(uid) { details, _ -> adminName = details?.name.orEmpty() }
+        }
+        try {
+            posters = EventManager.getPosters(event.id)
+            files = EventManager.getFiles(event.id)
+            if (event.status == EventStatus.APPROVED) {
+                participants = ParticipantsManager.countAttended(event.id)
             }
+        } catch (e: Exception) {
+            print("Error: $e")
+            problem = e.message
         }
     }
+
+    ClubEventReadOnlyPage(
+        event = event,
+        posters = posters,
+        files = files,
+        club = club,
+        actualParticipants = participants,
+        message = problem,
+        onBack = onBack,
+        review = {
+            val pending = event.status == EventStatus.PENDING
+            val rejected = event.status == EventStatus.REJECTED
+            SectionDivider()
+            DetailRow("Comments", state.reasonError) {
+                if (pending) {
+                    OutlinedTextField(
+                        value = state.reason,
+                        onValueChange = onReasonChange,
+                        placeholder = { Text("Write your comments here", style = HintStyle) },
+                        colors = boxColors(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text(event.rejectionReason ?: "-", style = BodyStyle)
+                }
+            }
+            SectionDivider()
+            var reviewerLabel = "Approved By"
+            if (rejected) {
+                reviewerLabel = "Denied By"
+            }
+            // While waiting it is who is deciding now, afterwards who did
+            DetailRow(reviewerLabel, null) {
+                Text(if (pending) adminName else event.reviewedByName ?: "-", style = BodyStyle)
+            }
+            DetailRow("Email", null) {
+                Text(if (pending) adminEmail else event.reviewedByEmail ?: "-", style = BodyStyle)
+            }
+            Spacer(Modifier.height(16.dp))
+            StateMessage(state)
+            if (pending) {
+                val busy = state.busyEventId != null
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PillButton(text = if (busy) "Working…" else "Approve", onClick = onApprove, enabled = !busy)
+                    PillButton(text = "Reject", onClick = onReject, enabled = !busy)
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    )
 }

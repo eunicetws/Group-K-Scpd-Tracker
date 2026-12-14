@@ -1,5 +1,6 @@
 package com.example.myapplication.events
 
+import com.example.myapplication.events.properties.withSessionDates
 import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventStatus
 
@@ -37,10 +38,11 @@ object AdminEventManager {
             .addOnFailureListener { e -> result(false, e.message) }
     }
 
-    // Everything waiting for a decision, soonest event first.
-    fun getPendingEvents(result: (List<Event>, String?) -> Unit) {
+    // Everything waiting for a decision, and what was already approved or rejected.
+    fun getReviewEvents(result: (List<Event>, String?) -> Unit) {
+        val statuses = listOf(EventStatus.PENDING, EventStatus.APPROVED, EventStatus.REJECTED)
         db.collection(EVENTS)
-            .whereEqualTo("status", EventStatus.PENDING.name)
+            .whereIn("status", statuses.map { it.name })
             .get()
             .addOnSuccessListener { snapshot ->
                 val events = snapshot.documents.mapNotNull { toEvent(it) }.sortedBy { it.startTime }
@@ -49,8 +51,24 @@ object AdminEventManager {
             .addOnFailureListener { e -> result(emptyList(), e.message) }
     }
 
-    fun approveEvent(eventId: String, result: (Boolean, String?) -> Unit) {
-        decide(eventId, EventStatus.APPROVED, null, result)
+    // Keeps the list up to date while the approval pages are open, for example when a club submits an event.
+    // Returns a function that stops listening.
+    fun listenForReviewEvents(result: (List<Event>, String?) -> Unit): () -> Unit {
+        val statuses = listOf(EventStatus.PENDING, EventStatus.APPROVED, EventStatus.REJECTED)
+        val listener = db.collection(EVENTS)
+            .whereIn("status", statuses.map { it.name })
+            .addSnapshotListener { snapshot, e ->
+                if (snapshot == null) {
+                    result(emptyList(), e?.message)
+                } else {
+                    result(snapshot.documents.mapNotNull { toEvent(it) }.sortedBy { it.startTime }, null)
+                }
+            }
+        return { listener.remove() }
+    }
+
+    fun approveEvent(eventId: String, comment: String, result: (Boolean, String?) -> Unit) {
+        decide(eventId, EventStatus.APPROVED, comment.trim().ifEmpty { null }, result)
     }
 
     fun rejectEvent(eventId: String, reason: String, result: (Boolean, String?) -> Unit) {
@@ -76,8 +94,10 @@ object AdminEventManager {
             return
         }
 
+        val email = FirebaseAuth.getInstance().currentUser?.email.orEmpty()
         val ref = db.collection(EVENTS).document(eventId)
         db.runTransaction { tx ->
+            val name = tx.get(db.collection("users").document(reviewer)).getString("name").orEmpty()
             val snapshot = tx.get(ref)
             if (!snapshot.exists()) throw IllegalStateException("Event not found")
 
@@ -87,12 +107,15 @@ object AdminEventManager {
                 throw IllegalStateException("This event is already ${status.name.lowercase()}")
             }
 
-            val changes = hashMapOf<String, Any>(
+            val changes = hashMapOf(
                 "status" to newStatus.name,
                 "reviewedBy" to reviewer,
-                "reviewedAt" to FieldValue.serverTimestamp()
+                "reviewedByName" to name,
+                "reviewedByEmail" to email,
+                "reviewedAt" to FieldValue.serverTimestamp(),
+                // The comment the club sees, none takes away an old one
+                "rejectionReason" to (reason ?: FieldValue.delete())
             )
-            if (reason != null) changes["rejectionReason"] = reason
             tx.update(ref, changes)
             null
         }
@@ -101,5 +124,5 @@ object AdminEventManager {
     }
 
     private fun toEvent(doc: DocumentSnapshot): Event? =
-        doc.toObject(Event::class.java)?.copy(id = doc.id)
+        doc.toObject(Event::class.java)?.copy(id = doc.id)?.withSessionDates()
 }

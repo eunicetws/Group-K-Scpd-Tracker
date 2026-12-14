@@ -129,6 +129,10 @@ fun LoginPage(
                                         AuthManager.logOut()
                                         message = failure ?: if (adminLogin) "This account is not an admin" else "Use Admin login for this account"
                                     } else {
+                                        // Remembered so this phone knows to wait for the admin check
+                                        com.example.myapplication.login.session.SecureSessionStore.saveAdminHint(
+                                            if (allowed) AuthManager.currentUserId() else null
+                                        )
                                         onLoginSuccess(Role.STUDENT)
                                     }
                                 }

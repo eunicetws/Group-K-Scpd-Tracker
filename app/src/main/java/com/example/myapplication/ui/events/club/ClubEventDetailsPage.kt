@@ -206,7 +206,9 @@ fun ClubEventReadOnlyPage(
     onBack: () -> Unit = {},
     onEdit: () -> Unit = {},
     onResubmit: () -> Unit = {},
-    onCancelEvent: () -> Unit = {}
+    onCancelEvent: () -> Unit = {},
+    // Set on the admin's approval pages: it takes the place of the decision and of the committee's buttons
+    review: (@Composable () -> Unit)? = null
 ) {
     var posterIndex by remember { mutableIntStateOf(0) }
     var showFull by remember { mutableStateOf(false) }
@@ -253,7 +255,7 @@ fun ClubEventReadOnlyPage(
             )
 
             // Edit, for an event that can still be changed
-            if (EventRules.canEdit(event.status)) {
+            if (review == null && EventRules.canEdit(event.status)) {
                 Spacer(Modifier.height(12.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     PillButton(text = "Edit", onClick = onEdit)
@@ -320,7 +322,7 @@ fun ClubEventReadOnlyPage(
             }
 
             // The admin's decision
-            if (decided) {
+            if (decided && review == null) {
                 SectionDivider()
 
                 DetailRow("Comments", null) {
@@ -347,12 +349,15 @@ fun ClubEventReadOnlyPage(
                 Text(message, style = ErrorStyle, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
             }
-            if (EventRules.canResubmit(event.status)) {
+            if (review != null) {
+                review()
+            }
+            if (review == null && EventRules.canResubmit(event.status)) {
                 PillButton(text = "Resubmit", onClick = onResubmit)
                 Spacer(Modifier.height(12.dp))
             }
             // An event that is over can not be cancelled
-            if (EventRules.canCancelEvent(event, System.currentTimeMillis())) {
+            if (review == null && EventRules.canCancelEvent(event, System.currentTimeMillis())) {
                 RemoveButton(text = "Cancel event", onClick = { askToCancel = true })
             }
             Spacer(Modifier.height(24.dp))
