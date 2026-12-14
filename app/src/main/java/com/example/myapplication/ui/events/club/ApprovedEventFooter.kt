@@ -16,9 +16,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.example.myapplication.events.properties.Event
-import com.example.myapplication.ui.EventNavigationBar
-import com.example.myapplication.ui.EventTab
-import com.example.myapplication.ui.LocalHideCommitteeFooter
+import com.example.myapplication.ui.components.EventNavigationBar
+import com.example.myapplication.ui.components.EventTab
+import com.example.myapplication.ui.components.LocalHideCommitteeFooter
 import com.example.myapplication.ui.attendance.club.AttendanceTab
 
 /**

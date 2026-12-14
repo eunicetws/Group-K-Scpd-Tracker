@@ -1,6 +1,6 @@
 /*
- * The logged-in app and the logged-out app: the bottom bar, the page of each tab, and the pages opened on top of a tab.
- * Used by MainActivity once the login has been checked.
+ * The logged-in app and the logged-out app: the admin, student or committee app for each user, the bottom bar, the
+ * page of each tab, and the pages opened on top of a tab. Used by MainActivity once the login has been checked.
  */
 package com.example.myapplication.ui
 
@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
@@ -67,16 +70,38 @@ import com.example.myapplication.ui.theme.SectionTitleStyle
 import com.example.myapplication.ui.theme.White
 import com.example.myapplication.ui.user.Profile
 import com.example.myapplication.ui.user.ViewAsSection
+import com.example.myapplication.events.AdminEventManager
+import com.example.myapplication.login.session.SecureSessionStore
+import com.example.myapplication.ui.components.AppTab
+import com.example.myapplication.ui.components.CommitteeNavigationBar
+import com.example.myapplication.ui.components.CommitteeTab
+import com.example.myapplication.ui.components.LocalHideCommitteeFooter
+import com.example.myapplication.ui.components.NavigationBar
+import com.example.myapplication.ui.events.admin.AdminApprovalViewModel
+import com.example.myapplication.ui.components.AdminNavigationBar
+import com.example.myapplication.ui.components.AdminTab
+import com.example.myapplication.ui.components.Dropdown
+import com.example.myapplication.ui.components.Header
+import com.example.myapplication.ui.courses.admin.AddCourse
+import com.example.myapplication.ui.courses.admin.AddSchool
+import com.example.myapplication.ui.events.admin.AdminApprovalScreen
+import com.example.myapplication.ui.user.admin.AddUser
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 
 /**
- * The logged-in app: the student app or the committee app, chosen by the role. It also sets the reminders of the
- * events the student signed up for again, and shows each new reminder as a pop-up while the app is open.
+ * The logged-in app for every user: AdminApp for an admin, and the student or committee app for everyone else.
+ *
+ * Admin is not a session role: it is the role field on the user's document, set in the Firebase console and checked
+ * with AdminEventManager.isAdmin, so the session roles are not changed. Only an account already known to be an admin
+ * on this phone waits for the server. Everyone else goes straight to their app, so a slow or unreachable server never
+ * locks a student out; if the check then says they are an admin, the admin app replaces it.
  *
  * @param role The role the user is acting as, which decides the footer and the pages.
  * @param clubId The club the committee member is acting for, or null for a student.
  * @param startOnClubTab True to open the committee app on the Club tab, after switching to Committee.
- * @param onSignOut Called after the user signs out on the Profile page.
+ * @param onSignOut Called after the user signs out.
  * @param onRoleChange Called with the new role and club after View As switched them.
  */
 @Composable
@@ -86,6 +111,69 @@ fun MainApp(
     startOnClubTab: Boolean = false,
     onSignOut: () -> Unit = {},
     onRoleChange: (Role, String?) -> Unit = { _, _ -> }
+) {
+    val uid = AuthManager.currentUserId()
+    val online = rememberIsOnline()
+    var admin by remember(uid) { mutableStateOf(SecureSessionStore.wasAdmin(uid)) }
+    var verified by remember(uid) { mutableStateOf(false) }
+    var error by remember(uid) { mutableStateOf<String?>(null) }
+    var retry by remember(uid) { mutableIntStateOf(0) }
+
+    // Asks the server whether this user is an admin, again when the signal comes back or Retry is tapped
+    LaunchedEffect(uid, online, retry) {
+        error = null
+        if (online) {
+            val (allowed, failure) = suspendCancellableCoroutine { continuation ->
+                AdminEventManager.isAdmin { allowed, failure ->
+                    if (continuation.isActive) continuation.resume(allowed to failure)
+                }
+            }
+            if (failure == null) {
+                admin = allowed
+                verified = true
+                SecureSessionStore.saveAdminHint(if (allowed) uid else null)
+            } else {
+                error = failure
+            }
+        }
+    }
+
+    val signOut: () -> Unit = { AuthManager.logOut(); onSignOut() }
+    when {
+        !admin -> UserApp(role, clubId, startOnClubTab, onSignOut, onRoleChange)
+        // A new ViewModel for each account, so one admin never sees another's approval state
+        verified && online -> AdminApp(onSignOut = signOut, vm = remember(uid) { AdminApprovalViewModel() })
+        online && error == null -> Box(Modifier.fillMaxSize().systemBarsPadding()) { CircularProgressIndicator() }
+        else -> Column(
+            Modifier.fillMaxSize().systemBarsPadding().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Cannot verify access", style = MaterialTheme.typography.headlineSmall)
+            Text(error ?: "Connect to the internet to manage event requests.")
+            Button(onClick = { retry++ }, enabled = online) { Text("Retry") }
+            OutlinedButton(onClick = signOut) { Text("Sign out") }
+        }
+    }
+}
+
+/**
+ * The student app or the committee app, chosen by the role. It also sets the reminders of the events the student
+ * signed up for again, saves the pages shown offline, and shows each new reminder as a pop-up while the app is open.
+ * These only run here, so they never run for an admin.
+ *
+ * @param role The role the user is acting as, which decides the footer and the pages.
+ * @param clubId The club the committee member is acting for, or null for a student.
+ * @param startOnClubTab True to open the committee app on the Club tab, after switching to Committee.
+ * @param onSignOut Called after the user signs out on the Profile page.
+ * @param onRoleChange Called with the new role and club after View As switched them.
+ */
+@Composable
+private fun UserApp(
+    role: Role,
+    clubId: String?,
+    startOnClubTab: Boolean,
+    onSignOut: () -> Unit,
+    onRoleChange: (Role, String?) -> Unit
 ) {
     val online = rememberIsOnline()
     val context = LocalContext.current
@@ -120,8 +208,8 @@ fun MainApp(
             // Everyone's own profile, and for committee also the club's events
             OfflineCache.refresh(uid, null)
             // Every committee club, so switching still has its events without signal
-            for (membership in OfflineCache.load(uid, null)?.committeeClubs ?: emptyList()) {
-                OfflineCache.refresh(uid, membership.clubId)
+            for ((_, clubId1) in OfflineCache.load(uid, null)?.committeeClubs ?: emptyList()) {
+                OfflineCache.refresh(uid, clubId1)
             }
         }
     }
@@ -521,6 +609,90 @@ private fun CommitteeEventsTab(clubId: String?) {
 }
 
 /**
+ * The admin app: the admin footer and the page of the chosen tab.
+ *
+ * Event approval - Pending, approved and denied events, where the admin approves or rejects them.
+ * Clubs          - Every club and its page, the same list students see.
+ * Users          - Add a user, with the existing users listed below.
+ * Schools        - Add a school or a course, picked with the dropdown at the top.
+ *
+ * @param onSignOut Called when Sign Out is tapped on the Event approval tab.
+ * @param vm Checks the user is an admin, loads the events and saves the decisions.
+ */
+@Composable
+private fun AdminApp(onSignOut: () -> Unit, vm: AdminApprovalViewModel) {
+    var tab by rememberSaveable { mutableStateOf(AdminTab.Events) }
+
+    Scaffold(
+        bottomBar = { AdminNavigationBar(selected = tab, onSelect = { picked -> tab = picked }) },
+        //Header already handles the status bar, so don't add top padding here
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { padding ->
+        Box(Modifier.padding(padding).fillMaxSize()) {
+            when (tab) {
+                AdminTab.Events -> {
+                    AdminApprovalScreen(onSignOut = onSignOut, vm = vm)
+                }
+                AdminTab.Clubs -> {
+                    ClubsTab()
+                }
+                AdminTab.Users -> {
+                    AdminPage(title = "User Management") {
+                        AddUser(Modifier.weight(1f))
+                    }
+                }
+                AdminTab.Schools -> {
+                    SchoolsAndCoursesTab()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The Schools and Courses tab: a dropdown at the top picks Add School or Add Course.
+ */
+@Composable
+private fun SchoolsAndCoursesTab() {
+    val options = listOf("Schools", "Courses")
+    var picked by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+
+    AdminPage(title = "Schools and Courses") {
+        Dropdown(
+            selected = options[picked],
+            options = options,
+            onSelect = { index -> picked = index },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+        )
+        if (picked == 0) {
+            AddSchool(Modifier.weight(1f))
+        } else {
+            AddCourse(Modifier.weight(1f))
+        }
+    }
+}
+
+/**
+ * An admin page with the app's header and its title, so every admin tab looks like the rest of the app.
+ *
+ * @param title The page title shown in the header.
+ * @param content The page below the header.
+ */
+@Composable
+private fun AdminPage(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(White)
+    ) {
+        Header(title = title)
+        content()
+    }
+}
+
+/**
  * The app for someone who is not logged in: the student footer, where Scan Attendance works and every other tab asks
  * the user to log in. Without internet the other tabs show the offline page.
  *
@@ -698,11 +870,12 @@ private fun ProfileTab(
 }
 
 /**
- * The student Clubs tab: the list of every club, with clubs and events opened on top. It listens to the clubs while
+ * The Clubs tab: the list of every club, with clubs and events opened on top. It listens to the clubs while
  * open, and loads the clubs the user joined and the member counts again whenever the list is shown.
+ * Used by the student app and by the admin app.
  */
 @Composable
-private fun ClubsTab() {
+fun ClubsTab() {
     var clubs by remember { mutableStateOf<List<Club>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var pages by remember { mutableStateOf<List<OpenPage>>(emptyList()) }

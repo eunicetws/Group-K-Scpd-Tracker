@@ -1,33 +1,32 @@
 package com.example.myapplication.events.properties
 
-import com.example.myapplication.events.EventReview
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
 
-class EventReviewTest {
+@RunWith(AndroidJUnit4::class)
+class EventOptionsTest {
 
-    @Test fun pending_canBeDecided() = assertTrue(EventReview.canDecide(EventStatus.PENDING))
-    @Test fun approved_cannotBeDecidedAgain() = assertFalse(EventReview.canDecide(EventStatus.APPROVED))
-    @Test fun rejected_cannotBeDecidedAgain() = assertFalse(EventReview.canDecide(EventStatus.REJECTED))
-    @Test fun cancelled_cannotBeDecided() = assertFalse(EventReview.canDecide(EventStatus.CANCELLED))
+    // fromJson
 
-    @Test fun blankReason_isRejected() = assertNotNull(EventReview.validateRejectionReason(""))
-    @Test fun whitespaceReason_isRejected() = assertNotNull(EventReview.validateRejectionReason("   \n "))
-    @Test fun normalReason_isAccepted() = assertNull(EventReview.validateRejectionReason("Venue is not available"))
-
-    @Test fun reasonAtLimit_isAccepted() =
-        assertNull(EventReview.validateRejectionReason("a".repeat(EventReview.MAX_REASON_LENGTH)))
-
-    @Test fun reasonOverLimit_isRejected() =
-        assertEquals(
-            "Keep the reason under 300 characters",
-            EventReview.validateRejectionReason("a".repeat(EventReview.MAX_REASON_LENGTH + 1))
+    @Test
+    fun fromJson_readsTheThreeLists() {
+        val options = EventOptions.fromJson(
+            """{"venues":["Hall A"],"categories":["Sports","Arts"],"activityTypes":["Workshop"]}"""
         )
 
-    @Test fun paddingSpacesDoNotCountTowardsLimit() =
-        assertNull(EventReview.validateRejectionReason("  " + "a".repeat(EventReview.MAX_REASON_LENGTH) + "  "))
+        assertEquals(listOf("Hall A"), options.venues)
+        assertEquals(listOf("Sports", "Arts"), options.categories)
+        assertEquals(listOf("Workshop"), options.activityTypes)
+    }
+
+    @Test
+    fun fromJson_missingList_isEmpty() {
+        val options = EventOptions.fromJson("""{"venues":["Hall A"]}""")
+
+        assertTrue(options.categories.isEmpty())
+        assertTrue(options.activityTypes.isEmpty())
+    }
 }

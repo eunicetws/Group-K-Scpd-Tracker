@@ -2,9 +2,9 @@
  * The SCPD approval pages, for accounts with the ADMIN role: Pending Approval, Approved and Denied laid out like
  * Discover, See all listing each event with when it was created, and an event's page, the same as the
  * committee's, where the admin types a comment and approves or rejects.
- * Used by MainActivity. The deciding is done by AdminApprovalViewModel.
+ * Used by the Event approval tab of AdminApp. The deciding is done by AdminApprovalViewModel.
  */
-package com.example.myapplication.ui.admin
+package com.example.myapplication.ui.events.admin
 
 import com.example.myapplication.ui.theme.boxColors
 import com.example.myapplication.ui.events.component.SectionDivider
@@ -57,7 +57,17 @@ import com.example.myapplication.ui.theme.ErrorStyle
 import com.example.myapplication.ui.theme.HintStyle
 import com.example.myapplication.ui.theme.White
 
-// The three rows, each with the status it lists and what it says when empty
+/**
+ * The three rows of the approval page.
+ *
+ * PENDING  - Events waiting for a decision.
+ * APPROVED - Events already approved.
+ * DENIED   - Events already rejected.
+ *
+ * @property title The row's title.
+ * @property status The status of the events the row lists.
+ * @property empty What the row says when it has no events.
+ */
 private enum class ReviewSection(val title: String, val status: EventStatus, val empty: String) {
     PENDING("Pending Approval", EventStatus.PENDING, "No events waiting for approval"),
     APPROVED("Approved", EventStatus.APPROVED, "No approved events yet"),
@@ -227,7 +237,11 @@ fun AdminApprovalPage(
     DelayedLoading(isLoading = state.checking || state.loading)
 }
 
-// What happened last, in red if it went wrong
+/**
+ * What happened last, in red if it went wrong. Shows nothing when there is no message.
+ *
+ * @param state The approval pages' state, holding the message.
+ */
 @Composable
 private fun StateMessage(state: AdminApprovalUiState) {
     val message = state.message ?: return
@@ -238,8 +252,19 @@ private fun StateMessage(state: AdminApprovalUiState) {
     )
 }
 
-// The committee's page of the event, with its posters and files. Only the comment can be edited; the name and email
-// are the admin's own
+/**
+ * One event as the admin reviews it: the committee's page of the event with its posters and files, then the
+ * comment box, who reviewed it, and Approve and Reject while it is pending. Only the comment can be edited, the
+ * name and email are the admin's own.
+ *
+ * @param event The event.
+ * @param club The club that holds the event, or null if it is not known.
+ * @param state The approval pages' state, holding the comment and what is being saved.
+ * @param onBack Called when back is tapped.
+ * @param onReasonChange Called as the comment is typed.
+ * @param onApprove Called when Approve is tapped.
+ * @param onReject Called when Reject is tapped.
+ */
 @Composable
 private fun ReviewEventPage(
     event: Event,

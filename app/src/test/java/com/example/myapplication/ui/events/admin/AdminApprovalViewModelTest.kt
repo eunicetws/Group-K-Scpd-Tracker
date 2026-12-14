@@ -1,4 +1,4 @@
-package com.example.myapplication.ui.admin
+package com.example.myapplication.ui.events.admin
 
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.Event

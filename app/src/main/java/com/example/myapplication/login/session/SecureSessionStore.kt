@@ -18,9 +18,20 @@ object SecureSessionStore { // one shared store for the whole app
     private const val KEY_ROLE_WAITING = "role_waiting"
     private const val KEY_ADMIN_UID = "verified_admin_uid"
 
-    // Only a UI hint for offline routing; never grants admin permissions.
+    /**
+     * Checks whether this user was confirmed as an admin on this phone before. It is only a hint for choosing which
+     * app to show, and never gives admin rights: the server still checks every admin action.
+     *
+     * @param uid The logged-in user's id, or null if nobody is logged in.
+     * @return True if the saved admin is this user.
+     */
     fun wasAdmin(uid: String?): Boolean = uid != null && prefs?.getString(KEY_ADMIN_UID, null) == uid
 
+    /**
+     * Saves which user the server last confirmed as an admin, for wasAdmin.
+     *
+     * @param uid The admin's id, or null to forget the saved admin, for example when the user is not an admin.
+     */
     fun saveAdminHint(uid: String?) {
         prefs?.edit {
             if (uid == null) remove(KEY_ADMIN_UID) else putString(KEY_ADMIN_UID, uid)

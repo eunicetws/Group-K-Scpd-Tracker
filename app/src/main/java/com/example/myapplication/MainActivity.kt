@@ -19,7 +19,6 @@ import com.example.myapplication.login.session.SecureSessionStore
 import com.example.myapplication.notifications.PhoneNotifications
 import com.example.myapplication.ui.LoggedOutApp
 import com.example.myapplication.ui.MainApp
-import com.example.myapplication.ui.admin.RoleAwareApp
 import com.example.myapplication.ui.components.DelayedLoading
 import com.example.myapplication.ui.login.LoginPage
 import com.example.myapplication.ui.theme.MyApplicationTheme
@@ -62,7 +61,7 @@ class MainActivity : FragmentActivity() {
                     if (checking) {
                         DelayedLoading(isLoading = true)
                     } else if (loggedInRole != null) {
-                        RoleAwareApp(
+                        MainApp(
                             role = loggedInRole,
                             clubId = clubId,
                             startOnClubTab = openClubTab,

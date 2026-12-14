@@ -1,4 +1,4 @@
-package com.example.myapplication.ui.admin
+package com.example.myapplication.ui.courses.admin
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -82,7 +82,8 @@ fun AddCourse(modifier: Modifier = Modifier) {
         loadCourses(schoolCode)
     }
 
-    Scaffold(modifier = modifier.fillMaxSize()) { innerPadding ->
+    // The admin app's header and footer already leave room for the phone's bars
+    Scaffold(modifier = modifier.fillMaxSize(), contentWindowInsets = WindowInsets(0, 0, 0, 0)) { innerPadding ->
         Column(
             modifier = Modifier
                 .padding(innerPadding)
