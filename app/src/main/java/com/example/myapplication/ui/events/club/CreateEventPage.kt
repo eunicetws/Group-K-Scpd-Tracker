@@ -188,6 +188,7 @@ class CreateEventViewModel(
             EventField.CAPACITY -> form.copy(capacity = value)
             EventField.POINTS -> form.copy(points = value)
             EventField.TARGET_PARTICIPANTS -> form.copy(targetParticipants = value)
+            EventField.MINIMUM_MINUTES -> form.copy(minimumMinutes = value)
             EventField.CATEGORY -> form.copy(category = value)
             EventField.ACTIVITY_TYPE -> form.copy(activityType = value)
             EventField.EPF -> form
@@ -696,6 +697,16 @@ fun CreateEventPage(
                     placeholder = "40",
                     keyboardType = KeyboardType.Number,
                     isError = state.errors.containsKey(EventField.TARGET_PARTICIPANTS),
+                    textStyle = BodyStyle
+                )
+            }
+            ClubViewRow("Minimum Stay (minutes)", state.errors[EventField.MINIMUM_MINUTES]) {
+                UnderlineField(
+                    value = state.form.minimumMinutes,
+                    onValueChange = { newValue -> onChange(EventField.MINIMUM_MINUTES, newValue) },
+                    placeholder = EventRules.DEFAULT_MINIMUM_MINUTES.toString(),
+                    keyboardType = KeyboardType.Number,
+                    isError = state.errors.containsKey(EventField.MINIMUM_MINUTES),
                     textStyle = BodyStyle
                 )
             }

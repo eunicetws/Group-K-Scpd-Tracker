@@ -3,6 +3,8 @@
  * Used by mainApp for the committee Members page.
  */
 package com.example.myapplication.ui.club.committee
+import com.example.myapplication.ui.components.SmallPillButton
+import com.example.myapplication.ui.components.SwitchOption
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -605,44 +607,6 @@ fun ClubMembersPage(
                 TextButton(onClick = { askToRemove = null }) { Text("Keep") }
             }
         )
-    }
-}
-
-/**
- * A small rounded button as tall as the search box beside it, for Add and Remove.
- *
- * @param text The button's text.
- * @param onClick Called when tapped.
- */
-@Composable
-private fun SmallPillButton(text: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(containerColor = LightBlue, contentColor = Black),
-        elevation = null,
-        border = BorderStroke(1.dp, Navy),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-        modifier = Modifier.height(36.dp)
-    ) {
-        Text(text, style = SmallTitleStyle)
-    }
-}
-
-@Composable
-private fun SwitchOption(text: String, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
-    var background = White
-    if (isSelected) {
-        background = LightBlue
-    }
-    Box(
-        modifier = modifier
-            .background(background)
-            .clickable { onClick() }
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(text, style = SmallTitleStyle)
     }
 }
 

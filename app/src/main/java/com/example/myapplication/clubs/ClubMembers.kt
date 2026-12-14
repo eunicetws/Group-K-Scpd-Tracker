@@ -502,7 +502,7 @@ object MemberManager {
         if (error != null) {
             throw Exception(error)
         }
-        MembershipManager.passPresidency(clubId, fromUid, to.uid, newPosition.trim())
+        MembershipManager.replacePresident(clubId, fromUid, to.uid, newPosition.trim())
     }
 
     /**

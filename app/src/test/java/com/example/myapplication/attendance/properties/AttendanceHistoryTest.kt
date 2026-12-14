@@ -25,7 +25,7 @@ class AttendanceHistoryTest {
 
     @Test
     fun checkedInAndOut_isSuccess() {
-        val result = entries(listOf(participation("a", 100L, 200L)), emptyList(), day)
+        val result = entries(listOf(participation("a", 100L, 100L + 30 * 60_000L)), emptyList(), day)
         assertEquals(HistoryStatus.SUCCESS, result.single().status)
     }
 
@@ -33,7 +33,30 @@ class AttendanceHistoryTest {
     fun noCheckOutYet_isPendingUntilAttendanceCloses() {
         val checkedIn = listOf(participation("a", 100L))
         assertEquals(HistoryStatus.PENDING, entries(checkedIn, emptyList(), day).single().status)
-        assertEquals(HistoryStatus.FAILED, entries(checkedIn, emptyList(), 3 * day).single().status)
+        assertEquals(HistoryStatus.INCOMPLETE, entries(checkedIn, emptyList(), 3 * day).single().status)
+    }
+
+    @Test
+    fun stayShorterThanTheMinimum_isIncomplete() {
+        val participations = listOf(Participants("u1", "a", checkIn = Date(0L), checkOut = Date(19 * 60_000L)))
+        val short = AttendanceHistory.entries(participations, emptyList(), emptyMap(), day).single()
+        assertEquals(HistoryStatus.INCOMPLETE, short.status)
+        assertEquals("Stayed less than 20 minutes", short.reason)
+
+        // The club can ask for less
+        val allowed = AttendanceHistory
+            .entries(participations, emptyList(), emptyMap(), day, mapOf("a" to 10)).single()
+        assertEquals(HistoryStatus.SUCCESS, allowed.status)
+    }
+
+    @Test
+    fun invalidatedAttendance_isFailedWithTheReason() {
+        val participations = listOf(
+            Participants("u1", "a", checkIn = Date(0L), checkOut = Date(60 * 60_000L), invalidReason = "Left early")
+        )
+        val entry = AttendanceHistory.entries(participations, emptyList(), emptyMap(), day).single()
+        assertEquals(HistoryStatus.FAILED, entry.status)
+        assertEquals("Invalidated: Left early", entry.reason)
     }
 
     @Test

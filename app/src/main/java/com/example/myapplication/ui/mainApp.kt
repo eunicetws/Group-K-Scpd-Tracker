@@ -1043,7 +1043,7 @@ private fun ClubsTab() {
 
     //Listen to the active clubs while the Clubs tab is open, so a new, changed or deactivated club shows straight away
     DisposableEffect(Unit) {
-        val stopListening = ClubManager.listenToActiveClubs { loadedClubs, error ->
+        val stopListening = ClubManager.listenToClubs(activeOnly = true) { loadedClubs, error ->
             isLoading = false
             if (error == null) {
                 clubs = loadedClubs

@@ -43,6 +43,8 @@ data class EventSession(
  * @property pointsRequested Merit or activity points requested.
  * @property description Event description.
  * @property targetParticipants Expected number of participants.
+ * @property minimumMinutes How long a student has to stay, between check in and check out, to earn the points.
+ * Events saved before this field existed use the default.
  * @property capacity Maximum participant capacity.
  * @property bookedCount Current number of registrations.
  * @property views Number of event views.
@@ -73,6 +75,7 @@ data class Event(
 
     // Sign ups
     val targetParticipants: Int = 0,
+    val minimumMinutes: Int = EventRules.DEFAULT_MINIMUM_MINUTES,
     val capacity: Int = 0,
     val bookedCount: Int = 0,
 

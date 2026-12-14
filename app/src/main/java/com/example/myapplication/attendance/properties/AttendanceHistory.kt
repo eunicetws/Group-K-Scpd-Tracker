@@ -4,16 +4,18 @@
  */
 package com.example.myapplication.attendance.properties
 
+import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.Participants
 
 /**
  * How an event's attendance stands.
  *
- * PENDING - Waiting: a scan is still to be sent, or there is a check in and no check out yet.
- * SUCCESS - Checked in and checked out.
- * FAILED  - A scan was refused, or attendance closed without a check out.
+ * PENDING    - Waiting: a scan is still to be sent, or there is a check in and no check out yet.
+ * SUCCESS    - Checked in and checked out after staying long enough.
+ * INCOMPLETE - Attendance closed without a check out, or the stay was shorter than the club's minimum.
+ * FAILED     - A scan was refused, or an admin invalidated the attendance.
  */
-enum class HistoryStatus { PENDING, SUCCESS, FAILED }
+enum class HistoryStatus { PENDING, SUCCESS, INCOMPLETE, FAILED }
 
 /**
  * One event on the Attendance History page.
@@ -37,13 +39,15 @@ object AttendanceHistory {
      * @param scans The scans on the phone that are waiting or were refused.
      * @param endTimes When each event ends, by its id, where known.
      * @param now The current time, in milliseconds.
+     * @param minimumMinutes How long each event needs a student to stay, by its id, where known.
      * @return The entries. An event only signed up for, never scanned, has none.
      */
     fun entries(
         participations: List<Participants>,
         scans: List<SavedScan>,
         endTimes: Map<String, Long>,
-        now: Long
+        now: Long,
+        minimumMinutes: Map<String, Int> = emptyMap()
     ): List<HistoryEntry> {
         val attended = participations.filter { it.checkIn != null }.associateBy { it.eventId }
         val byEvent = scans.groupBy { it.record.eventId }
@@ -59,11 +63,20 @@ object AttendanceHistory {
             val end = endTimes[eventId]
             val closed = end != null && now > end + AttendanceRules.CLOSE_AFTER_MILLIS
 
+            val minimum = minimumMinutes[eventId] ?: EventRules.DEFAULT_MINIMUM_MINUTES
+            val checkIn = participation?.checkIn?.time
+            val checkOut = participation?.checkOut?.time
+            val tooShort = checkIn != null && checkOut != null && checkOut - checkIn < minimum * 60_000L
+            val invalidReason = participation?.invalidReason
+
             when {
+                invalidReason != null ->
+                    HistoryEntry(eventId, HistoryStatus.FAILED, "Invalidated: $invalidReason", latest)
+                tooShort -> HistoryEntry(eventId, HistoryStatus.INCOMPLETE, "Stayed less than $minimum minutes", latest)
                 participation?.isComplete == true -> HistoryEntry(eventId, HistoryStatus.SUCCESS, null, latest)
                 waiting -> HistoryEntry(eventId, HistoryStatus.PENDING, null, latest)
                 refused != null -> HistoryEntry(eventId, HistoryStatus.FAILED, refused.problem, latest)
-                closed -> HistoryEntry(eventId, HistoryStatus.FAILED, "No check out was recorded", latest)
+                closed -> HistoryEntry(eventId, HistoryStatus.INCOMPLETE, "No check out was recorded", latest)
                 else -> HistoryEntry(eventId, HistoryStatus.PENDING, null, latest)
             }
         }.sortedByDescending { it.time }

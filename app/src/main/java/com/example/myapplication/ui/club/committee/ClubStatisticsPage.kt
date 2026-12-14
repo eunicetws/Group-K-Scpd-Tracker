@@ -398,9 +398,9 @@ fun ClubStatisticsPageFirebase(clubId: String?, modifier: Modifier = Modifier) {
         try {
             events = EventManager.getClubEvents(clubId)
             val eventIds = mutableListOf<String>()
-            for ((id, _, _, _, _, _, _, _, _, _, _, _, _, _, _, status) in events) {
-                if (status == EventStatus.APPROVED) {
-                    eventIds.add(id)
+            for (event in events) {
+                if (event.status == EventStatus.APPROVED) {
+                    eventIds.add(event.id)
                 }
             }
             participants = ParticipantsManager.getEventParticipants(eventIds)

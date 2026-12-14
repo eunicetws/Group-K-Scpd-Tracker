@@ -48,6 +48,7 @@ import com.example.myapplication.events.properties.EventRules
 import com.example.myapplication.events.properties.EventStatus
 import com.example.myapplication.events.properties.PosterUpload
 import com.example.myapplication.ui.components.DelayedLoading
+import com.example.myapplication.ui.attendance.admin.AdminAttendancePage
 import com.example.myapplication.ui.components.Header
 import com.example.myapplication.ui.events.component.EventRow
 import com.example.myapplication.ui.events.component.PillButton
@@ -160,6 +161,8 @@ fun AdminApprovalPage(
 ) {
     var seeAll by remember { mutableStateOf<ReviewSection?>(null) }
     var openedId by remember { mutableStateOf<String?>(null) }
+    // True while the opened event's attendance is shown on top of it
+    var showAttendance by remember { mutableStateOf(false) }
     // Looked up each time, so a decision shows on the open page straight away
     val opened = state.events.firstOrNull { it.id == openedId }
     val newestFirst = EventRules.sortByRecent(state.events, true)
@@ -169,7 +172,9 @@ fun AdminApprovalPage(
         openedId = picked.id
     }
 
-    if (opened != null) {
+    if (opened != null && showAttendance) {
+        AdminAttendancePage(eventId = opened.id, title = opened.title, onBack = { showAttendance = false })
+    } else if (opened != null) {
         BackHandler { openedId = null }
         ReviewEventPage(
             event = opened,
@@ -178,7 +183,8 @@ fun AdminApprovalPage(
             onBack = { openedId = null },
             onReasonChange = onReasonChange,
             onApprove = { onApprove(opened) },
-            onReject = { onReject(opened) }
+            onReject = { onReject(opened) },
+            onAttendance = { showAttendance = true }
         )
     } else if (section != null) {
         BackHandler { seeAll = null }
@@ -264,6 +270,7 @@ private fun StateMessage(state: AdminApprovalUiState) {
  * @param onReasonChange Called as the comment is typed.
  * @param onApprove Called when Approve is tapped.
  * @param onReject Called when Reject is tapped.
+ * @param onAttendance Called when Attendance and points is tapped, shown for an approved event.
  */
 @Composable
 private fun ReviewEventPage(
@@ -273,7 +280,8 @@ private fun ReviewEventPage(
     onBack: () -> Unit,
     onReasonChange: (String) -> Unit,
     onApprove: () -> Unit,
-    onReject: () -> Unit
+    onReject: () -> Unit,
+    onAttendance: () -> Unit
 ) {
     val preview = LocalInspectionMode.current
     var posters by remember(event.id) { mutableStateOf<List<PosterUpload>>(emptyList()) }
@@ -348,6 +356,10 @@ private fun ReviewEventPage(
                     PillButton(text = if (busy) "Working…" else "Approve", onClick = onApprove, enabled = !busy)
                     PillButton(text = "Reject", onClick = onReject, enabled = !busy)
                 }
+                Spacer(Modifier.height(12.dp))
+            }
+            if (event.status == EventStatus.APPROVED) {
+                PillButton(text = "Attendance and points", onClick = onAttendance)
                 Spacer(Modifier.height(12.dp))
             }
         }

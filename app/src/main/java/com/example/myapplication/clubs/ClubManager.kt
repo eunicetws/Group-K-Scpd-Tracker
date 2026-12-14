@@ -26,52 +26,34 @@ object ClubManager {
         get() = FirebaseFirestore.getInstance()
 
     /**
-     * Listens to the active clubs only, for the students' clubs list, so a club the admin makes inactive
-     * disappears from it straight away. A club counts as active only when its isActive field is true.
-     * They are sorted by name here rather than by Firestore, which would need an extra index for the filter.
+     * Listens to the clubs, so a list updates when a club changes.
      *
-     * @param onChange Called with the active clubs sorted by name and null, or an empty list and the error message.
-     * @return A function that stops listening, call it when the page is closed.
-     */
-    fun listenToActiveClubs(onChange: (List<Club>, String?) -> Unit): () -> Unit {
-        val listener = db.collection(CLUBS)
-            .whereEqualTo("isActive", true)
-            .addSnapshotListener { snapshot, e ->
-                if (e != null) {
-                    print("Error: $e")
-                    onChange(emptyList(), e.message)
-                    return@addSnapshotListener
-                }
-                var clubs = emptyList<Club>()
-                if (snapshot != null) {
-                    clubs = Filter.sortByText(snapshot.toObjects(Club::class.java), true) { club -> club.name }
-                }
-                onChange(clubs, null)
-            }
-        return { listener.remove() }
-    }
-
-    /**
-     * Listens to every club, so the clubs list updates when a club changes.
+     * With activeOnly, for the students' clubs list, only clubs whose isActive field is true are given, so a club
+     * the admin makes inactive disappears straight away. Those are sorted by name here rather than by Firestore,
+     * which would need an extra index for the filter.
      *
+     * @param activeOnly True to leave inactive clubs out.
      * @param onChange Called with the clubs sorted by name and null, or an empty list and the error message.
      * @return A function that stops listening, call it when the page is closed.
      */
-    fun listenToClubs(onChange: (List<Club>, String?) -> Unit): () -> Unit {
-        val listener = db.collection(CLUBS)
-            .orderBy("name")
-            .addSnapshotListener { snapshot, e ->
-                if (e != null) {
-                    print("Error: $e")
-                    onChange(emptyList(), e.message)
-                    return@addSnapshotListener
-                }
-                var clubs = emptyList<Club>()
-                if (snapshot != null) {
-                    clubs = snapshot.toObjects(Club::class.java)
-                }
-                onChange(clubs, null)
+    fun listenToClubs(activeOnly: Boolean = false, onChange: (List<Club>, String?) -> Unit): () -> Unit {
+        val query = if (activeOnly) {
+            db.collection(CLUBS).whereEqualTo("isActive", true)
+        } else {
+            db.collection(CLUBS).orderBy("name")
+        }
+        val listener = query.addSnapshotListener { snapshot, e ->
+            if (e != null) {
+                print("Error: $e")
+                onChange(emptyList(), e.message)
+                return@addSnapshotListener
             }
+            var clubs = snapshot?.toObjects(Club::class.java) ?: emptyList()
+            if (activeOnly) {
+                clubs = Filter.sortByText(clubs, true) { club -> club.name }
+            }
+            onChange(clubs, null)
+        }
         return { listener.remove() }
     }
 

@@ -4,6 +4,9 @@
  */
 package com.example.myapplication.attendance
 
+import com.example.myapplication.events.properties.Participants
+import com.example.myapplication.events.properties.EventRules
+import com.example.myapplication.attendance.properties.AttendanceRules
 import android.content.Context
 import android.net.ConnectivityManager
 import android.util.Base64
@@ -100,22 +103,33 @@ object ScanManager {
     suspend fun alreadySigned(uid: String?, eventId: String, purpose: Purpose, online: Boolean): String? {
         val message = "You have already signed " + (if (purpose == Purpose.IN) "in" else "out") + " for this event"
         val waiting = ScanQueue.load(uid ?: ScanQueue.SIGNED_OUT)
-            .any { it.problem == null && it.record.eventId == eventId && it.record.purpose == purpose }
-        if (waiting) {
-            return message
+            .filter { it.problem == null && it.record.eventId == eventId }
+        var participation: Participants? = null
+        var minimum: Int? = null
+        if (uid != null && online) {
+            try {
+                participation = withTimeoutOrNull(3000) {
+                    ParticipantsManager.getSignUps(uid).firstOrNull { it.eventId == eventId }
+                }
+                minimum = withTimeoutOrNull(3000) {
+                    EventManager.getEventsByIds(listOf(eventId)).firstOrNull()?.minimumMinutes
+                }
+            } catch (e: Exception) {
+                // The server checks again when the scan is sent
+                print("Error: $e")
+            }
         }
-        if (uid == null || !online) {
-            return null
+        if (minimum == null && uid != null) {
+            minimum = OfflineCache.load(uid, null)?.events?.firstOrNull { it.id == eventId }?.minimumMinutes
         }
-        val participation = try {
-            withTimeoutOrNull(3000) { ParticipantsManager.getSignUps(uid).firstOrNull { it.eventId == eventId } }
-        } catch (e: Exception) {
-            // The server checks again when the scan is sent
-            print("Error: $e")
-            null
-        }
-        val time = if (purpose == Purpose.IN) participation?.checkIn else participation?.checkOut
-        return if (time == null) null else message
+        val checkIns = waiting.filter { it.record.purpose == Purpose.IN }.map { it.scanWall } +
+            listOfNotNull(participation?.checkIn?.time)
+        val checkOuts = waiting.filter { it.record.purpose == Purpose.OUT }.map { it.scanWall } +
+            listOfNotNull(participation?.checkOut?.time)
+        val done = AttendanceRules.alreadyScanned(
+            purpose, checkIns, checkOuts, minimum ?: EventRules.DEFAULT_MINIMUM_MINUTES
+        )
+        return if (done) message else null
     }
 
     /**

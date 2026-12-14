@@ -457,7 +457,7 @@ object ParticipantsManager {
         if (checkOutTimestamp != null) {
             checkOut = checkOutTimestamp.toDate()
         }
-        return Participants(uid, eventId, registeredAt, attended, checkIn, checkOut)
+        return Participants(uid, eventId, registeredAt, attended, checkIn, checkOut, doc.getString("invalidReason"))
     }
 
 

@@ -34,29 +34,7 @@ fun NavigationBar(
     onSelect: (AppTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Navy)
-            .navigationBarsPadding()   // keeps it above the phone's naviagtion bar
-            .height(64.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        for (tab in AppTab.entries) {
-            var iconSize = 32.dp
-            if (tab == AppTab.Scan) {
-                iconSize = 26.dp
-            }
-            TabButton(
-                label = tab.label,
-                icon = tab.icon,
-                iconSize = iconSize,
-                isSelected = tab == selected,
-                onClick = { onSelect(tab) }
-            )
-        }
-    }
+    TabBar(AppTab.entries, selected, onSelect, modifier, { it.label }, { it.icon }, smallTab = AppTab.Scan)
 }
 
 //The 5 tabs a committee member sees: events, calendar, committee and members, statistics and club
@@ -75,25 +53,7 @@ fun CommitteeNavigationBar(
     onSelect: (CommitteeTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Navy)
-            .navigationBarsPadding()
-            .height(64.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        for (tab in CommitteeTab.entries) {
-            TabButton(
-                label = tab.label,
-                icon = tab.icon,
-                iconSize = 32.dp,
-                isSelected = tab == selected,
-                onClick = { onSelect(tab) }
-            )
-        }
-    }
+    TabBar(CommitteeTab.entries, selected, onSelect, modifier, { it.label }, { it.icon })
 }
 
 //The 4 tabs of an approved event: its details, attendance, sign-ups and participants, and statistics
@@ -111,29 +71,7 @@ fun EventNavigationBar(
     onSelect: (EventTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Navy)
-            .navigationBarsPadding()
-            .height(64.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        for (tab in EventTab.entries) {
-            var iconSize = 32.dp
-            if (tab == EventTab.Attendance) {
-                iconSize = 26.dp
-            }
-            TabButton(
-                label = tab.label,
-                icon = tab.icon,
-                iconSize = iconSize,
-                isSelected = tab == selected,
-                onClick = { onSelect(tab) }
-            )
-        }
-    }
+    TabBar(EventTab.entries, selected, onSelect, modifier, { it.label }, { it.icon }, smallTab = EventTab.Attendance)
 }
 
 //The 4 tabs an admin sees: event approval, clubs, user management, and schools and courses
@@ -151,25 +89,7 @@ fun AdminNavigationBar(
     onSelect: (AdminTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Navy)
-            .navigationBarsPadding()
-            .height(64.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceEvenly
-    ) {
-        for (tab in AdminTab.entries) {
-            TabButton(
-                label = tab.label,
-                icon = tab.icon,
-                iconSize = 32.dp,
-                isSelected = tab == selected,
-                onClick = { onSelect(tab) }
-            )
-        }
-    }
+    TabBar(AdminTab.entries, selected, onSelect, modifier, { it.label }, { it.icon })
 }
 
 /**
@@ -177,6 +97,48 @@ fun AdminNavigationBar(
  * true when the page appears and false when it goes, and does nothing where there is no committee bar.
  */
 val LocalHideCommitteeFooter = staticCompositionLocalOf<(Boolean) -> Unit> { { } }
+
+/**
+ * The navy bar shared by every bottom bar: one button for each tab.
+ *
+ * @param tabs The tabs, in order.
+ * @param selected The tab that is shown.
+ * @param onSelect Called with the tab that was tapped.
+ * @param modifier Modifier for the bar.
+ * @param label Gets a tab's name, read out by screen readers.
+ * @param icon Gets a tab's icon.
+ * @param smallTab The tab whose icon is drawn smaller because it looks bigger than the others, or null.
+ */
+@Composable
+private fun <T> TabBar(
+    tabs: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier,
+    label: (T) -> String,
+    icon: (T) -> Int,
+    smallTab: T? = null
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(Navy)
+            .navigationBarsPadding()   // keeps it above the phone's navigation bar
+            .height(64.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceEvenly
+    ) {
+        for (tab in tabs) {
+            TabButton(
+                label = label(tab),
+                icon = icon(tab),
+                iconSize = if (tab == smallTab) 26.dp else 32.dp,
+                isSelected = tab == selected,
+                onClick = { onSelect(tab) }
+            )
+        }
+    }
+}
 
 @Composable
 private fun TabButton(label: String, icon: Int, iconSize: Dp, isSelected: Boolean, onClick: () -> Unit) {
