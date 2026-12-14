@@ -8,6 +8,7 @@ import com.example.myapplication.events.properties.Event
 import com.example.myapplication.events.properties.EventStatus
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
+import com.example.myapplication.login.authentication.AuthManager
 
 /**
  * Everything about clubs that talks to Firebase: reading the clubs, listening for changes and saving
@@ -175,6 +176,11 @@ object ClubManager {
         val error = ClubRules.detailsError(description, logoUrl)
         if (error != null) {
             throw Exception(error)
+        }
+        // Only the club's president may change the details, even if another page reaches this function
+        val uid = AuthManager.currentUserId()
+        if (uid == null || !MembershipManager.isPresidentOf(uid, clubId)) {
+            throw Exception("Only the president can edit the club details")
         }
         val changes = hashMapOf<String, Any>(
             "description" to description.trim(),

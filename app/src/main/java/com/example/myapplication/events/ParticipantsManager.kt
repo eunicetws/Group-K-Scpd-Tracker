@@ -22,6 +22,8 @@ import java.util.Date
 import java.util.TimeZone
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+import com.example.myapplication.events.properties.EventClash
+import com.example.myapplication.events.properties.EventStatus
 
 /**
  * Reads and writes the participants collection, which holds who signed up for and attended each event.
@@ -202,6 +204,17 @@ object ParticipantsManager {
      * @throws Exception If the Firestore transaction fails.
      */
     suspend fun signUp(eventId: String, uid: String) {
+        // Stop a student booking two events that overlap in time. Cancelled and rejected events do not count.
+        val wanted = EventManager.getEventsByIds(listOf(eventId)).firstOrNull()
+        if (wanted != null) {
+            val otherIds = getSignUps(uid).map { it.eventId }.filter { it != eventId }
+            val booked = EventManager.getEventsByIds(otherIds).filter { it.status == EventStatus.APPROVED }
+            val clash = EventClash.findClash(wanted, booked)
+            if (clash != null) {
+                throw IllegalStateException("This event clashes with \"" + clash.title + "\", which you already signed up for")
+            }
+        }
+
         val eventRef = db.collection("events").document(eventId)
         val participationRef = db.collection(PARTICIPANTS).document(participationId(eventId, uid))
 
