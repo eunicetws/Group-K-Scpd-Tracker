@@ -33,7 +33,4 @@ Although the application implements most of its intended functionality, several 
 
 **From the proposal:**
 
-- **S11 – Minimum duration:** Enforce a 20-minute minimum stay before awarding points.
 - **S12 – Point history:** Show why previously awarded points were removed.
-- **A2 – Point invalidation:** Administrators should be able to invalidate attendance and remove unearned points.
-- **A4 – Suspicious attendance:** Flag suspicious attendance patterns for administrator review.
