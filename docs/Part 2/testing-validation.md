@@ -1,8 +1,10 @@
-# Testing and Validation
+## Testing and Validation
 
 To ensure consistency throughout development, the team followed a common testing and validation workflow across the different application components. Each feature was developed and tested individually before being integrated into the main application. A combination of unit testing, integration testing, and user interface testing was used to evaluate the application's functionality, reliability, and usability.
 
-## Unit Testing
+---
+
+### Unit Testing
 
 Unit testing was used to evaluate individual components of the application independently. By separating business logic from the user interface and database operations, developers were able to test specific functions without requiring the entire application to run.
 
@@ -10,7 +12,9 @@ These tests focused on areas such as event input validation, event status transi
 
 For the administrator functionality, unit tests were developed for `EventReview` and `AdminApprovalViewModel` to evaluate event review logic, approval and rejection operations, and the handling of application state. This helped identify potential issues within individual components before they were integrated into the main application.
 
-## Integration Testing
+---
+
+### Integration Testing
 
 Integration testing focused on evaluating how different application components interact with one another and with Firebase services. Unlike unit testing, which evaluates individual functions, integration testing considers complete workflows involving multiple components.
 
@@ -20,7 +24,9 @@ Other workflows included user authentication, role switching, event registration
 
 Following integration, features were tested again to identify potential errors introduced by changes made to other components.
 
-## User Interface Testing
+---
+
+### User Interface Testing
 
 Android instrumented tests and manual UI testing were used to evaluate application behaviour within the Android environment. These tests focused on user interactions such as button presses, navigation, form submissions, input validation, and the display of application states.
 
@@ -28,7 +34,9 @@ Manual UI testing was particularly useful for evaluating the different interface
 
 Additional attention was given to the consistency of reusable interface components, including navigation bars, buttons, error messages, and loading indicators. This was intended to provide a consistent user experience throughout the application.
 
-## Admin Event Approval Validation
+---
+
+### Admin Event Approval Validation
 
 The administrator functionality followed the same testing and validation workflow as the other application components.
 
@@ -38,13 +46,15 @@ Role-based navigation was considered during testing to evaluate whether administ
 
 Together, these testing strategies provided a structured approach to identifying functional errors, evaluating interactions between components, and improving the overall reliability of the application.
 
-## User Testing and Feedback
+---
+
+### User Testing and Feedback
 
 In addition to technical testing, user validation was conducted to assess the application's usability and practicality from the perspective of its intended users.
 
 The **s-CPD Tracker** was evaluated by six participants: three with no prior experience using the university's s-CPD system and three existing users. This allowed the application to be assessed by both first-time users and individuals familiar with the current process.
 
-### Testing Procedure
+**Testing Procedure**
 
 Each participant used the application on a Pixel 2 emulator or test device, with a test account providing access to both student and committee interfaces. Participants were encouraged to think aloud while completing tasks independently, with assistance provided only when necessary.
 
@@ -54,7 +64,7 @@ The testing covered the following tasks:
 
 After completing the tasks, participants provided feedback on usability and functionality. Existing s-CPD users were also asked to compare the application with the current process.
 
-### User Testing Results
+**User Testing Results**
 
 | Tester | Background | Positive Feedback | Suggested Improvements |
 | :--- | :--- | :--- | :--- |
@@ -65,7 +75,9 @@ After completing the tasks, participants provided feedback on usability and func
 | **T5** | Existing s-CPD user | Appreciated having a single platform for tracking co-curricular activities and participation records. | Provide individual event point breakdowns and a progress indicator for remaining points. |
 | **T6** | Existing s-CPD user | Found the application visually appealing and event registration easier than the current process. | Improve the visibility of event details below the calendar and the arrangement of statistics chart labels. |
 
-## Future Improvements
+---
+
+### Future Improvements
 
 No changes were made following the user evaluation. However, the feedback identified several areas for future development.
 
@@ -78,9 +90,11 @@ No changes were made following the user evaluation. However, the feedback identi
 | **Upcoming Events** | Provide a clearer overview of upcoming events and make existing reminders more noticeable. | T4 |
 | **Points Tracking** | Display individual event point breakdowns and a progress indicator. | T5 |
 
-> **Note:** Additionally, Point History (`S12`) remains incomplete, as the application does not provide a detailed explanation of why previously awarded points may have been removed.
+Additionally, Point History (`S12`) remains incomplete, as the application does not provide a detailed explanation of why previously awarded points may have been removed.
 
-## Limitations of Testing
+---
+
+### Limitations of Testing
 
 Further testing with more participants, standardised usability assessments, and realistic event conditions would provide a more comprehensive evaluation of the s-CPD Tracker.
 
