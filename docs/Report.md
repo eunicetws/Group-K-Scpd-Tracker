@@ -2,14 +2,13 @@
 
 ## 1. Introduction
 
-The Student Co-Curricular Points and Development (s-CPD) scheme at the University of Nottingham Malaysia encourages students to participate in activities beyond their academic studies, providing opportunities to develop leadership, teamwork, communication and professional skills. However, managing co-curricular activities can be challenging for both students and event organisers. Students may experience difficulties discovering upcoming events, keeping track of their registrations and monitoring their participation, while organisers may face challenges managing event information, attendance records and administrative responsibilities. Traditional methods of managing these activities can also be time-consuming and prone to human error.
+The Student Co-Curricular Points and Development (s-CPD) scheme at the University of Nottingham Malaysia encourages students to develop skills such as leadership, teamwork and communication through extracurricular activities. However, managing events, registrations and attendance can be time-consuming for students and organisers, while traditional record-keeping methods may lead to delays and human error.
 
-To address these challenges, our team developed the s-CPD Tracker, an Android mobile application designed to centralise and simplify the management of co-curricular activities. The application supports three main user groups: students, club committee members and administrators. Students can discover and register for events, explore university clubs and manage their registered activities through a personal calendar. Committee members can create and manage events, monitor student participation and analyse event statistics. Meanwhile, administrators can manage user accounts, schools and courses within the system.
+To address these challenges, our team developed the s-CPD Tracker, an Android application that centralises co-curricular activity management. Students can discover and register for events, explore clubs and track their activities through a personal calendar. Committee members can manage events, monitor attendance and view statistics, while administrators can manage user accounts, schools and courses.
 
-The application was developed using Kotlin and the Android SDK, with Jetpack Compose providing the user interface and Firebase supporting authentication and database management. Throughout the development process, emphasis was placed on usability, security, maintainability and reliability. Reusable UI components and a consistent visual design were adopted to provide a more intuitive user experience, while automated testing and preliminary usability evaluations were used to assess application functionality and identify areas for improvement.
+The application was developed using Kotlin and Jetpack Compose, with Firebase supporting authentication and database management. The project focuses on usability, security and reliability through a consistent interface, reusable components and attendance verification mechanisms.
 
-The primary objective of this project is to provide a convenient and accessible platform that encourages student engagement while reducing the administrative workload associated with co-curricular activities. By integrating multiple functionalities into a single mobile application, the s-CPD Tracker aims to improve communication between students and event organisers and support a more organised approach to co-curricular development.
-
+Overall, the s-CPD Tracker aims to improve the management of co-curricular activities, simplify administrative tasks and provide students with a more convenient way to participate in and monitor their development.
 
 ## 2. Delivered Scope
 
@@ -23,33 +22,28 @@ This section describes the technical design and implementation of the s-**CPD** 
 
 - [Technical Design and Implementation](Part%202/technical-design.md)
 
-## 4. Testing and Validation
+## 4. Testing and Validation and User Feedback
 
-This section talks about the testing and validation conducted to evaluate the functionality, reliability and usability of the s-CPD Tracker. It covers the testing methods, test results, validation of key system requirements and feedback gathered from users to identify areas for improvement.
+This section presents the testing and evaluation conducted to assess the functionality, reliability and usability of the s-CPD Tracker. It covers the testing methods, validation of key system requirements, test results and feedback gathered from participants. It also discusses the application's strengths, identified usability issues and potential improvements based on the evaluation.
 
-- [Testing and Validation](Part%202/testing-and-validation.md)
+- [Testing and Validation](Part%202/user-testing.md)
 
-## 5. User Testing and Feedback
-
-This section is about the user testing and evaluation conducted on the completed application. It discusses the testing approach, participant feedback, observed strengths, usability issues and improvements identified through the evaluation.
-
-- [User Testing and Feedback](Part%202/user-testing.md)
-
-## 6. Analysis of Challenges and Solutions
+## 5. Analysis of Challenges and Solutions
 
 This section discusses the main technical and collaborative challenges encountered during development, the solutions adopted by the team and the lessons learned throughout the project.
 
 - [Analysis of Challenges and Solutions](Part%202/Analysis%20of%20Challenges%20and%20Solutions.md)
 
-## 7. Conclusion
+## 6. Conclusion
 
-In conclusion, the s-CPD Tracker was developed to simplify the management of co-curricular activities at the University of Nottingham Malaysia. The application successfully integrates event discovery, registration, club management, personal calendars, attendance recording and statistical analysis into a single mobile platform. These features provide students and committee members with a more convenient and organised approach to managing co-curricular activities.
+The s-CPD Tracker was developed to simplify co-curricular activity management at the University of Nottingham Malaysia. It integrates event discovery, registration, club management, personal calendars, attendance recording and statistics into a single Android application, providing a more convenient platform for students and committee members.
 
-The integration of Kotlin, Jetpack Compose and Firebase supports a structured and maintainable application. Security mechanisms, including rotating QR codes, fingerprint authentication, digital signatures and server-side verification, were incorporated to improve attendance reliability. Offline functionality also allows attendance records to be stored and synchronised when an internet connection becomes available.
+Developed using Kotlin, Jetpack Compose and Firebase, the application incorporates attendance security mechanisms such as rotating QR codes, fingerprint authentication and server-side verification. Offline functionality also allows attendance records to be stored and synchronised when connectivity is restored.
 
-The preliminary usability evaluation involving six participants provided encouraging feedback regarding navigation, interface clarity and the convenience of managing s-CPD activities. However, several areas for improvement were identified, including clearer interaction feedback, improved calendar layouts and more detailed points tracking.
+Testing with six participants provided positive feedback on the application's usability and convenience, while identifying improvements to interaction feedback, calendar layouts and points tracking.
 
-Although most of the intended requirements were addressed, automatic s-CPD point allocation, complete approval workflow verification and further refinement of access permissions remain areas for future development. Additional large-scale testing would also help evaluate the reliability of the attendance system under realistic event conditions.
+Although most requirements were addressed, automatic s-CPD point allocation, complete approval workflow verification and further access permission refinements remain outstanding. Further testing under realistic event conditions would also help assess system reliability.
 
-Overall, the s-CPD Tracker provides a practical foundation for digitalising co-curricular activity management, reducing administrative workload and improving student engagement within the university.
+Overall, the s-CPD Tracker provides a practical foundation for improving co-curricular activity management and reducing administrative workload within the university.
+
 
